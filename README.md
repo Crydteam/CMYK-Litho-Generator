@@ -28,7 +28,7 @@ STL-Dateien.
 Die Farbvorhersage ist noch an keinem echten Druck kalibriert. Druck deshalb zuerst die
 Kalibrierkarte (Knopf unter dem Export): eine 66 × 54 mm große Testplatte mit 1 bis 5 Schichten
 jeder Farbe und einer Treppe aus Weiß. Von hinten beleuchtet sollte sie so aussehen wie im Reiter
-„Kalibrierkarte“ über der Vorschau. Weicht sie ab, stimmen TD-Wert oder Farbe des Filaments nicht.
+„Kalibrierkarte“ über der Vorschau. Weicht sie ab, passen TD-Wert, Filamentfarbe oder das Rechenmodell noch nicht.
 
 ## Filamente
 
