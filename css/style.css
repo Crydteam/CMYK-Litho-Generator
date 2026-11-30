@@ -15,7 +15,15 @@ section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
 h2 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
 .hidden { display: none; }
 .row .span2 { grid-column: 2 / 4; }
-label.stacked { display: block; margin: 8px 0 4px; }
+.lab { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.lab.stacked { margin: 8px 0 4px; }
+.checkrow { display: flex; align-items: center; gap: 6px; }
+.checkrow .check { margin: 8px 0; }
+.q { width: 17px; height: 17px; flex: none; padding: 0; border-radius: 50%; font-size: 11px; font-weight: 700; line-height: 1; color: var(--dim); background: none; border: 1px solid var(--line); }
+.q:hover, .q[aria-expanded="true"] { color: #06202e; background: var(--accent); border-color: var(--accent); }
+h2 .q, h3 .q { margin-left: 2px; text-transform: none; letter-spacing: 0; }
+.tip { background: var(--field); border-left: 2px solid var(--accent); border-radius: 0 5px 5px 0; padding: 7px 9px; margin: 4px 0 10px; color: var(--text); }
+#fit { display: block; margin: 4px 0 2px; }
 .tdbox { margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 .tdbox summary { color: var(--text); }
 .tdbox[open] summary { margin-bottom: 6px; }
@@ -58,7 +66,7 @@ input:focus-visible, button:focus-visible, #drop:focus-within { outline: 2px sol
 code { font-size: 11.5px; background: var(--field); padding: 1px 4px; border-radius: 3px; }
 input[type=color] { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; cursor: pointer; }
 .fil input[type=checkbox] { accent-color: var(--accent); margin: 0; }
-h3 { font-size: 12.5px; margin: 12px 0 2px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+h3 { display: flex; align-items: center; gap: 4px; font-size: 12.5px; margin: 12px 0 2px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
 details { margin-top: 8px; }
 summary { cursor: pointer; color: var(--dim); font-size: 13px; }
 

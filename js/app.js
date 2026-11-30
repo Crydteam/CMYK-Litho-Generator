@@ -281,9 +281,8 @@
     });
     const zFlat = g.base + sol.zoneLayers * g.h;
     state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, zone: zone, changes: countChanges(sol), noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
-    $('keyHint').textContent = (state.noKey ? 'Kein Key gewählt – es wird Weiß verwendet. ' : '') +
-      'Träger (Basis, Füllung, Relief): ' + carrier.name + '. ' +
-      (keys.length > 1 ? 'Zusätzliche Bänder zum Abdunkeln: ' + keys.slice(1).map(function (k) { return k.name; }).join(', ') + '.' : 'Weitere Keys anhaken, um dunkle Bereiche mit weniger Dicke zu erreichen.');
+    $('keyHint').textContent = (state.noKey ? 'Kein Key gewählt, es wird Weiß verwendet. ' : '') + 'Träger: ' + carrier.name +
+      (keys.length > 1 ? ' · dunkelt zusätzlich ab: ' + keys.slice(1).map(function (k) { return k.name; }).join(', ') : '');
     render(); info();
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(compute, ms || 140); }
@@ -445,12 +444,11 @@
   }
 
   // ---------- Automatische Optimierung ----------
-  const OPT_HINT = 'Rechnet für dieses Bild 30 Varianten durch (Schichten der Farbzone und Reliefdicke) und übernimmt die beste.';
   /** Optimierung verwerfen, wenn Bild oder Filamente sich ändern – sie galt für die alten. */
   function clearOpt() {
     if (!(parseFloat($('auto_zone').value) > 0)) return;
     apply({ auto_zone: 0, auto_range: 0 });
-    $('optMsg').textContent = 'Bild oder Filamente wurden geändert, die Optimierung ist zurückgesetzt. ' + OPT_HINT;
+    $('optMsg').textContent = 'Bild oder Filamente geändert – Optimierung zurückgesetzt.';
   }
   /**
    * Probiert Schichtzahl der Farbzone und Reliefdicke durch und übernimmt die beste Kombination.
@@ -572,6 +570,14 @@
   })();
 
   // ---------- Ereignisse ----------
+  // Fragezeichen klappen ihre Erklärung auf und zu
+  document.querySelectorAll('.q').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      const t = $(b.getAttribute('aria-controls')), open = t.hidden;
+      t.hidden = !open; b.setAttribute('aria-expanded', String(open));
+    });
+  });
   inputs.forEach(function (el) {
     el.addEventListener('input', function () { showRanges(); schedule(); });
   });

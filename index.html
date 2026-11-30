@@ -21,29 +21,32 @@
     </label>
 
     <section>
-      <h2><span class="step"></span> Bild</h2>
+      <h2><span class="step"></span> Bild <button type="button" class="q" aria-expanded="false" aria-controls="h_bild" aria-label="Erklärung: Bild">?</button></h2>
+      <p class="hint tip" id="h_bild" hidden>Bild hineinziehen, anklicken oder mit Strg+V einfügen. Den Ausschnitt legst du in der Vorschau fest: mit der Maus ziehen, mit dem Mausrad zoomen.</p>
       <label id="drop" for="file">
         <input type="file" id="file" accept="image/*">
         <strong>Bild hierher ziehen</strong> oder klicken
         <small id="fileName">Aktuell: Testbild</small>
       </label>
-      <div class="row"><label for="zoom">Zoom</label><input type="range" id="zoom" autocomplete="off" data-p="zoom" min="1" max="4" step="0.05"><output></output></div>
-      <div class="row"><label for="rot">Drehen</label><input type="number" id="rot" autocomplete="off" data-p="rot" min="-180" max="180" step="1"><span class="unit">°</span></div>
+      <div class="row"><span class="lab"><label for="zoom">Zoom</label></span><input type="range" id="zoom" autocomplete="off" data-p="zoom" min="1" max="4" step="0.05"><output></output></div>
+      <div class="row"><span class="lab"><label for="rot">Drehen</label></span><input type="number" id="rot" autocomplete="off" data-p="rot" min="-180" max="180" step="1"><span class="unit">°</span></div>
       <input type="number" class="hidden" id="offX" autocomplete="off" data-p="offX" min="-1" max="1" step="any" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="offY" autocomplete="off" data-p="offY" min="-1" max="1" step="any" aria-hidden="true" tabindex="-1">
-      <p class="hint">Ausschnitt wählen: Vorschau mit der Maus ziehen, Mausrad zoomt. <button id="fit" class="link" type="button">Ganzes Bild zeigen</button></p>
-      <label class="check pro-only"><input type="checkbox" autocomplete="off" data-p="mirror"> Spiegeln <small>(wenn die glatte Seite zum Betrachter zeigt)</small></label>
-      <div class="row pro-only"><label for="ev">Helligkeit</label><input type="range" id="ev" autocomplete="off" data-p="ev" min="-1.5" max="1.5" step="0.05"><output></output></div>
-      <div class="row pro-only"><label for="contrast">Kontrast</label><input type="range" id="contrast" autocomplete="off" data-p="contrast" min="0.5" max="1.6" step="0.05"><output></output></div>
-      <div class="row pro-only"><label for="sat">Sättigung</label><input type="range" id="sat" autocomplete="off" data-p="sat" min="0" max="2" step="0.05"><output></output></div>
+      <button id="fit" class="link" type="button">Ganzes Bild zeigen</button>
+      <div class="checkrow pro-only"><label class="check"><input type="checkbox" autocomplete="off" data-p="mirror"> Spiegeln</label><button type="button" class="q" aria-expanded="false" aria-controls="h_mirror" aria-label="Erklärung: Spiegeln">?</button></div>
+      <p class="hint tip pro-only" id="h_mirror" hidden>Einschalten, wenn später die glatte Unterseite zum Betrachter zeigt.</p>
+      <div class="row pro-only"><span class="lab"><label for="ev">Helligkeit</label></span><input type="range" id="ev" autocomplete="off" data-p="ev" min="-1.5" max="1.5" step="0.05"><output></output></div>
+      <div class="row pro-only"><span class="lab"><label for="contrast">Kontrast</label></span><input type="range" id="contrast" autocomplete="off" data-p="contrast" min="0.5" max="1.6" step="0.05"><output></output></div>
+      <div class="row pro-only"><span class="lab"><label for="sat">Sättigung</label></span><input type="range" id="sat" autocomplete="off" data-p="sat" min="0" max="2" step="0.05"><output></output></div>
     </section>
 
     <section>
-      <h2><span class="step"></span> Filamente</h2>
-      <p class="hint">Filament aus der Liste wählen oder eigene Farbe und TD (Transmission Distance, mm) eintragen. Daraus wird die Mischung berechnet.</p>
-      <label class="stacked" for="kit">Filament-Set</label>
-      <select id="kit" autocomplete="off" aria-describedby="kitHint"></select>
-      <p class="hint" id="kitHint">Ein Set übernimmt alle seine Farben auf einmal. Einzelne Filamente lassen sich darunter trotzdem austauschen.</p>
-      <h3>Key-Filamente (Helligkeit)</h3>
+      <h2><span class="step"></span> Filamente <button type="button" class="q" aria-expanded="false" aria-controls="h_fil" aria-label="Erklärung: Filamente">?</button></h2>
+      <p class="hint tip" id="h_fil" hidden>Filament aus der Liste wählen oder eigene Farbe und TD (Transmission Distance, in mm) eintragen. Daraus wird die Farbmischung berechnet. Die Liste kommt aus <code>data/filaments.js</code>; neue Filamente bitte per Pull Request ergänzen.</p>
+      <div class="lab stacked"><label for="kit">Filament-Set</label><button type="button" class="q" aria-expanded="false" aria-controls="h_kit" aria-label="Erklärung: Filament-Set">?</button></div>
+      <select id="kit" autocomplete="off"></select>
+      <p class="hint tip" id="h_kit" hidden>Ein Set übernimmt alle seine Farben auf einmal. Einzelne Filamente lassen sich darunter trotzdem austauschen.</p>
+      <h3>Key-Filamente <button type="button" class="q" aria-expanded="false" aria-controls="h_key" aria-label="Erklärung: Key-Filamente">?</button></h3>
+      <p class="hint tip" id="h_key" hidden>Key-Filamente machen die Helligkeit. Mindestens eins anhaken. Das lichtdurchlässigste (größter TD) wird der Träger: Es bildet Basis, Füllung und Relief. Jedes weitere dunkelt in der Farbzone ab, sodass das Relief dünner bleiben kann.</p>
       <div class="fil head"><span></span><span></span><span>Filament</span><span>TD mm</span></div>
       <div class="fil"><input type="checkbox" autocomplete="off" data-p="white_on" aria-label="Weiß verwenden"><input type="color" autocomplete="off" data-p="white_hex" data-role="white" aria-label="Farbe Weiß"><select autocomplete="off" data-p="white_db" data-str="1" data-role="white" aria-label="Filament Weiß"></select><input type="number" autocomplete="off" data-p="white_td" data-role="white" min="0.1" max="100" step="0.1" aria-label="TD Weiß"><input type="text" class="filname pro-only" autocomplete="off" data-p="white_name" data-role="white" aria-label="Name Weiß in der 3MF"></div>
       <div class="fil"><input type="checkbox" autocomplete="off" data-p="grey_on" aria-label="Grau verwenden"><input type="color" autocomplete="off" data-p="grey_hex" data-role="grey" aria-label="Farbe Grau"><select autocomplete="off" data-p="grey_db" data-str="1" data-role="grey" aria-label="Filament Grau"></select><input type="number" autocomplete="off" data-p="grey_td" data-role="grey" min="0.1" max="100" step="0.1" aria-label="TD Grau"><input type="text" class="filname pro-only" autocomplete="off" data-p="grey_name" data-role="grey" aria-label="Name Grau in der 3MF"></div>
@@ -53,58 +56,64 @@
       <div class="fil"><span></span><input type="color" autocomplete="off" data-p="cyan_hex" data-role="cyan" aria-label="Farbe Cyan"><select autocomplete="off" data-p="cyan_db" data-str="1" data-role="cyan" aria-label="Filament Cyan"></select><input type="number" autocomplete="off" data-p="cyan_td" data-role="cyan" min="0.1" max="100" step="0.1" aria-label="TD Cyan"><input type="text" class="filname pro-only" autocomplete="off" data-p="cyan_name" data-role="cyan" aria-label="Name Cyan in der 3MF"></div>
       <div class="fil"><span></span><input type="color" autocomplete="off" data-p="magenta_hex" data-role="magenta" aria-label="Farbe Magenta"><select autocomplete="off" data-p="magenta_db" data-str="1" data-role="magenta" aria-label="Filament Magenta"></select><input type="number" autocomplete="off" data-p="magenta_td" data-role="magenta" min="0.1" max="100" step="0.1" aria-label="TD Magenta"><input type="text" class="filname pro-only" autocomplete="off" data-p="magenta_name" data-role="magenta" aria-label="Name Magenta in der 3MF"></div>
       <div class="fil"><span></span><input type="color" autocomplete="off" data-p="yellow_hex" data-role="yellow" aria-label="Farbe Gelb"><select autocomplete="off" data-p="yellow_db" data-str="1" data-role="yellow" aria-label="Filament Gelb"></select><input type="number" autocomplete="off" data-p="yellow_td" data-role="yellow" min="0.1" max="100" step="0.1" aria-label="TD Gelb"><input type="text" class="filname pro-only" autocomplete="off" data-p="yellow_name" data-role="yellow" aria-label="Name Gelb in der 3MF"></div>
-      <p class="hint">Die Liste kommt aus <code>data/filaments.js</code>. Neue Filamente bitte per Pull Request ergänzen.</p>
       <details class="tdbox">
-        <summary>TD-Wert nicht bekannt? TD-Treppe drucken</summary>
-        <p class="hint">Stufenplatte zum Ablesen des TD-Werts: Jede Stufe ist so dick wie die Zahl, die auf ihr steht (in mm). In dem Filament drucken, das du messen willst, und von hinten beleuchten. Die dünnste Stufe, durch die kein Licht mehr kommt, ist der TD-Wert.</p>
+        <summary>TD-Wert nicht bekannt?</summary>
+        <div class="lab stacked"><strong>TD-Treppe drucken</strong><button type="button" class="q" aria-expanded="false" aria-controls="h_td" aria-label="Erklärung: TD-Treppe">?</button></div>
+        <p class="hint tip" id="h_td" hidden>Stufenplatte zum Ablesen des TD-Werts: Jede Stufe ist so dick wie die Zahl, die auf ihr steht (in mm). In dem Filament drucken, das du messen willst, und von hinten beleuchten. Die dünnste Stufe, durch die kein Licht mehr kommt, ist der TD-Wert. Wegen der ersten Schicht ist 0,2 mm die dünnste Stufe, 10 mm die dickste.</p>
         <div class="row3"><label>Von<input type="number" id="td_from" autocomplete="off" data-p="td_from" min="0.2" max="10" step="0.1" aria-label="TD-Treppe von, mm"></label><label>Bis<input type="number" id="td_to" autocomplete="off" data-p="td_to" min="0.2" max="10" step="0.1" aria-label="TD-Treppe bis, mm"></label><label>Schritt<input type="number" id="td_step" autocomplete="off" data-p="td_step" min="0.1" max="5" step="0.1" aria-label="TD-Treppe Schrittweite, mm"></label></div>
         <p class="hint" id="tdInfo"></p>
         <button id="exportCal" class="wide" type="button">TD-Treppe herunterladen (3MF)</button>
-        <p class="hint"><strong>Druckeinstellungen:</strong> Schichthöhe 0,1 mm, erste Schicht 0,2 mm, 100 % Füllung. Wegen der ersten Schicht ist 0,2 mm die dünnste Stufe, 10 mm die dickste.</p>
+        <p class="hint"><strong>Druck:</strong> Schichthöhe 0,1 mm, erste Schicht 0,2 mm, 100 % Füllung.</p>
         <p id="tdMsg" class="hint" role="status"></p>
       </details>
       <details class="pro-only">
         <summary>Erweitert</summary>
-        <div class="row"><label for="tau">Resttransmission bei TD</label><input type="number" id="tau" autocomplete="off" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
-        <div class="row"><label for="power">Farbkraft</label><input type="number" id="power" autocomplete="off" data-p="power" min="0.2" max="8" step="0.1"><span class="unit">×</span></div>
-        <p class="hint">Wie viel Helligkeit bei einer Dicke von genau TD noch durchkommt. Kleiner = Filamente wirken dichter. Farbkraft: höher = die eigene Farbe eines Filaments kommt klarer durch. Zum Kalibrieren einen Probedruck mit der Vorschau vergleichen.</p>
+        <div class="row"><span class="lab"><label for="tau">Resttransmission</label><button type="button" class="q" aria-expanded="false" aria-controls="h_tau" aria-label="Erklärung: Resttransmission">?</button></span><input type="number" id="tau" autocomplete="off" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
+        <p class="hint tip" id="h_tau" hidden>Wie viel Helligkeit bei einer Dicke von genau TD noch durchkommt. Kleiner = alle Filamente wirken dichter.</p>
+        <div class="row"><span class="lab"><label for="power">Farbkraft</label><button type="button" class="q" aria-expanded="false" aria-controls="h_power" aria-label="Erklärung: Farbkraft">?</button></span><input type="number" id="power" autocomplete="off" data-p="power" min="0.2" max="8" step="0.1"><span class="unit">×</span></div>
+        <p class="hint tip" id="h_power" hidden>Höher = die eigene Farbe eines Filaments kommt klarer durch und sättigt in weniger Schichten. Zum Abgleichen einen Probedruck mit der Vorschau vergleichen.</p>
       </details>
     </section>
 
     <section>
       <h2><span class="step"></span> Größe</h2>
-      <div class="row"><label for="width">Breite</label><input type="number" id="width" autocomplete="off" data-p="width" min="20" max="400" step="1"><span class="unit">mm</span></div>
-      <div class="row"><label for="height">Höhe</label><input type="number" id="height" autocomplete="off" data-p="height" min="20" max="400" step="0.1"><span class="unit">mm</span></div>
-      <label class="check"><input type="checkbox" id="lock" autocomplete="off" data-p="lock"> Seitenverhältnis halten <small>(aus = Bild wird zugeschnitten)</small></label>
-      <div class="row"><label for="nozzle">Düse</label><select id="nozzle" autocomplete="off" data-p="nozzle"><option value="0.2">0,2</option><option value="0.4">0,4</option><option value="0.6">0,6</option><option value="0.8">0,8</option></select><span class="unit">mm</span></div>
-      <p class="hint simple-only">Schichten, Relief und Farbzellen werden automatisch aus Düse und TD-Werten bestimmt. Die Werte stehen unter der Vorschau.</p>
-      <h3>Automatisch optimieren</h3>
-      <div class="row"><label for="goal">Ziel</label><select id="goal" class="span2" autocomplete="off" data-p="goal"><option value="0">Ausgewogen</option><option value="1">Möglichst dünn und schnell</option><option value="2">Möglichst farbtreu</option></select></div>
-      <button id="optimise" class="wide" type="button">Beste Einstellungen für dieses Bild finden</button>
-      <p class="hint" id="optMsg" role="status">Rechnet für dieses Bild 30 Varianten durch (Schichten der Farbzone und Reliefdicke) und übernimmt die beste.</p>
+      <div class="row"><span class="lab"><label for="width">Breite</label></span><input type="number" id="width" autocomplete="off" data-p="width" min="20" max="400" step="1"><span class="unit">mm</span></div>
+      <div class="row"><span class="lab"><label for="height">Höhe</label></span><input type="number" id="height" autocomplete="off" data-p="height" min="20" max="400" step="0.1"><span class="unit">mm</span></div>
+      <div class="checkrow"><label class="check"><input type="checkbox" id="lock" autocomplete="off" data-p="lock"> Seitenverhältnis halten</label><button type="button" class="q" aria-expanded="false" aria-controls="h_lock" aria-label="Erklärung: Seitenverhältnis">?</button></div>
+      <p class="hint tip" id="h_lock" hidden>Ausgeschaltet lassen sich Breite und Höhe frei eintragen; das Bild wird dann passend zugeschnitten.</p>
+      <div class="row"><span class="lab"><label for="nozzle">Düse</label><button type="button" class="q" aria-expanded="false" aria-controls="h_nozzle" aria-label="Erklärung: Düse">?</button></span><select id="nozzle" autocomplete="off" data-p="nozzle"><option value="0.2">0,2</option><option value="0.4">0,4</option><option value="0.6">0,6</option><option value="0.8">0,8</option></select><span class="unit">mm</span></div>
+      <p class="hint tip" id="h_nozzle" hidden>Die Düse bestimmt die Größe der Farbzellen (doppelter Düsendurchmesser). Im Anfänger-Modus legt das Tool Schichten, Relief und Farbzellen selbst fest; die Werte stehen unter der Vorschau.</p>
+      <div class="row pro-only"><span class="lab"><label for="frame">Rahmen</label></span><input type="number" id="frame" autocomplete="off" data-p="frame" min="0.8" max="30" step="0.2"><span class="unit">mm</span></div>
+      <div class="row pro-only"><span class="lab"><label for="res">Auflösung Relief</label></span><input type="number" id="res" autocomplete="off" data-p="res" min="0.1" max="1" step="0.05"><span class="unit">mm/px</span></div>
+      <div class="row pro-only"><span class="lab"><label for="cell">Farbzelle</label><button type="button" class="q" aria-expanded="false" aria-controls="h_cell" aria-label="Erklärung: Farbzelle">?</button></span><input type="number" id="cell" autocomplete="off" data-p="cell" min="0.2" max="4" step="0.1"><span class="unit">mm</span></div>
+      <p class="hint tip pro-only" id="h_cell" hidden>Kantenlänge einer Farbzelle. 2–3× Linienbreite ist ein guter Wert. Die Helligkeit wird feiner aufgelöst als die Farbe.</p>
+      <h3>Automatisch optimieren <button type="button" class="q" aria-expanded="false" aria-controls="h_opt" aria-label="Erklärung: Automatisch optimieren">?</button></h3>
+      <p class="hint tip" id="h_opt" hidden>Rechnet für dieses Bild 30 Varianten durch (Schichten der Farbzone und Reliefdicke) und übernimmt die beste für das gewählte Ziel. Bewertet werden Farbabweichung, Helligkeitsumfang, Dicke und Filamentwechsel. Bei einem neuen Bild oder anderen Filamenten wird das Ergebnis zurückgesetzt.</p>
+      <div class="row"><span class="lab"><label for="goal">Ziel</label></span><select id="goal" class="span2" autocomplete="off" data-p="goal"><option value="0">Ausgewogen</option><option value="1">Möglichst dünn und schnell</option><option value="2">Möglichst farbtreu</option></select></div>
+      <button id="optimise" class="wide" type="button">Beste Einstellungen finden</button>
+      <p class="hint" id="optMsg" role="status"></p>
       <input type="number" class="hidden" id="auto_zone" autocomplete="off" data-p="auto_zone" min="0" max="10" step="1" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="auto_range" autocomplete="off" data-p="auto_range" min="0" max="6" step="any" aria-hidden="true" tabindex="-1">
-      <div class="row pro-only"><label for="frame">Rahmen</label><input type="number" id="frame" autocomplete="off" data-p="frame" min="0.8" max="30" step="0.2"><span class="unit">mm</span></div>
-      <div class="row pro-only"><label for="res">Auflösung Relief</label><input type="number" id="res" autocomplete="off" data-p="res" min="0.1" max="1" step="0.05"><span class="unit">mm/px</span></div>
-      <div class="row pro-only"><label for="cell">Farbzelle</label><input type="number" id="cell" autocomplete="off" data-p="cell" min="0.2" max="4" step="0.1"><span class="unit">mm</span></div>
-      <p class="hint pro-only">Farbzelle: 2–3× Linienbreite ist ein guter Wert. Die Helligkeit wird feiner aufgelöst als die Farbe.</p>
     </section>
 
     <section class="pro-only">
       <h2><span class="step"></span> Schichten</h2>
-      <div class="row"><label for="layer">Schichthöhe</label><input type="number" id="layer" autocomplete="off" data-p="layer" min="0.04" max="0.3" step="0.01"><span class="unit">mm</span></div>
-      <div class="row"><label for="first">Erste Schicht</label><input type="number" id="first" autocomplete="off" data-p="first" min="0.04" max="0.4" step="0.01"><span class="unit">mm</span></div>
-      <div class="row"><label for="baseLayers">Basis</label><input type="number" id="baseLayers" autocomplete="off" data-p="baseLayers" min="1" max="10" step="1"><span class="unit">Schichten</span></div>
-      <div class="row"><label for="zone">Farbzone</label><input type="number" id="zone" autocomplete="off" data-p="zone" min="2" max="10" step="1"><span class="unit">Schichten</span></div>
-      <div class="row"><label for="tmin">Relief min.</label><input type="number" id="tmin" autocomplete="off" data-p="tmin" min="0.1" max="3" step="0.1"><span class="unit">mm</span></div>
-      <div class="row"><label for="tmax">Relief max.</label><input type="number" id="tmax" autocomplete="off" data-p="tmax" min="0.3" max="6" step="0.1"><span class="unit">mm</span></div>
-      <label class="check"><input type="checkbox" autocomplete="off" data-p="dither"> Farb-Dithering <small>(feinere Farbabstufung, aber unruhige, noppige Oberfläche)</small></label>
+      <div class="row"><span class="lab"><label for="layer">Schichthöhe</label></span><input type="number" id="layer" autocomplete="off" data-p="layer" min="0.04" max="0.3" step="0.01"><span class="unit">mm</span></div>
+      <div class="row"><span class="lab"><label for="first">Erste Schicht</label></span><input type="number" id="first" autocomplete="off" data-p="first" min="0.04" max="0.4" step="0.01"><span class="unit">mm</span></div>
+      <div class="row"><span class="lab"><label for="baseLayers">Basis</label></span><input type="number" id="baseLayers" autocomplete="off" data-p="baseLayers" min="1" max="10" step="1"><span class="unit">Schichten</span></div>
+      <div class="row"><span class="lab"><label for="zone">Farbzone</label><button type="button" class="q" aria-expanded="false" aria-controls="h_zone" aria-label="Erklärung: Farbzone">?</button></span><input type="number" id="zone" autocomplete="off" data-p="zone" min="2" max="10" step="1"><span class="unit">Schichten</span></div>
+      <p class="hint tip" id="h_zone" hidden>So viele Schichten teilen sich alle Farben. Mehr Schichten erlauben kräftigere Farben, kosten aber Dicke und Filamentwechsel.</p>
+      <div class="row"><span class="lab"><label for="tmin">Relief min.</label></span><input type="number" id="tmin" autocomplete="off" data-p="tmin" min="0.1" max="3" step="0.1"><span class="unit">mm</span></div>
+      <div class="row"><span class="lab"><label for="tmax">Relief max.</label><button type="button" class="q" aria-expanded="false" aria-controls="h_tmax" aria-label="Erklärung: Relief max.">?</button></span><input type="number" id="tmax" autocomplete="off" data-p="tmax" min="0.3" max="6" step="0.1"><span class="unit">mm</span></div>
+      <p class="hint tip" id="h_tmax" hidden>Dickste Stelle des Reliefs über der Farbzone. Mehr Dicke gibt dunkleres Schwarz und mehr Helligkeitsstufen (eine je Schicht).</p>
+      <div class="checkrow"><label class="check"><input type="checkbox" autocomplete="off" data-p="dither"> Farb-Dithering</label><button type="button" class="q" aria-expanded="false" aria-controls="h_dither" aria-label="Erklärung: Farb-Dithering">?</button></div>
+      <p class="hint tip" id="h_dither" hidden>Mischt Zwischentöne durch wechselnde Nachbarzellen. Feinere Farbabstufung, aber eine unruhigere Oberfläche.</p>
     </section>
 
     <section>
-      <h2><span class="step"></span> Export</h2>
+      <h2><span class="step"></span> Export <button type="button" class="q" aria-expanded="false" aria-controls="h_export" aria-label="Erklärung: Export">?</button></h2>
+      <p class="hint tip" id="h_export" hidden>Die 3MF lädt in OrcaSlicer als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den Filament-Slots zugeordnet; die Reihenfolge steht nach dem Export hier. Im Slicer Schichthöhe und erste Schicht so einstellen, wie unter der Vorschau angegeben, mit 100 % Füllung.</p>
       <button id="export3mf" class="primary">3MF herunterladen</button>
       <button id="exportZip" class="wide pro-only">Einzelne STL-Dateien (.zip)</button>
-      <p class="hint">Die 3MF lädt in OrcaSlicer als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den Filament-Slots zugeordnet – die Reihenfolge steht nach dem Export hier und unter der Vorschau.</p>
       <p id="exportMsg" class="hint" role="status"></p>
       <button id="reset" class="link">Einstellungen zurücksetzen</button>
     </section>
