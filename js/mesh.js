@@ -1,7 +1,8 @@
 /* CrydLitho – erzeugt geschlossene Dreiecksnetze für Träger und Bänder.
  *
- * Träger = Außenhülle (Boden, Seitenwände, Relief-Oberfläche) + Hohlräume für die Bänder
- * Bänder = Quader-Säulen pro Farbzelle innerhalb ihres Bands
+ * Träger    = Außenhülle (Boden, Seitenwände, Relief-Oberfläche) + ein Hohlraum für alle
+ *             Farbfilamente zusammen (Vereinigung, damit keine doppelten Innenflächen entstehen)
+ * Filamente = Quader-Säulen pro Farbzelle, Lage je Zelle aus sol.lo / sol.hi
  *
  * Gebaut wird in Rasterkoordinaten (x = Spalte, y = Bildzeile). Beim Schreiben
  * wird y gespiegelt (Bildzeile 0 = oben) und dafür die Dreiecksrichtung getauscht.
@@ -38,19 +39,16 @@
   Buf.prototype.done = function () { return this.a.subarray(0, this.n); };
 
   /**
-   * g: { X, Y, res, F, sol, bandN, h, base, tmax }
+   * g: { X, Y, res, F, sol, h, base, tmax }
    *    X,Y = Gesamtgröße in Pixeln, F = Rahmenbreite in Pixeln,
    *    sol = Ergebnis von CL.solve (Bildbereich = X-2F × Y-2F),
-   *    bandN = Schichten je Band, base = Dicke der Basis (mm)
+   *    base = Dicke der Basis (mm)
    * Rückgabe: { carrier, bands: [...] } je Float32Array (9 Werte pro Dreieck, mm)
    */
   CL.buildMeshes = function (g) {
     const X = g.X, Y = g.Y, F = g.F, sol = g.sol, h = g.h;
     const iw = sol.w, ih = sol.h;
-    const bandZ = [];
-    let zFlat = g.base;
-    g.bandN.forEach(function (n) { bandZ.push(zFlat); zFlat += n * h; });
-    const frameH = zFlat + g.tmax;
+    const Lz = sol.zoneLayers, zFlat = g.base + Lz * h, frameH = zFlat + g.tmax;
 
     // --- Weiß: Außenhülle ---
     const white = new Buf(g.res, Y);
@@ -89,20 +87,25 @@
       white.tri(cx, cy, 0, bx, by, 0, ax, ay, 0);
     }
 
-    // --- Farben ---
-    const bxN = sol.bx, byN = sol.by, m = sol.m;
+    // --- Farbfilamente ---
+    const bxN = sol.bx, byN = sol.by, m = sol.m, cells = bxN * byN, z0 = g.base;
     const xs = [], ys = [];
     for (let i = 0; i <= bxN; i++) xs.push(F + Math.min(i * m, iw));
     for (let j = 0; j <= byN; j++) ys.push(F + Math.min(j * m, ih));
-    const out = { carrier: null, bands: [] };
-    sol.counts.forEach(function (n, f) {
-      const buf = new Buf(g.res, Y), z0 = bandZ[f];
-      const at = function (bi, bj) { return (bi < 0 || bj < 0 || bi >= bxN || bj >= byN) ? 0 : n[bj * bxN + bi]; };
-      // Höhenstufen an einer Rasterecke: alle vier angrenzenden Zellen
+
+    /** Netz eines Körpers aus Belegung occ[zelle * Lz + schicht] (0/1). */
+    const body = function (occ) {
+      const buf = new Buf(g.res, Y);
+      const get = function (bi, bj, k) {
+        return (bi < 0 || bj < 0 || bi >= bxN || bj >= byN || k < 0 || k >= Lz) ? 0 : occ[(bj * bxN + bi) * Lz + k];
+      };
+      const trans = function (bi, bj, k) { return get(bi, bj, k - 1) !== get(bi, bj, k); };
+      // Höhenstufen an einer Rasterecke: Übergänge aller vier angrenzenden Zellen
       const levels = function (ci, cj, lo, hi) {
         const v = [lo];
-        const c = [at(ci - 1, cj - 1), at(ci, cj - 1), at(ci - 1, cj), at(ci, cj)].sort(function (a, b) { return a - b; });
-        for (let q = 0; q < 4; q++) if (c[q] > lo && c[q] < hi && c[q] !== v[v.length - 1]) v.push(c[q]);
+        for (let k = lo + 1; k < hi; k++) {
+          if (trans(ci - 1, cj - 1, k) || trans(ci, cj - 1, k) || trans(ci - 1, cj, k) || trans(ci, cj, k)) v.push(k);
+        }
         v.push(hi);
         return v;
       };
@@ -119,21 +122,41 @@
           }
         }
       };
+      // Seitenfläche zur Nachbarzelle: überall dort, wo die Zelle belegt ist und der Nachbar nicht
+      const side = function (bi, bj, ni, nj, ai, aj, ci, cj) {
+        let s = -1;
+        for (let k = 0; k <= Lz; k++) {
+          const open = k < Lz && get(bi, bj, k) && !get(ni, nj, k);
+          if (open && s < 0) s = k;
+          else if (!open && s >= 0) { wall(ai, aj, ci, cj, s, k); s = -1; }
+        }
+      };
       for (let bj = 0; bj < byN; bj++) for (let bi = 0; bi < bxN; bi++) {
-        const k = n[bj * bxN + bi];
-        if (!k) continue;
-        const x0 = xs[bi], x1 = xs[bi + 1], y0 = ys[bj], y1 = ys[bj + 1], zt = z0 + k * h;
-        buf.tri(x0, y0, z0, x0, y1, z0, x1, y1, z0); buf.tri(x0, y0, z0, x1, y1, z0, x1, y0, z0);
-        buf.tri(x0, y0, zt, x1, y0, zt, x1, y1, zt); buf.tri(x0, y0, zt, x1, y1, zt, x0, y1, zt);
-        let o;
-        if ((o = at(bi, bj - 1)) < k) wall(bi, bj, bi + 1, bj, o, k);
-        if ((o = at(bi + 1, bj)) < k) wall(bi + 1, bj, bi + 1, bj + 1, o, k);
-        if ((o = at(bi, bj + 1)) < k) wall(bi + 1, bj + 1, bi, bj + 1, o, k);
-        if ((o = at(bi - 1, bj)) < k) wall(bi, bj + 1, bi, bj, o, k);
+        const x0 = xs[bi], x1 = xs[bi + 1], y0 = ys[bj], y1 = ys[bj + 1];
+        let any = false;
+        for (let k = 0; k <= Lz; k++) {
+          const below = get(bi, bj, k - 1), above = get(bi, bj, k), z = z0 + k * h;
+          if (above) any = true;
+          if (!below && above) { buf.tri(x0, y0, z, x0, y1, z, x1, y1, z); buf.tri(x0, y0, z, x1, y1, z, x1, y0, z); }
+          else if (below && !above) { buf.tri(x0, y0, z, x1, y0, z, x1, y1, z); buf.tri(x0, y0, z, x1, y1, z, x0, y1, z); }
+        }
+        if (!any) continue;
+        side(bi, bj, bi, bj - 1, bi, bj, bi + 1, bj);
+        side(bi, bj, bi + 1, bj, bi + 1, bj, bi + 1, bj + 1);
+        side(bi, bj, bi, bj + 1, bi + 1, bj + 1, bi, bj + 1);
+        side(bi, bj, bi - 1, bj, bi, bj + 1, bi, bj);
       }
-      white.appendReversed(buf);
-      out.bands.push(buf.done());
+      return buf;
+    };
+
+    const out = { carrier: null, bands: [] };
+    const union = new Uint8Array(cells * Lz);
+    sol.counts.forEach(function (_, f) {
+      const occ = new Uint8Array(cells * Lz), lo = sol.lo[f], hi = sol.hi[f];
+      for (let c = 0; c < cells; c++) for (let k = lo[c]; k < hi[c]; k++) { occ[c * Lz + k] = 1; union[c * Lz + k] = 1; }
+      out.bands.push(body(occ).done());
     });
+    white.appendReversed(body(union));
     out.carrier = white.done();
     return out;
   };

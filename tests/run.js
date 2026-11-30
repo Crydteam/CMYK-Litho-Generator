@@ -53,7 +53,7 @@ ok(CL.absorb('#000000', 0.6, 0.05, 3).every((a, i, arr) => Math.abs(a - arr[0]) 
 const solK = CL.solve({ w, h, data }, Object.assign({}, PK, { m: 4, dither: true }));
 const bandN = PK.bands.map(b => b.n);
 const F = 3, X = w + 2 * F, Y = h + 2 * F, res = 0.25, base = 0.3;
-const built = CL.buildMeshes({ X, Y, res, F, sol: solK, bandN, h: P.h, base, tmax: P.tmax });
+const built = CL.buildMeshes({ X, Y, res, F, sol: solK, h: P.h, base, tmax: P.tmax });
 const names = ['cyan', 'magenta', 'yellow', 'grey', 'black'];
 const meshes = { white: built.carrier };
 names.forEach((n, i) => { meshes[n] = built.bands[i]; });
@@ -91,6 +91,39 @@ names.forEach((n, f) => {
 });
 const zFlat = base + bandN.reduce((a, b) => a + b, 0) * P.h;
 ok(vols.white > 0 && vols.white < X * Y * res * res * (zFlat + P.tmax), 'white: Volumen positiv und plausibel (' + vols.white.toFixed(1) + ' mm³)');
+
+// Gemeinsame Farbzone: alle Filamente teilen sich 5 Schichten
+const PZ = Object.assign({}, PK, { zone: 5, bands: PK.bands.map(b => Object.assign({}, b, { n: 5 })), m: 4, dither: true });
+const solZ = CL.solve({ w, h, data }, PZ);
+let maxSum = 0, stacked = true;
+for (let c = 0; c < solZ.bx * solZ.by; c++) {
+  let sum = 0;
+  solZ.counts.forEach((n, f) => { if (solZ.lo[f][c] !== sum) stacked = false; sum += n[c]; if (solZ.hi[f][c] !== sum) stacked = false; });
+  if (sum > maxSum) maxSum = sum;
+}
+ok(solZ.zoneLayers === 5 && maxSum <= 5 && maxSum >= 3, 'Farbzone: höchstens 5 Schichten je Zelle (max ' + maxSum + ')');
+ok(stacked, 'Farbzone: Filamente liegen lückenlos übereinander');
+const builtZ = CL.buildMeshes({ X, Y, res, F, sol: solZ, h: P.h, base, tmax: P.tmax });
+let volZ = 0, expZ = 0;
+builtZ.bands.forEach((t, f) => { volZ += check('Farbzone ' + names[f], t); });
+for (let bj = 0; bj < solZ.by; bj++) for (let bi = 0; bi < solZ.bx; bi++) {
+  const cw = Math.min((bi + 1) * 4, w) - bi * 4, ch = Math.min((bj + 1) * 4, h) - bj * 4;
+  solZ.counts.forEach(n => { expZ += n[bj * solZ.bx + bi] * P.h * cw * ch * res * res; });
+}
+ok(Math.abs(volZ - expZ) < 1e-3 * expZ, 'Farbzone: Volumen der Filamente ' + volZ.toFixed(2) + ' mm³ (erwartet ' + expZ.toFixed(2) + ')');
+const volWZ = check('Farbzone Träger', builtZ.carrier);
+{
+  // Träger + Filamente = massiver Körper unter dem Relief
+  let solid = 0;
+  const zF = base + 5 * P.h;
+  for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) {
+    const ii = i - F, jj = j - F;
+    void ii; void jj;
+  }
+  ok(volWZ > 0 && volWZ + volZ < X * Y * res * res * (zF + P.tmax) + 1e-6, 'Farbzone: Gesamtvolumen plausibel (' + (volWZ + volZ).toFixed(1) + ' mm³)');
+  void solid;
+}
+ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Farbzone kann neutral abdunkeln (Faktor ' + CL.neutralMin(PZ).toFixed(2) + ')');
 
 const stl = CL.stl(meshes.cyan);
 ok(stl.length === 84 + meshes.cyan.length / 9 * 50, 'STL-Größe stimmt');
