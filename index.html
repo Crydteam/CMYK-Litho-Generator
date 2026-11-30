@@ -9,7 +9,7 @@
 <body>
 <header>
   <h1>CrydLitho</h1>
-  <span class="sub">CMYK-Lithophane mit TD-basierter Farbmischung – läuft komplett lokal im Browser</span>
+  <span class="sub">Farbige Lithophane aus den TD-Werten deiner Filamente. Läuft komplett lokal im Browser.</span>
 </header>
 
 <main>
@@ -69,9 +69,9 @@
       <details class="pro-only">
         <summary>Erweitert</summary>
         <div class="row"><span class="lab"><label for="tau">Resttransmission</label><button type="button" class="q" aria-expanded="false" aria-controls="h_tau" aria-label="Erklärung: Resttransmission">?</button></span><input type="number" id="tau" autocomplete="off" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
-        <p class="hint tip" id="h_tau" hidden>Wie viel Helligkeit bei einer Dicke von genau TD noch durchkommt. Kleiner = alle Filamente wirken dichter.</p>
+        <p class="hint tip" id="h_tau" hidden>Wie viel Helligkeit bei einer Dicke von genau TD noch durchkommt. Mit einem kleineren Wert wirken alle Filamente dichter.</p>
         <div class="row"><span class="lab"><label for="power">Farbkraft</label><button type="button" class="q" aria-expanded="false" aria-controls="h_power" aria-label="Erklärung: Farbkraft">?</button></span><input type="number" id="power" autocomplete="off" data-p="power" min="0.2" max="8" step="0.1"><span class="unit">×</span></div>
-        <p class="hint tip" id="h_power" hidden>Höher = die eigene Farbe eines Filaments kommt klarer durch und sättigt in weniger Schichten. Zum Abgleichen einen Probedruck mit der Vorschau vergleichen.</p>
+        <p class="hint tip" id="h_power" hidden>Mit einem höheren Wert kommt die eigene Farbe eines Filaments klarer durch und ist nach weniger Schichten gesättigt. Abgleichen lässt sich das nur mit einem Probedruck neben der Vorschau.</p>
       </details>
     </section>
 
@@ -86,7 +86,7 @@
       <div class="row pro-only"><span class="lab"><label for="frame">Rahmen</label></span><input type="number" id="frame" autocomplete="off" data-p="frame" min="0.8" max="30" step="0.2"><span class="unit">mm</span></div>
       <div class="row pro-only"><span class="lab"><label for="res">Auflösung Relief</label></span><input type="number" id="res" autocomplete="off" data-p="res" min="0.1" max="1" step="0.05"><span class="unit">mm/px</span></div>
       <div class="row pro-only"><span class="lab"><label for="cell">Farbzelle</label><button type="button" class="q" aria-expanded="false" aria-controls="h_cell" aria-label="Erklärung: Farbzelle">?</button></span><input type="number" id="cell" autocomplete="off" data-p="cell" min="0.2" max="4" step="0.1"><span class="unit">mm</span></div>
-      <p class="hint tip pro-only" id="h_cell" hidden>Kantenlänge einer Farbzelle. 2–3× Linienbreite ist ein guter Wert. Die Helligkeit wird feiner aufgelöst als die Farbe.</p>
+      <p class="hint tip pro-only" id="h_cell" hidden>Kantenlänge einer Farbzelle. Das Zwei- bis Dreifache der Linienbreite druckt sich gut. Die Helligkeit wird feiner aufgelöst als die Farbe.</p>
       <h3>Automatisch optimieren <button type="button" class="q" aria-expanded="false" aria-controls="h_opt" aria-label="Erklärung: Automatisch optimieren">?</button></h3>
       <p class="hint tip" id="h_opt" hidden>Rechnet für dieses Bild 30 Varianten durch (Schichten der Farbzone und Reliefdicke) und übernimmt die beste für das gewählte Ziel. Bewertet werden Farbabweichung, Helligkeitsumfang, Dicke und Filamentwechsel. Bei einem neuen Bild oder anderen Filamenten wird das Ergebnis zurückgesetzt.</p>
       <div class="row"><span class="lab"><label for="goal">Ziel</label></span><select id="goal" class="span2" autocomplete="off" data-p="goal"><option value="0">Ausgewogen</option><option value="1">Möglichst dünn und schnell</option><option value="2">Möglichst farbtreu</option></select></div>
@@ -104,9 +104,9 @@
       <p class="hint tip" id="h_zone" hidden>So viele Schichten teilen sich alle Farben. Mehr Schichten erlauben kräftigere Farben, kosten aber Dicke und Filamentwechsel.</p>
       <div class="row"><span class="lab"><label for="tmin">Relief min.</label></span><input type="number" id="tmin" autocomplete="off" data-p="tmin" min="0.1" max="3" step="0.1"><span class="unit">mm</span></div>
       <div class="row"><span class="lab"><label for="tmax">Relief max.</label><button type="button" class="q" aria-expanded="false" aria-controls="h_tmax" aria-label="Erklärung: Relief max.">?</button></span><input type="number" id="tmax" autocomplete="off" data-p="tmax" min="0.3" max="6" step="0.1"><span class="unit">mm</span></div>
-      <p class="hint tip" id="h_tmax" hidden>Dickste Stelle des Reliefs über der Farbzone. Mehr Dicke gibt dunkleres Schwarz und mehr Helligkeitsstufen (eine je Schicht).</p>
+      <p class="hint tip" id="h_tmax" hidden>Dickste Stelle des Reliefs über der Farbzone. Jede Schicht ist eine Helligkeitsstufe, mehr Dicke gibt also dunkleres Schwarz und feinere Abstufung.</p>
       <div class="checkrow"><label class="check"><input type="checkbox" autocomplete="off" data-p="dither"> Farb-Dithering</label><button type="button" class="q" aria-expanded="false" aria-controls="h_dither" aria-label="Erklärung: Farb-Dithering">?</button></div>
-      <p class="hint tip" id="h_dither" hidden>Mischt Zwischentöne durch wechselnde Nachbarzellen. Feinere Farbabstufung, aber eine unruhigere Oberfläche.</p>
+      <p class="hint tip" id="h_dither" hidden>Mischt Zwischentöne, indem benachbarte Zellen abwechseln. Die Farben stufen feiner ab, die Oberfläche wird dafür unruhiger.</p>
     </section>
 
     <section>
