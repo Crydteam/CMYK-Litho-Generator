@@ -6,7 +6,7 @@ selbst lässt sich nichts speichern; neue Filamente kommen per Pull Request dazu
 ## Was ein Eintrag braucht
 
 ```js
-{ id: 'hersteller-produkt-farbe', brand: 'Hersteller', name: 'PLA Basic Cyan', role: 'cyan', hex: '#0086d6', td: 7.2, tested: true, note: 'PLA, TD mit TD-1 gemessen, 100 mm Probedruck auf K3' },
+{ id: 'hersteller-produkt-farbe', brand: 'Hersteller', name: 'PLA Basic Cyan', role: 'cyan', hex: '#0086d6', td: 7.2, note: 'PLA, TD mit TD-1 gemessen, 100 mm Probedruck auf K3' },
 ```
 
 | Feld | Bedeutung |
@@ -17,7 +17,6 @@ selbst lässt sich nichts speichern; neue Filamente kommen per Pull Request dazu
 | `role` | Unter welcher Farbe das Filament auswählbar ist: `white`, `grey`, `black`, `cyan`, `magenta` oder `yellow`. |
 | `hex` | Farbe als `#rrggbb`. |
 | `td` | Transmission Distance in mm. |
-| `tested` | `true` nur, wenn du mit genau diesen Werten ein Lithophan gedruckt und mit der Vorschau verglichen hast. Sonst `false`; der Eintrag erscheint dann als „ungeprüft“. |
 | `note` | Optional: Material, wie der TD-Wert gemessen wurde, Drucker, Besonderheiten. |
 | `kit` | Optional: Schlüssel eines Sets. Gehören mehrere Filamente zusammen (z. B. ein CMYK-Bundle), bekommen sie denselben Schlüssel und lassen sich im Tool gemeinsam auswählen. Neue Sets oben in der Datei unter `CL.FILAMENT_KITS` mit Anzeigenamen eintragen. Pro Set höchstens ein Filament je `role`. |
 
@@ -34,7 +33,7 @@ selbst lässt sich nichts speichern; neue Filamente kommen per Pull Request dazu
 
    Der Test meldet fehlende Felder, ungültige Farben und doppelte IDs.
 4. `index.html` öffnen und nachsehen, ob das Filament in der Liste erscheint.
-5. Pull Request stellen. Schreib dazu, woher der TD-Wert stammt und, falls `tested: true`, wie
+5. Pull Request stellen. Schreib dazu, woher der TD-Wert stammt und, falls du schon damit gedruckt hast, wie
    gut Vorschau und Druck übereinstimmten. Ein Foto des hinterleuchteten Drucks hilft.
 
 Bitte nur Werte eintragen, die du selbst gemessen oder aus einer nachvollziehbaren Quelle hast, und
