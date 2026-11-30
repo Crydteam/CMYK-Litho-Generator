@@ -36,6 +36,9 @@
     <section>
       <h2><span class="step"></span> Filamente</h2>
       <p class="hint">Filament aus der Liste wählen oder eigene Farbe und TD (Transmission Distance, mm) eintragen. Daraus wird die Mischung berechnet.</p>
+      <label class="stacked" for="kit">Filament-Set</label>
+      <select id="kit" aria-describedby="kitHint"></select>
+      <p class="hint" id="kitHint">Ein Set übernimmt alle seine Farben auf einmal. Einzelne Filamente lassen sich darunter trotzdem austauschen.</p>
       <h3>Key-Filamente (Helligkeit)</h3>
       <div class="fil head"><span></span><span></span><span>Filament</span><span>TD mm</span></div>
       <div class="fil"><input type="checkbox" data-p="white_on" aria-label="Weiß verwenden"><input type="color" data-p="white_hex" data-role="white" aria-label="Farbe Weiß"><select data-p="white_db" data-str="1" data-role="white" aria-label="Filament Weiß"></select><input type="number" data-p="white_td" data-role="white" min="0.1" max="100" step="0.1" aria-label="TD Weiß"><input type="text" class="filname pro-only" data-p="white_name" data-role="white" aria-label="Name Weiß in der 3MF"></div>

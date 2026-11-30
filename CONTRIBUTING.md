@@ -19,6 +19,7 @@ selbst lässt sich nichts speichern; neue Filamente kommen per Pull Request dazu
 | `td` | Transmission Distance in mm. |
 | `tested` | `true` nur, wenn du mit genau diesen Werten ein Lithophan gedruckt und mit der Vorschau verglichen hast. Sonst `false`; der Eintrag erscheint dann als „ungeprüft“. |
 | `note` | Optional: Material, wie der TD-Wert gemessen wurde, Drucker, Besonderheiten. |
+| `kit` | Optional: Schlüssel eines Sets. Gehören mehrere Filamente zusammen (z. B. ein CMYK-Bundle), bekommen sie denselben Schlüssel und lassen sich im Tool gemeinsam auswählen. Neue Sets oben in der Datei unter `CL.FILAMENT_KITS` mit Anzeigenamen eintragen. Pro Set höchstens ein Filament je `role`. |
 
 ## So gehst du vor
 
