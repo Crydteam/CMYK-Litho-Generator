@@ -14,6 +14,7 @@ main { flex: 1; display: flex; min-height: 0; }
 section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
 h2 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
 .hidden { display: none; }
+label.stacked { display: block; margin: 8px 0 4px; }
 #panel { counter-reset: step; }
 .step::before { counter-increment: step; content: counter(step); }
 body:not(.pro) .pro-only { display: none !important; }

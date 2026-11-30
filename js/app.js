@@ -92,6 +92,33 @@
   document.querySelectorAll('input[data-role]').forEach(function (el) {
     el.addEventListener('input', function () { const a = {}; a[el.dataset.role + '_db'] = ''; apply(a); });
   });
+  // Sets: ein Klick übernimmt alle Filamente eines Sets
+  const KITS = CL.FILAMENT_KITS || {}, kitSel = $('kit');
+  (function () {
+    const add = function (value, text) { const o = document.createElement('option'); o.value = value; o.textContent = text; kitSel.appendChild(o); };
+    add('', 'Einzeln gewählt');
+    Object.keys(KITS).forEach(function (k) { if (DB.some(function (e) { return e.kit === k; })) add(k, KITS[k]); });
+    kitSel.addEventListener('input', function () {
+      const a = {};
+      DB.filter(function (e) { return e.kit === kitSel.value; }).forEach(function (e) {
+        a[e.role + '_db'] = e.id; a[e.role + '_hex'] = e.hex; a[e.role + '_td'] = e.td; a[e.role + '_name'] = partName(e);
+      });
+      apply(a); syncKit(); schedule();
+    });
+  })();
+  /** Zeigt das Set an, dessen Filamente gerade alle ausgewählt sind (sonst "Einzeln gewählt"). */
+  function syncKit() {
+    const cur = function (role) { const s = document.querySelector('select[data-p="' + role + '_db"]'); return s ? s.value : ''; };
+    let found = '', size = 0;
+    Object.keys(KITS).forEach(function (k) {
+      const es = DB.filter(function (e) { return e.kit === k; });
+      // bei mehreren passenden Sets gewinnt das mit den meisten Farben
+      if (es.length > size && es.every(function (e) { return cur(e.role) === e.id; })) { found = k; size = es.length; }
+    });
+    kitSel.value = found;
+  }
+  document.querySelectorAll('[data-role]').forEach(function (el) { el.addEventListener('input', syncKit); });
+
   /** Gespeicherte Auswahl nur behalten, wenn Farbe und TD noch zum Datenbank-Eintrag passen. */
   function checkDb(v) {
     ['white', 'grey', 'black', 'cyan', 'magenta', 'yellow'].forEach(function (r) {
@@ -448,10 +475,11 @@
   $('export3mf').addEventListener('click', function () { runExport('3mf'); });
   $('exportZip').addEventListener('click', function () { runExport('zip'); });
   $('nozzle').addEventListener('input', function () { if (document.body.classList.contains('pro')) apply({ cell: Math.round(parseFloat($('nozzle').value) * 20) / 10 }); });
-  $('reset').addEventListener('click', function () { apply(DEFAULTS); fitToImage(); compute(); });
+  $('reset').addEventListener('click', function () { apply(DEFAULTS); syncKit(); fitToImage(); compute(); });
   window.addEventListener('resize', function () { if (state) render(); });
 
   load();
+  syncKit();
   source = demoImage();
   syncAspect();
   compute();
