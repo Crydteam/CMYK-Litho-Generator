@@ -23,6 +23,7 @@
     'generic': 'Generisch (Startwerte)',
     'esun-pla-plus-cmyk': 'eSUN PLA+ CMYK',
     'sunlu-pla-plus-cmyk': 'SUNLU PLA+ CMYK Lithophan',
+    'snapmaker-snapspeed-pla-cmyk': 'Snapmaker SnapSpeed PLA CMYK',
   };
 
   CL.FILAMENTS = [
@@ -47,5 +48,12 @@
     { id: 'sunlu-pla-plus-cmyk-cyan', brand: 'SUNLU', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#0086d6', td: 0.1, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
     { id: 'sunlu-pla-plus-cmyk-magenta', brand: 'SUNLU', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#ec008c', td: 3.2, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
     { id: 'sunlu-pla-plus-cmyk-yellow', brand: 'SUNLU', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#f4ee2a', td: 3.9, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
+
+    // Snapmaker SnapSpeed PLA CMYK Lithophane-Filament-Paket. TD-Werte vom Projektinhaber angegeben.
+    // Die Farben stammen aus dem Druckprofil, das Snapmakers eigenes Lithophan-Tool exportiert.
+    { id: 'snapmaker-snapspeed-pla-cmyk-white', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK White', role: 'white', hex: '#ffffff', td: 5.0, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
+    { id: 'snapmaker-snapspeed-pla-cmyk-cyan', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Cyan', role: 'cyan', hex: '#0086d6', td: 1.5, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
+    { id: 'snapmaker-snapspeed-pla-cmyk-magenta', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Magenta', role: 'magenta', hex: '#ec008c', td: 2.2, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
+    { id: 'snapmaker-snapspeed-pla-cmyk-yellow', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Yellow', role: 'yellow', hex: '#fce300', td: 4.6, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
   ];
 })(typeof window !== 'undefined' ? window : globalThis);
