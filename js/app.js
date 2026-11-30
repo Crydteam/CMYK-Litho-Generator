@@ -329,24 +329,30 @@
     return rows;
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  /** Angaben unter der Vorschau: oben das, was man zum Drucken braucht, Details nur im Profi-Modus. */
   function info() {
     const g = state.g, sol = state.sol, zFlat = state.zFlat;
-    let html = '<span>Größe <b>' + (g.X * g.res).toFixed(1) + ' × ' + (g.Y * g.res).toFixed(1) + ' mm</b></span>' +
-      '<span>Dicke <b>' + (zFlat + g.tmin).toFixed(2) + ' – ' + (zFlat + g.tmax).toFixed(2) + ' mm</b></span>' +
-      '<span>Schichthöhe <b>' + g.h + ' mm</b>, erste <b>' + state.v.first + ' mm</b></span>' +
-      '<span>Relief <b>' + g.tmin.toFixed(1) + ' – ' + g.tmax.toFixed(1) + ' mm</b>, ' + g.X + ' × ' + g.Y + ' px</span>' +
-      '<span>Farbzellen <b>' + sol.bx + ' × ' + sol.by + '</b> à ' + (sol.m * g.res).toFixed(2) + ' mm</span>' +
-      '<span>Helligkeitsumfang <b>1 : ' + (sol.contrast < 100 ? sol.contrast.toFixed(1) : Math.round(sol.contrast).toLocaleString('de-DE')) + '</b></span>' +
-      '<span>Schichten gesamt <b>' + (g.baseLayers + sol.zoneLayers + Math.round(g.tmax / g.h)) + '</b></span>' +
-      '<span>Filamentwechsel <b>ca. ' + state.changes.changes + '</b> in ' + state.changes.layers + ' Schichten, bis zu ' + state.changes.most + ' Filamente pro Schicht</span>';
-    html += '<span class="layers">Schichten:';
+    const mm = function (n) { return String(Math.round(n * 10) / 10).replace('.', ','); };
+    const fact = function (label, value, cls) { return '<span class="fact' + (cls ? ' ' + cls : '') + '"><small>' + label + '</small><b>' + value + '</b></span>'; };
+    const layers = g.baseLayers + sol.zoneLayers + Math.round(g.tmax / g.h);
+    const used = [state.carrier].concat(state.bands);
+    let html = fact('Größe', mm(g.X * g.res) + ' × ' + mm(g.Y * g.res) + ' mm, bis ' + mm(zFlat + g.tmax) + ' mm dick') +
+      fact('Druck', layers + ' Schichten, etwa ' + state.changes.changes + ' Filamentwechsel') +
+      fact('Im Slicer einstellen', 'Schichthöhe ' + mm(g.h) + ' mm · erste Schicht ' + mm(state.v.first) + ' mm · 100 % Füllung') +
+      fact('Filamente', used.map(function (f) { return '<span class="chip" style="background:' + esc(f.hex) + '"></span>' + esc(f.name); }).join(' '), 'wide');
+    // Details für den Profi-Modus
+    html += fact('Relief', mm(g.tmin) + ' bis ' + mm(g.tmax) + ' mm, ' + g.X + ' × ' + g.Y + ' Punkte', 'pro-only') +
+      fact('Farbzellen', sol.bx + ' × ' + sol.by + ' à ' + String(Math.round(sol.m * g.res * 100) / 100).replace('.', ',') + ' mm', 'pro-only') +
+      fact('Helligkeitsumfang', '1 : ' + (sol.contrast < 100 ? mm(sol.contrast) : Math.round(sol.contrast).toLocaleString('de-DE')), 'pro-only') +
+      fact('Wechsel', 'in ' + state.changes.layers + ' Schichten, bis zu ' + state.changes.most + ' Filamente pro Schicht', 'pro-only');
+    let plan = '';
     layerPlan().forEach(function (r) {
-      html += '<span class="chip" style="background:' + esc(r[0].hex) + '"></span>' + r[1] + (r[2] > r[1] ? '–' + r[2] : '') + ' ' + esc(r[0].name) + ' <small>' + esc(r[3]) + '</small>';
+      plan += '<span class="chip" style="background:' + esc(r[0].hex) + '"></span>' + r[1] + (r[2] > r[1] ? '–' + r[2] : '') + ' ' + esc(r[0].name) + ' <small>' + esc(r[3]) + '</small> ';
     });
-    html += '</span>';
+    html += '<span class="fact wide pro-only"><small>Schichtaufbau</small><span class="plan">' + plan + '</span></span>';
     if (g.warn) html += '<span class="warn">' + g.warn + '</span>';
-    if (sol.contrast < 4) html += '<span class="warn">Geringer Helligkeitsumfang. „Relief max.“ erhöhen, einen Träger mit kleinerem TD verwenden oder Grau/Schwarz als zusätzlichen Key anhaken.</span>';
-    if (state.carrier.td < 1.5) html += '<span class="warn">Der Träger ist sehr lichtdicht (TD ' + state.carrier.td + ' mm): Schon die Basis schluckt viel Licht. Ein helleres Key-Filament dazunehmen.</span>';
+    if (sol.contrast < 4) html += '<span class="warn">Das Bild wird flau: Zwischen der hellsten und der dunkelsten Stelle liegt nur Faktor ' + mm(sol.contrast) + '. Schwarz oder Grau als zusätzliches Key-Filament anhaken<span class="pro-only"> oder „Relief max.“ erhöhen</span>.</span>';
+    if (state.carrier.td < 1.5) html += '<span class="warn">' + esc(state.carrier.name) + ' lässt als Träger sehr wenig Licht durch (TD ' + mm(state.carrier.td) + ' mm). Nimm ein helleres Key-Filament dazu, am besten Weiß.</span>';
     $('info').innerHTML = html;
   }
 

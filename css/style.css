@@ -84,9 +84,16 @@ button.wide { width: 100%; margin-top: 8px; }
 #canvasWrap { flex: 1; min-height: 0; position: relative; background: #0b0c0f; margin: 10px 14px; border-radius: 8px; overflow: hidden; }
 #view { position: absolute; left: 16px; top: 16px; width: calc(100% - 32px); height: calc(100% - 32px); object-fit: contain; cursor: grab; touch-action: none; }
 #view.dragging { cursor: grabbing; }
-#info { padding: 0 14px 12px; display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--dim); font-size: 12.5px; }
+#info { padding: 0 14px 12px; display: flex; flex-wrap: wrap; gap: 8px 26px; color: var(--dim); font-size: 12.5px; }
 #info b { color: var(--text); font-weight: 600; }
-#info .layers { flex-basis: 100%; }
+#info .fact { display: grid; gap: 1px; }
+#info .fact small { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+#info .fact.wide { flex-basis: 100%; }
+#info .fact .chip { margin-left: 0; }
+#info .fact b .chip:not(:first-child) { margin-left: 10px; }
+#info .plan { color: var(--text); }
+#info .plan small { text-transform: none; letter-spacing: 0; font-size: 11.5px; color: var(--dim); }
+#info .plan .chip:not(:first-child) { margin-left: 8px; }
 #info .warn { color: #ffcf6b; flex-basis: 100%; }
 .chip { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; border: 1px solid #0006; vertical-align: -1px; }
 
