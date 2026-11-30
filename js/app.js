@@ -3,7 +3,7 @@
   'use strict';
   const CL = window.CL;
   const $ = function (id) { return document.getElementById(id); };
-  const STORE = 'crydlitho.settings.v2';
+  const STORE = 'crydlitho.settings.v3', STORE_OLD = 'crydlitho.settings.v2';
   const LABEL = { white: 'Weiß', grey: 'Grau', black: 'Schwarz', cyan: 'Cyan', magenta: 'Magenta', yellow: 'Gelb' };
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
@@ -15,7 +15,7 @@
     cyan_hex: '#0086d6', cyan_name: 'Cyan', cyan_td: 7.2,
     magenta_hex: '#ec008c', magenta_name: 'Magenta', magenta_td: 3.9,
     yellow_hex: '#f4ee2a', yellow_name: 'Gelb', yellow_td: 6.2,
-    tau: 5, power: 3,
+    tau: 1, power: 3,
     width: 100, frame: 2, res: 0.25, cell: 0.8,
     layer: 0.1, first: 0.2, baseLayers: 1, N: 5, NK: 3, tmin: 0.2, tmax: 2.4, dither: true,
   };
@@ -26,7 +26,12 @@
   // ---------- Einstellungen ----------
   function load() {
     let saved = {};
-    try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { /* ohne Speicher weiter */ }
+    try {
+      const cur = localStorage.getItem(STORE);
+      saved = JSON.parse(cur || localStorage.getItem(STORE_OLD) || '{}') || {};
+      // alter Standardwert 5 % war zu durchlässig angesetzt
+      if (!cur && saved.tau === 5) saved.tau = DEFAULTS.tau;
+    } catch (e) { /* ohne Speicher weiter */ }
     apply(Object.assign({}, DEFAULTS, saved));
   }
   function apply(v) {
@@ -187,8 +192,8 @@
       d[o] = r; d[o + 1] = gr; d[o + 2] = b; d[o + 3] = 255;
     }
     ctx.putImageData(im, 0, 0);
-    // scharf vergrößern, weich verkleinern
-    cv.style.imageRendering = Math.min(cv.clientWidth / g.X, cv.clientHeight / g.Y) > 1.5 ? 'pixelated' : 'auto';
+    // Simulation und Original weich skalieren, Schichtkarten zeigen die echten Zellen
+    cv.style.imageRendering = tint ? 'pixelated' : 'auto';
   }
 
   function layerPlan() {

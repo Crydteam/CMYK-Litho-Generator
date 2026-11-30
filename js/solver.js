@@ -135,9 +135,24 @@
         let e = Math.log(candY[k] / Math.max(1e-5, pixY[q])) * invA;
         if (!(e > 0)) e = 0; else if (e > E) e = E;
         relief[q] = p.tmin + e;
-        sim[q * 3] = cand[k * 3] * Math.exp(-aW[0] * e);
-        sim[q * 3 + 1] = cand[k * 3 + 1] * Math.exp(-aW[1] * e);
-        sim[q * 3 + 2] = cand[k * 3 + 2] * Math.exp(-aW[2] * e);
+        // Vorschau: Das Relief über den Farbzellen streut das Licht, die Zellkanten
+        // verschwimmen. Farbton deshalb zwischen den Zellmitten interpolieren,
+        // die Helligkeit bleibt exakt die der tatsächlichen Zelle.
+        let fx = (i + 0.5) / mB - 0.5, fy = (j + 0.5) / mB - 0.5;
+        if (fx < 0) fx = 0; if (fy < 0) fy = 0;
+        let x0 = fx | 0, y0 = fy | 0;
+        if (x0 > bx - 1) x0 = bx - 1; if (y0 > by - 1) y0 = by - 1;
+        const x1 = x0 < bx - 1 ? x0 + 1 : x0, y1 = y0 < by - 1 ? y0 + 1 : y0;
+        const tx = Math.min(1, fx - x0), ty = Math.min(1, fy - y0);
+        const k00 = choice[y0 * bx + x0] * 3, k10 = choice[y0 * bx + x1] * 3, k01 = choice[y1 * bx + x0] * 3, k11 = choice[y1 * bx + x1] * 3;
+        const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+        const cr = cand[k00] * w00 + cand[k10] * w10 + cand[k01] * w01 + cand[k11] * w11;
+        const cg = cand[k00 + 1] * w00 + cand[k10 + 1] * w10 + cand[k01 + 1] * w01 + cand[k11 + 1] * w11;
+        const cbl = cand[k00 + 2] * w00 + cand[k10 + 2] * w10 + cand[k01 + 2] * w01 + cand[k11 + 2] * w11;
+        const norm = candY[k] / Math.max(1e-6, LR * cr + LG * cg + LB * cbl);
+        sim[q * 3] = cr * norm * Math.exp(-aW[0] * e);
+        sim[q * 3 + 1] = cg * norm * Math.exp(-aW[1] * e);
+        sim[q * 3 + 2] = cbl * norm * Math.exp(-aW[2] * e);
       }
     }
     return {
