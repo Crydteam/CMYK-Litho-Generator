@@ -87,6 +87,8 @@
       <button id="export3mf" class="primary">3MF herunterladen</button>
       <button id="exportZip" class="wide pro-only">Einzelne STL-Dateien (.zip)</button>
       <p class="hint">Die 3MF lädt in OrcaSlicer als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den Filament-Slots zugeordnet – die Reihenfolge steht nach dem Export hier und unter der Vorschau.</p>
+      <button id="exportCal" class="wide">Kalibrierkarte herunterladen (3MF)</button>
+      <p class="hint">Kleine Testplatte mit den gewählten Filamenten: je Farbe eine Reihe mit 1 bis 5 Schichten, darunter eine Treppe aus dem Träger. Drucken, von hinten beleuchten und mit dem Reiter „Kalibrierkarte“ über der Vorschau vergleichen.</p>
       <p id="exportMsg" class="hint" role="status"></p>
       <button id="reset" class="link">Einstellungen zurücksetzen</button>
     </section>
@@ -100,6 +102,7 @@
       <button data-view="magenta">Magenta</button>
       <button data-view="yellow">Gelb</button>
       <button data-view="relief">Dicke</button>
+      <button data-view="calib">Kalibrierkarte</button>
     </nav>
     <div id="canvasWrap"><canvas id="view"></canvas></div>
     <div id="info"></div>
@@ -112,6 +115,7 @@
 <script src="js/mesh.js"></script>
 <script src="js/zip.js"></script>
 <script src="js/threemf.js"></script>
+<script src="js/calib.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -25,8 +25,10 @@ Geprüft ist das Laden in OrcaSlicer. Creality Print hat die Datei ebenfalls mit
 geslict. Andere Slicer sind nicht ausprobiert; für die gibt es im Profi-Modus zusätzlich einzelne
 STL-Dateien.
 
-Mach zuerst einen kleinen Probedruck. Die Farbvorhersage ist noch an keinem echten Druck
-kalibriert.
+Die Farbvorhersage ist noch an keinem echten Druck kalibriert. Druck deshalb zuerst die
+Kalibrierkarte (Knopf unter dem Export): eine 66 × 54 mm große Testplatte mit 1 bis 5 Schichten
+jeder Farbe und einer Treppe aus Weiß. Von hinten beleuchtet sollte sie so aussehen wie im Reiter
+„Kalibrierkarte“ über der Vorschau. Weicht sie ab, stimmen TD-Wert oder Farbe des Filaments nicht.
 
 ## Filamente
 
