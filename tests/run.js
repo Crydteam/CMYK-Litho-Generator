@@ -19,7 +19,7 @@ for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
   data[q] = i / w * rnd(); data[q + 1] = j / h; data[q + 2] = rnd();
 }
 const band = (f, n) => Object.assign({ n }, f);
-const P = { carrier: fil.white, bands: [band(fil.cyan, 4), band(fil.magenta, 4), band(fil.yellow, 4)], tau: 0.05, k: 3, h: 0.1, tmin: 0.2, tmax: 2.0, m: 4, dither: true };
+const P = { carrier: fil.white, bands: [band(fil.cyan, 4), band(fil.magenta, 4), band(fil.yellow, 4)], tau: 0.01, k: 3, h: 0.1, tmin: 0.2, tmax: 2.0, m: 4, dither: true };
 const sol = CL.solve({ w, h, data }, P);
 
 ok(sol.bx === 10 && sol.by === 6, 'Farbzellen-Raster ' + sol.bx + 'x' + sol.by);

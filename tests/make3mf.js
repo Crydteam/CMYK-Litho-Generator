@@ -17,7 +17,7 @@ for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
   data[q + 2] = v * (0.5 + 0.5 * Math.cos(i / w * 6.28 + 4.19));
 }
 const bands = fils.slice(1);
-const sol = CL.solve({ w, h, data }, { carrier: fils[0], bands, tau: 0.05, k: 3, h: 0.1, tmin: 0.2, tmax: 2.4, m: 3, dither: true });
+const sol = CL.solve({ w, h, data }, { carrier: fils[0], bands, tau: 0.01, k: 3, h: 0.1, tmin: 0.2, tmax: 2.4, m: 3, dither: true });
 const F = 4, m = CL.buildMeshes({ X: w + 2 * F, Y: h + 2 * F, res: 0.25, F, sol, bandN: bands.map(b => b.n), h: 0.1, base: 0.2, tmax: 2.4 });
 const parts = [{ name: fils[0].name, hex: fils[0].hex, tris: m.carrier }]
   .concat(bands.map((b, i) => ({ name: b.name, hex: b.hex, tris: m.bands[i] }))).filter(p => p.tris.length);

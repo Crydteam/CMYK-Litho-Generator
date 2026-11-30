@@ -45,7 +45,7 @@ Pro Farbkanal gilt Lambert-Beer: `T(d) = (tau · c^k)^(d / TD)`
 
 - `d` Dicke, `TD` Transmission Distance des Filaments
 - `c` Filamentfarbe (linear, hellster Kanal = 1)
-- `tau` Resttransmission bei `d = TD` (Standard 5 %)
+- `tau` Resttransmission bei `d = TD` (Standard 1 %)
 - `k` Farbkraft (Standard 3)
 
 Für jede Farbzelle werden alle Kombinationen der Band-Schichtzahlen durchgerechnet und
