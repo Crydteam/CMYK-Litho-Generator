@@ -13,7 +13,7 @@ Du brauchst einen aktuellen Browser (geprüft mit Chrome) und einen Mehrfarbdruc
 4. Den Ausschnitt festlegen: Vorschau mit der Maus ziehen, mit dem Mausrad zoomen. Für ein festes
    Format wie 100 × 100 mm „Seitenverhältnis halten“ abschalten und Breite und Höhe eintragen.
 5. Farbe und TD-Wert deiner Filamente eintragen. TD-Werte stehen zum Beispiel in HueForge.
-6. Breite, Düse und Farbaufbau wählen.
+6. Breite und Düse wählen.
 7. Auf **3MF herunterladen** klicken und die Datei im Slicer öffnen.
 
 Im Slicer lädt die 3MF als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den
