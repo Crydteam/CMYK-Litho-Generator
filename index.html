@@ -23,6 +23,10 @@
         <strong>Bild hierher ziehen</strong> oder klicken
         <small id="fileName">Aktuell: Testbild</small>
       </label>
+      <div class="row"><label for="zoom">Zoom</label><input type="range" id="zoom" data-p="zoom" min="1" max="4" step="0.05"><output></output></div>
+      <div class="row"><label for="rot">Drehen</label><input type="number" id="rot" data-p="rot" min="-180" max="180" step="1"><span class="unit">°</span></div>
+      <input type="number" class="hidden" id="offX" data-p="offX" min="-1" max="1" step="any" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="offY" data-p="offY" min="-1" max="1" step="any" aria-hidden="true" tabindex="-1">
+      <p class="hint">Ausschnitt wählen: Vorschau mit der Maus ziehen, Mausrad zoomt. <button id="fit" class="link" type="button">Ganzes Bild zeigen</button></p>
       <label class="check pro-only"><input type="checkbox" data-p="mirror"> Spiegeln <small>(wenn die glatte Seite zum Betrachter zeigt)</small></label>
       <div class="row pro-only"><label for="ev">Helligkeit</label><input type="range" id="ev" data-p="ev" min="-1.5" max="1.5" step="0.05"><output></output></div>
       <div class="row pro-only"><label for="contrast">Kontrast</label><input type="range" id="contrast" data-p="contrast" min="0.5" max="1.6" step="0.05"><output></output></div>
@@ -53,6 +57,8 @@
     <section>
       <h2><span class="step"></span> Größe</h2>
       <div class="row"><label for="width">Breite</label><input type="number" id="width" data-p="width" min="20" max="400" step="1"><span class="unit">mm</span></div>
+      <div class="row"><label for="height">Höhe</label><input type="number" id="height" data-p="height" min="20" max="400" step="0.1"><span class="unit">mm</span></div>
+      <label class="check"><input type="checkbox" id="lock" data-p="lock"> Seitenverhältnis halten <small>(aus = Bild wird zugeschnitten)</small></label>
       <div class="row"><label for="nozzle">Düse</label><select id="nozzle" data-p="nozzle"><option value="0.2">0,2</option><option value="0.4">0,4</option><option value="0.6">0,6</option><option value="0.8">0,8</option></select><span class="unit">mm</span></div>
       <p class="hint simple-only">Schichten, Relief und Farbzellen werden automatisch aus Düse und TD-Werten bestimmt. Die Werte stehen unter der Vorschau.</p>
       <div class="row pro-only"><label for="frame">Rahmen</label><input type="number" id="frame" data-p="frame" min="0.8" max="30" step="0.2"><span class="unit">mm</span></div>

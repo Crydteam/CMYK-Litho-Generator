@@ -8,7 +8,7 @@
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
   const DEFAULTS = {
-    pro: false, nozzle: 0.4,
+    pro: false, nozzle: 0.4, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
     mirror: false, ev: 0, contrast: 1, sat: 1,
     white_on: true, white_hex: '#ffffff', white_name: 'Weiß', white_td: 4.0,
     grey_on: false, grey_hex: '#8c8c8c', grey_name: 'Grau', grey_td: 2.0,
@@ -85,7 +85,7 @@
   function setFile(f) {
     if (!f || !/^image\//.test(f.type)) return;
     const url = URL.createObjectURL(f), img = new Image();
-    img.onload = function () { URL.revokeObjectURL(url); source = img; $('fileName').textContent = 'Aktuell: ' + f.name; compute(); };
+    img.onload = function () { URL.revokeObjectURL(url); source = img; $('fileName').textContent = 'Aktuell: ' + f.name; fitToImage(); compute(); };
     img.onerror = function () { URL.revokeObjectURL(url); $('fileName').textContent = 'Dieses Bild konnte nicht gelesen werden.'; };
     img.src = url;
   }
@@ -118,14 +118,15 @@
   function geometry(v) {
     const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
     let res = v.res, warn = '';
-    const estY = v.width * sh / sw;
+    const estY = v.height;
     if ((v.width / res) * (estY / res) > 1.2e6) {
       res = Math.sqrt(v.width * estY / 1.2e6);
       warn = 'Auflösung auf ' + res.toFixed(2) + ' mm/px begrenzt, damit die Dateien handhabbar bleiben.';
     }
     const X = Math.max(8, Math.round(v.width / res));
-    const F = Math.max(1, Math.min(Math.round(v.frame / res), Math.floor((X - 2) / 2)));
-    const iw = X - 2 * F, ih = Math.max(1, Math.round(iw * sh / sw));
+    const Yt = Math.max(8, Math.round(v.height / res));
+    const F = Math.max(1, Math.min(Math.round(v.frame / res), Math.floor((Math.min(X, Yt) - 2) / 2)));
+    const iw = X - 2 * F, ih = Yt - 2 * F;
     const h = v.layer, N = Math.round(v.N);
     const tmin = Math.max(1, Math.round(v.tmin / h)) * h;
     const tmax = Math.max(tmin + h, Math.round(v.tmax / h) * h);
@@ -143,7 +144,16 @@
     x.fillStyle = '#fff'; x.fillRect(0, 0, g.iw, g.ih);
     x.imageSmoothingQuality = 'high';
     if (v.mirror) { x.translate(g.iw, 0); x.scale(-1, 1); }
-    x.drawImage(source, 0, 0, g.iw, g.ih);
+    // Ausschnitt: Bild füllt den Rahmen immer ganz (auch gedreht), Zoom und Versatz kommen dazu
+    const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
+    const th = v.rot * Math.PI / 180, ac = Math.abs(Math.cos(th)), as = Math.abs(Math.sin(th));
+    const needX = g.iw * ac + g.ih * as, needY = g.iw * as + g.ih * ac;
+    const cover = Math.max(needX / sw, needY / sh) * v.zoom;
+    g.slackX = sw * cover - needX; g.slackY = sh * cover - needY;
+    x.translate(g.iw / 2, g.ih / 2); x.rotate(th);
+    x.translate(-v.offX * g.slackX / 2, -v.offY * g.slackY / 2);
+    x.scale(cover, cover);
+    x.drawImage(source, -sw / 2, -sh / 2);
     const px = x.getImageData(0, 0, g.iw, g.ih).data;
     const lut = new Float32Array(256);
     for (let i = 0; i < 256; i++) lut[i] = CL.srgbToLin(i / 255);
@@ -190,7 +200,7 @@
       (keys.length > 1 ? 'Zusätzliche Bänder zum Abdunkeln: ' + keys.slice(1).map(function (k) { return k.name; }).join(', ') + '.' : 'Weitere Keys anhaken, um dunkle Bereiche mit weniger Dicke zu erreichen.');
     render(); info();
   }
-  function schedule() { clearTimeout(timer); timer = setTimeout(compute, 140); }
+  function schedule(ms) { clearTimeout(timer); timer = setTimeout(compute, ms || 140); }
 
   // ---------- Anzeige ----------
   function render() {
@@ -316,6 +326,51 @@
     }, 30);
   }
 
+  // ---------- Ausschnitt und Maße ----------
+  let aspect = 1;
+  const numOf = function (id) { return parseFloat($(id).value); };
+  function syncAspect() { const w = numOf('width'), h = numOf('height'); if (w > 0 && h > 0) aspect = h / w; }
+  /** Höhe ans Bildformat anpassen und Ausschnitt zurücksetzen. */
+  function fitToImage() {
+    const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
+    const w = numOf('width') > 0 ? numOf('width') : DEFAULTS.width;
+    apply({ height: Math.round(w * sh / sw * 10) / 10, zoom: 1, rot: 0, offX: 0, offY: 0 });
+    syncAspect();
+  }
+  $('width').addEventListener('input', function () {
+    if ($('lock').checked) { if (numOf('width') > 0) apply({ height: Math.round(numOf('width') * aspect * 10) / 10 }); } else syncAspect();
+  });
+  $('height').addEventListener('input', function () {
+    if ($('lock').checked) { if (numOf('height') > 0) apply({ width: Math.round(numOf('height') / aspect * 10) / 10 }); } else syncAspect();
+  });
+  $('fit').addEventListener('click', function () { fitToImage(); compute(); });
+  (function () {
+    const cv = $('view'), unit = function (n) { return Math.max(-1, Math.min(1, n)); };
+    let last = null;
+    cv.addEventListener('pointerdown', function (e) { if (!state) return; last = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); cv.classList.add('dragging'); });
+    cv.addEventListener('pointermove', function (e) {
+      if (!last || !state) return;
+      const g = state.g, sc = Math.min(cv.clientWidth / g.X, cv.clientHeight / g.Y);
+      let dx = (e.clientX - last.x) / sc; const dy = (e.clientY - last.y) / sc;
+      last = { x: e.clientX, y: e.clientY };
+      if (state.v.mirror) dx = -dx;
+      // Bewegung vom Rahmen in die (gedrehten) Bildachsen umrechnen
+      const th = numOf('rot') * Math.PI / 180, ix = dx * Math.cos(th) + dy * Math.sin(th), iy = -dx * Math.sin(th) + dy * Math.cos(th);
+      apply({
+        offX: g.slackX > 0.5 ? unit((numOf('offX') || 0) - 2 * ix / g.slackX) : 0,
+        offY: g.slackY > 0.5 ? unit((numOf('offY') || 0) - 2 * iy / g.slackY) : 0,
+      });
+      schedule(25);
+    });
+    const end = function () { last = null; cv.classList.remove('dragging'); };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      apply({ zoom: Math.round(Math.max(1, Math.min(4, (numOf('zoom') || 1) * Math.exp(-e.deltaY * 0.0015))) * 100) / 100 });
+      schedule(25);
+    }, { passive: false });
+  })();
+
   // ---------- Ereignisse ----------
   inputs.forEach(function (el) {
     el.addEventListener('input', function () { showRanges(); schedule(); });
@@ -339,10 +394,11 @@
   $('export3mf').addEventListener('click', function () { runExport('3mf'); });
   $('exportZip').addEventListener('click', function () { runExport('zip'); });
   $('nozzle').addEventListener('input', function () { if (document.body.classList.contains('pro')) apply({ cell: Math.round(parseFloat($('nozzle').value) * 20) / 10 }); });
-  $('reset').addEventListener('click', function () { apply(DEFAULTS); compute(); });
+  $('reset').addEventListener('click', function () { apply(DEFAULTS); fitToImage(); compute(); });
   window.addEventListener('resize', function () { if (state) render(); });
 
   load();
   source = demoImage();
+  syncAspect();
   compute();
 })();
