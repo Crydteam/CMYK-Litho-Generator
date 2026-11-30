@@ -8,7 +8,7 @@
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
   const DEFAULTS = {
-    pro: false, nozzle: 0.4, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
+    pro: false, nozzle: 0.4, stack: 1, zone: 5, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
     mirror: false, ev: 0, contrast: 1, sat: 1,
     white_on: true, white_hex: '#ffffff', white_name: 'Weiß', white_td: 4.0,
     grey_on: false, grey_hex: '#8c8c8c', grey_name: 'Grau', grey_td: 2.0,
@@ -98,20 +98,42 @@
     if (!k.length) k = [fil(v, 'white')];
     return k.sort(function (a, b) { return b.td - a.td; });
   }
-  /** Leitet alle Detail-Einstellungen aus Düse und TD-Werten ab. */
+  /** Träger und Farbfilamente für den gewählten Farbaufbau (zone = 0: getrennte Bänder). */
+  function filaments(v, N, NK, zone) {
+    const keys = keyList(v);
+    const bands = ['cyan', 'magenta', 'yellow'].map(function (n) { return Object.assign(fil(v, n), { n: zone || N }); })
+      .concat(keys.slice(1).map(function (k) { return Object.assign(k, { n: zone || NK, key: true }); }));
+    return { carrier: keys[0], bands: bands, keys: keys };
+  }
+  /** Leitet alle Detail-Einstellungen aus Düse, Farbaufbau und TD-Werten ab. */
   function autoSettings(v) {
-    const h = 0.1, NK = 3, target = 12; // angestrebter Helligkeitsumfang 1 : 12
-    const keys = keyList(v), lum = function (a) { return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
-    const aW = lum(CL.absorb(keys[0].hex, keys[0].td, v.tau / 100, v.power));
-    let keyAbs = 0; // was zusätzliche Key-Bänder (Grau/Schwarz) schon abdunkeln
-    keys.slice(1).forEach(function (k) { keyAbs += Math.max(0, NK * h * (lum(CL.absorb(k.hex, k.td, v.tau / 100, v.power)) - aW)); });
-    // Relief nur so dick wie nötig, aber mindestens 1 mm Spielraum für feine Helligkeitsstufen
-    let range = (Math.log(target) - keyAbs) / Math.max(aW, 1e-6);
+    const h = 0.1, N = 5, NK = 3, zone = 5, target = 8; // angestrebter Helligkeitsumfang 1 : 8
+    const z = v.stack ? zone : 0, f = filaments(v, N, NK, z);
+    const P = { carrier: f.carrier, bands: f.bands, zone: z, tau: v.tau / 100, k: v.power, h: h };
+    const a = CL.absorb(f.carrier.hex, f.carrier.td, P.tau, P.k), aW = 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+    // Relief nur so dick wie nötig: was die Farbzone schon abdunkelt, muss das Relief nicht leisten.
+    // Mindestens 1 mm Spielraum für feine Helligkeitsstufen.
+    let range = Math.log(target * CL.neutralMin(P)) / Math.max(aW, 1e-6);
     range = Math.round(Math.min(3, Math.max(1, range)) / h) * h;
     return {
       mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.25, cell: Math.round(v.nozzle * 20) / 10,
-      layer: h, first: 0.2, baseLayers: 1, N: 5, NK: NK, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: true,
+      layer: h, first: 0.2, baseLayers: 1, N: N, NK: NK, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: true,
     };
+  }
+  /** Filamentwechsel in der Farbzone: pro Schicht (Anzahl Filamente - 1), Träger ist immer dabei. */
+  function countChanges(sol) {
+    const Lz = sol.zoneLayers, used = new Uint8Array(Lz * sol.counts.length);
+    sol.counts.forEach(function (_, b) {
+      const lo = sol.lo[b], hi = sol.hi[b];
+      for (let c = 0; c < lo.length; c++) for (let k = lo[c]; k < hi[c]; k++) used[b * Lz + k] = 1;
+    });
+    let changes = 0, layers = 0, most = 1;
+    for (let k = 0; k < Lz; k++) {
+      let n = 0;
+      for (let b = 0; b < sol.counts.length; b++) n += used[b * Lz + k];
+      changes += n; if (n) layers++; if (n + 1 > most) most = n + 1;
+    }
+    return { changes: changes, layers: layers, most: most };
   }
 
   // ---------- Berechnung ----------
@@ -132,7 +154,7 @@
     const tmax = Math.max(tmin + h, Math.round(v.tmax / h) * h);
     return {
       X: X, Y: ih + 2 * F, F: F, iw: iw, ih: ih, res: res, warn: warn,
-      m: Math.max(1, Math.round(v.cell / res)), h: h, N: N, NK: Math.round(v.NK),
+      m: Math.max(1, Math.round(v.cell / res)), h: h, N: N, NK: Math.round(v.NK), zone: Math.max(1, Math.round(v.zone)),
       base: v.first + (Math.round(v.baseLayers) - 1) * h, baseLayers: Math.round(v.baseLayers),
       tmin: tmin, tmax: tmax,
     };
@@ -181,20 +203,13 @@
     if (!v.pro) { const a = autoSettings(v); Object.assign(v, a); apply(a); }
     const g = geometry(v);
     const data = readPixels(g, v);
-    const mk = function (n) { return { id: n, hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || LABEL[n] }; };
-    // Key-Filamente: das lichtdurchlässigste trägt Basis, Füllung und Relief, die übrigen werden Bänder
-    let keys = ['white', 'grey', 'black'].filter(function (n) { return v[n + '_on']; }).map(mk);
-    if (!keys.length) keys = [mk('white')];
-    keys.sort(function (a, b) { return b.td - a.td; });
-    const carrier = keys[0];
-    const bands = ['cyan', 'magenta', 'yellow'].map(function (n) { return Object.assign(mk(n), { n: g.N }); })
-      .concat(keys.slice(1).map(function (k) { return Object.assign(k, { n: g.NK, key: true }); }));
+    const zone = v.stack ? g.zone : 0;
+    const f = filaments(v, g.N, g.NK, zone), carrier = f.carrier, bands = f.bands, keys = f.keys;
     const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, {
-      carrier: carrier, bands: bands, tau: v.tau / 100, k: v.power, h: g.h, tmin: g.tmin, tmax: g.tmax, m: g.m, dither: v.dither,
+      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.h, tmin: g.tmin, tmax: g.tmax, m: g.m, dither: v.dither,
     });
-    let zFlat = g.base;
-    bands.forEach(function (b) { zFlat += b.n * g.h; });
-    state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
+    const zFlat = g.base + sol.zoneLayers * g.h;
+    state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, zone: zone, changes: countChanges(sol), noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
     $('keyHint').textContent = (state.noKey ? 'Kein Key gewählt – es wird Weiß verwendet. ' : '') +
       'Träger (Basis, Füllung, Relief): ' + carrier.name + '. ' +
       (keys.length > 1 ? 'Zusätzliche Bänder zum Abdunkeln: ' + keys.slice(1).map(function (k) { return k.name; }).join(', ') + '.' : 'Weitere Keys anhaken, um dunkle Bereiche mit weniger Dicke zu erreichen.');
@@ -223,7 +238,7 @@
         else if (view === 'orig') { r = to8(state.data[q * 3]); gr = to8(state.data[q * 3 + 1]); b = to8(state.data[q * 3 + 2]); }
         else if (view === 'relief') { r = gr = b = Math.round(255 * (1 - (sol.relief[q] - g.tmin) / (g.tmax - g.tmin))); }
         else {
-          const a = cnt[((jj / sol.m) | 0) * sol.bx + ((ii / sol.m) | 0)] / g.N;
+          const a = cnt[((jj / sol.m) | 0) * sol.bx + ((ii / sol.m) | 0)] / state.bands[vi].n;
           r = to8(1 + (tint[0] - 1) * a); gr = to8(1 + (tint[1] - 1) * a); b = to8(1 + (tint[2] - 1) * a);
         }
       }
@@ -238,7 +253,10 @@
     const g = state.g, c = state.carrier;
     let z = g.baseLayers;
     const rows = [[c, 1, z, 'Basis']];
-    state.bands.forEach(function (b) { rows.push([b, z + 1, z + b.n, '+ ' + c.name]); z += b.n; });
+    if (state.zone) {
+      const all = { hex: 'linear-gradient(90deg,' + state.bands.map(function (b) { return b.hex; }).join(',') + ')', name: state.bands.map(function (b) { return b.name; }).join(' / ') };
+      rows.push([all, z + 1, z + state.zone, '+ ' + c.name + ' (Farbzone)']); z += state.zone;
+    } else state.bands.forEach(function (b) { rows.push([b, z + 1, z + b.n, '+ ' + c.name]); z += b.n; });
     rows.push([c, z + 1, z + Math.round(g.tmax / g.h), 'Relief']);
     return rows;
   }
@@ -250,7 +268,9 @@
       '<span>Schichthöhe <b>' + g.h + ' mm</b>, erste <b>' + state.v.first + ' mm</b></span>' +
       '<span>Relief <b>' + g.tmin.toFixed(1) + ' – ' + g.tmax.toFixed(1) + ' mm</b>, ' + g.X + ' × ' + g.Y + ' px</span>' +
       '<span>Farbzellen <b>' + sol.bx + ' × ' + sol.by + '</b> à ' + (sol.m * g.res).toFixed(2) + ' mm</span>' +
-      '<span>Helligkeitsumfang <b>1 : ' + (sol.contrast < 100 ? sol.contrast.toFixed(1) : Math.round(sol.contrast).toLocaleString('de-DE')) + '</b></span>';
+      '<span>Helligkeitsumfang <b>1 : ' + (sol.contrast < 100 ? sol.contrast.toFixed(1) : Math.round(sol.contrast).toLocaleString('de-DE')) + '</b></span>' +
+      '<span>Schichten gesamt <b>' + (g.baseLayers + sol.zoneLayers + Math.round(g.tmax / g.h)) + '</b></span>' +
+      '<span>Filamentwechsel <b>ca. ' + state.changes.changes + '</b> in ' + state.changes.layers + ' Schichten, bis zu ' + state.changes.most + ' Filamente pro Schicht</span>';
     html += '<span class="layers">Schichten:';
     layerPlan().forEach(function (r) {
       html += '<span class="chip" style="background:' + esc(r[0].hex) + '"></span>' + r[1] + (r[2] > r[1] ? '–' + r[2] : '') + ' ' + esc(r[0].name) + ' <small>' + esc(r[3]) + '</small>';
@@ -265,7 +285,7 @@
   // ---------- Export ----------
   function parts() {
     const g = state.g;
-    const m = CL.buildMeshes({ X: g.X, Y: g.Y, res: g.res, F: g.F, sol: state.sol, bandN: state.bands.map(function (b) { return b.n; }), h: g.h, base: g.base, tmax: g.tmax });
+    const m = CL.buildMeshes({ X: g.X, Y: g.Y, res: g.res, F: g.F, sol: state.sol, h: g.h, base: g.base, tmax: g.tmax });
     const list = [{ fil: state.carrier, tris: m.carrier }];
     state.bands.forEach(function (b, i) { list.push({ fil: b, tris: m.bands[i] }); });
     return list;
@@ -285,7 +305,8 @@
     const L = ['CrydLitho – Druckinfo', '',
       'Größe: ' + (g.X * g.res).toFixed(1) + ' x ' + (g.Y * g.res).toFixed(1) + ' mm, Dicke bis ' + (state.zFlat + g.tmax).toFixed(2) + ' mm',
       'Schichthöhe: ' + g.h + ' mm, erste Schicht: ' + v.first + ' mm (im Slicer genau so einstellen)',
-      'Füllung: 100 %, flach auf dem Druckbett drucken', '',
+      'Füllung: 100 %, flach auf dem Druckbett drucken',
+      'Filamentwechsel: ca. ' + state.changes.changes + ' in ' + state.changes.layers + ' Schichten, bis zu ' + state.changes.most + ' Filamente pro Schicht', '',
       'Alle STL-Dateien zusammen in den Slicer laden und als EIN Objekt mit mehreren Teilen importieren.',
       'Jedem Teil sein Filament zuweisen:'];
     list.forEach(function (p, i) { L.push('  ' + (i + 1) + '_' + p.fil.id + '.stl -> ' + p.fil.name + ' (TD ' + p.fil.td + ' mm, ' + p.fil.hex + ')'); });
@@ -334,7 +355,7 @@
   function fitToImage() {
     const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
     const w = numOf('width') > 0 ? numOf('width') : DEFAULTS.width;
-    apply({ height: Math.round(w * sh / sw * 10) / 10, zoom: 1, rot: 0, offX: 0, offY: 0 });
+    apply({ height: Math.round(w * sh / sw * 10) / 10, stack: 1, zone: 5, zoom: 1, rot: 0, offX: 0, offY: 0 });
     syncAspect();
   }
   $('width').addEventListener('input', function () {

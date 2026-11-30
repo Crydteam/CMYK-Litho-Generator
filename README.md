@@ -22,7 +22,7 @@ Dann http://localhost:8137 öffnen.
    festes Format „Seitenverhältnis halten“ abschalten und Breite und Höhe frei eintragen.
 4. Breite, Höhe und Düse wählen – die Vorschau zeigt das durchleuchtete Ergebnis. Schichthöhe,
    Farbzelle und Reliefdicke werden automatisch aus Düse und TD-Werten bestimmt (Relief nur so
-   dick, wie für einen Helligkeitsumfang von etwa 1 : 12 nötig). Der **Profi-Modus** oben rechts
+   dick, wie für einen Helligkeitsumfang von etwa 1 : 8 nötig). Der **Profi-Modus** oben rechts
    blendet alle Einstellungen zum Selbsteinstellen ein, ausgehend von den Automatik-Werten.
 5. 3MF herunterladen und in OrcaSlicer laden. Sie lädt als **ein Objekt mit einem Teil pro
    Filament**; die Teile sind bereits den Filament-Slots 1, 2, 3 … zugeordnet (Reihenfolge:
@@ -34,15 +34,24 @@ Dann http://localhost:8137 öffnen.
 
 ## Aufbau des Drucks
 
-Von unten nach oben: Basis → Cyan-Band → Magenta-Band → Gelb-Band → ggf. Key-Bänder → Relief.
+Von unten nach oben: Basis → Farbzone → Relief.
 
 Das lichtdurchlässigste gewählte Key-Filament (größter TD) ist der Träger: Es bildet Basis,
-Relief und die Füllung der Bänder. Jedes weitere Key-Filament (z. B. Schwarz) bekommt ein eigenes
-Band und dunkelt ab, ohne dass das Relief dicker werden muss.
+Relief und die Füllung der Farbzone. Die Helligkeit regelt das Relief pro Pixel, die Farbzone wird
+gröber aufgelöst (Farbzelle = 2× Düse).
 
-Jedes Band ist N Schichten hoch; pro Farbzelle sind 0…N Schichten aus dem Band-Filament, der Rest
-Träger. Die Helligkeit regelt das Relief pro Pixel, die Bänder werden gröber aufgelöst
-(Farbzelle ≈ 2–3× Linienbreite).
+Für die Farbzone gibt es zwei Aufbauten (Auswahl „Farbaufbau“):
+
+- **Gemeinsame Farbzone (Toolchanger, Standard):** Cyan, Magenta, Gelb und weitere Keys teilen
+  sich 5 Schichten. Pro Farbzelle liegen sie direkt übereinander, zusammen höchstens 5 Schichten,
+  darüber Träger. Ergibt mit den Startwerten 24 Schichten und 0,9–2,5 mm Dicke, dafür bis zu
+  4–5 Filamente pro Schicht.
+- **Getrennte Farbbänder (AMS-artige Drucker):** Jedes Filament hat ein eigenes Band mit 5
+  Schichten. Höchstens zwei Filamente pro Schicht, dafür dicker (32 Schichten mit den Startwerten).
+
+Unter der Vorschau stehen die Schichtzahl und die geschätzten Filamentwechsel: pro Schicht der
+Farbzone (Anzahl Filamente − 1). Das ist eine Untergrenze; der Slicer kann je nach Reihenfolge
+einzelne Wechsel mehr brauchen.
 
 ## Farbmodell
 
