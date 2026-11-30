@@ -1,10 +1,11 @@
-/* CrydLitho – berechnet pro Farbzelle die Anzahl Cyan/Magenta/Gelb-Schichten
- * und pro Pixel die Dicke des weißen Reliefs.
+/* CrydLitho – berechnet pro Farbzelle die Schichtzahl jedes Bands und pro Pixel
+ * die Dicke des Reliefs.
  *
  * Aufbau des Drucks (von unten nach oben):
- *   weiße Basis | Cyan-Band | Magenta-Band | Gelb-Band | weißes Relief
- * Jedes Farbband ist N Schichten hoch. Pro Farbzelle sind davon n Schichten
- * farbig, der Rest des Bands wird mit Weiß aufgefüllt.
+ *   Basis | Band 1 | Band 2 | ... | Relief
+ * Basis, Relief und Füllung bestehen aus dem Träger-Filament (hellstes Key-Filament).
+ * Jedes Band (Cyan, Magenta, Gelb, weitere Key-Filamente) ist n Schichten hoch.
+ * Pro Farbzelle sind davon 0..n Schichten aus dem Band-Filament, der Rest Träger.
  */
 (function (root) {
   'use strict';
@@ -12,32 +13,42 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  lineares RGB 0..1
-   * p:   { fil:{white,cyan,magenta,yellow:{hex,td}}, tau, k, N, h, tmin, tmax, m, dither }
-   *      h = Schichthöhe, tmin/tmax = Reliefdicke über den Farbbändern (mm),
-   *      m = Kantenlänge einer Farbzelle in Pixeln
+   * p:   { carrier:{hex,td}, bands:[{hex,td,n,key}], tau, k, h, tmin, tmax, m, dither }
+   *      h = Schichthöhe, tmin/tmax = Reliefdicke über den Bändern (mm),
+   *      m = Kantenlänge einer Farbzelle in Pixeln, n = Schichten des Bands,
+   *      key = Band dient nur zum Abdunkeln (Grau/Schwarz)
    */
   CL.solve = function (img, p) {
     const w = img.w, H = img.h, data = img.data;
-    const aW = CL.absorb(p.fil.white.hex, p.fil.white.td, p.tau, p.k);
-    const aF = [p.fil.cyan, p.fil.magenta, p.fil.yellow].map(function (f) {
-      return CL.absorb(f.hex, f.td, p.tau, p.k);
-    });
+    const aW = CL.absorb(p.carrier.hex, p.carrier.td, p.tau, p.k);
+    const nb = p.bands.length;
+    const aF = p.bands.map(function (f) { return CL.absorb(f.hex, f.td, p.tau, p.k); });
     const LR = CL.LUM[0], LG = CL.LUM[1], LB = CL.LUM[2];
     const aWY = LR * aW[0] + LG * aW[1] + LB * aW[2];
     const invA = aWY > 1e-9 ? 1 / aWY : 0;
     const E = Math.max(0, p.tmax - p.tmin);
     // dunkelstes erreichbares Neutral relativ zum hellsten (nur Weiß, dünnste Stelle)
-    const K = Math.exp(-aWY * E);
+    // zusätzliche Key-Bänder (z. B. Schwarz) erweitern den Umfang nach unten
+    let keyAbs = 0;
+    p.bands.forEach(function (b, i) {
+      if (b.key) keyAbs += b.n * p.h * (LR * (aF[i][0] - aW[0]) + LG * (aF[i][1] - aW[1]) + LB * (aF[i][2] - aW[2]));
+    });
+    const K = Math.exp(-aWY * E - Math.max(0, keyAbs));
 
-    // Kandidaten: alle Kombinationen (c,m,y) in 0..N, relativ zum reinen Weiß-Stapel
-    const N = p.N, n1 = N + 1, nc = n1 * n1 * n1;
+    // Kandidaten: alle Kombinationen der Band-Schichtzahlen, relativ zum reinen Träger-Stapel
+    const radix = p.bands.map(function (b) { return b.n + 1; });
+    let nc = 1;
+    radix.forEach(function (r) { nc *= r; });
+    const digits = new Uint8Array(nc * nb);
     const cand = new Float32Array(nc * 3), candY = new Float32Array(nc);
-    for (let c = 0; c <= N; c++) for (let m = 0; m <= N; m++) for (let y = 0; y <= N; y++) {
-      const k = (c * n1 + m) * n1 + y;
-      for (let ch = 0; ch < 3; ch++) {
-        cand[k * 3 + ch] = Math.exp(-p.h * (
-          c * (aF[0][ch] - aW[ch]) + m * (aF[1][ch] - aW[ch]) + y * (aF[2][ch] - aW[ch])));
+    for (let k = 0; k < nc; k++) {
+      let r = k, s0 = 0, s1 = 0, s2 = 0;
+      for (let b = nb - 1; b >= 0; b--) {
+        const d = r % radix[b]; r = (r / radix[b]) | 0;
+        digits[k * nb + b] = d;
+        s0 += d * (aF[b][0] - aW[0]); s1 += d * (aF[b][1] - aW[1]); s2 += d * (aF[b][2] - aW[2]);
       }
+      cand[k * 3] = Math.exp(-p.h * s0); cand[k * 3 + 1] = Math.exp(-p.h * s1); cand[k * 3 + 2] = Math.exp(-p.h * s2);
       candY[k] = LR * cand[k * 3] + LG * cand[k * 3 + 1] + LB * cand[k * 3 + 2];
     }
 
@@ -60,7 +71,7 @@
       tgt[b * 3] *= inv; tgt[b * 3 + 1] *= inv; tgt[b * 3 + 2] *= inv;
     }
 
-    const choice = new Uint16Array(bx * by);
+    const choice = new Uint32Array(bx * by);
     const err = new Float32Array(bx * by * 3);
     const cb = Math.cbrt;
     for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
@@ -109,13 +120,11 @@
     }
     function clamp(v) { return v > 0.2 ? 0.2 : v < -0.2 ? -0.2 : v; }
 
-    const counts = [new Uint8Array(bx * by), new Uint8Array(bx * by), new Uint8Array(bx * by)];
-    for (let b = 0; b < bx * by; b++) {
-      const k = choice[b];
-      counts[0][b] = (k / (n1 * n1)) | 0;
-      counts[1][b] = ((k / n1) | 0) % n1;
-      counts[2][b] = k % n1;
-    }
+    const counts = p.bands.map(function (_, b) {
+      const a = new Uint8Array(bx * by);
+      for (let c = 0; c < bx * by; c++) a[c] = digits[choice[c] * nb + b];
+      return a;
+    });
 
     // Relief und Simulation pro Pixel
     const relief = new Float32Array(w * H), sim = new Float32Array(w * H * 3);

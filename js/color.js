@@ -42,7 +42,7 @@
     const t = Math.min(Math.max(tau, 0.001), 0.9);
     const d = Math.max(td, 0.05);
     return c.map(function (v) {
-      const cn = Math.max(v / mx, 0.02);
+      const cn = mx < 1e-4 ? 1 : Math.max(v / mx, 0.02); // Schwarz/Grau = neutral
       return -(Math.log(t) + k * Math.log(cn)) / d;
     });
   };

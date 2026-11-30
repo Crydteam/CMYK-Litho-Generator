@@ -30,9 +30,11 @@ input:focus-visible, button:focus-visible, #drop:focus-within { outline: 2px sol
 .check { display: flex; gap: 8px; align-items: baseline; margin: 8px 0; cursor: pointer; }
 .check input { accent-color: var(--accent); }
 
-.fil { display: grid; grid-template-columns: 34px 1fr 74px; gap: 8px; margin: 6px 0; align-items: center; }
+.fil { display: grid; grid-template-columns: 16px 34px 1fr 74px; gap: 8px; margin: 6px 0; align-items: center; }
 .fil.head { color: var(--dim); font-size: 12px; margin-bottom: 0; }
 input[type=color] { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; cursor: pointer; }
+.fil input[type=checkbox] { accent-color: var(--accent); margin: 0; }
+h3 { font-size: 12.5px; margin: 12px 0 2px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
 details { margin-top: 8px; }
 summary { cursor: pointer; color: var(--dim); font-size: 13px; }
 
@@ -41,15 +43,14 @@ button:hover { border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: wait; }
 button.primary { width: 100%; background: var(--accent); color: #06202e; border-color: var(--accent); font-weight: 600; padding: 10px; }
 button.link { background: none; border: none; color: var(--dim); padding: 0; text-decoration: underline; font-size: 12px; }
-.single { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
-.single button { font-size: 12px; padding: 6px 2px; }
+button.wide { width: 100%; margin-top: 8px; }
 
 #stage { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 #views { display: flex; gap: 4px; padding: 10px 14px 0; flex-wrap: wrap; }
 #views button { background: none; border-color: transparent; color: var(--dim); }
 #views button.on { color: var(--text); background: var(--panel); border-color: var(--line); }
-#canvasWrap { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px; background: #0b0c0f; margin: 10px 14px; border-radius: 8px; overflow: hidden; }
-#view { max-width: 100%; max-height: 100%; object-fit: contain; box-shadow: 0 0 60px #fff2; }
+#canvasWrap { flex: 1; min-height: 0; position: relative; background: #0b0c0f; margin: 10px 14px; border-radius: 8px; overflow: hidden; }
+#view { position: absolute; left: 16px; top: 16px; width: calc(100% - 32px); height: calc(100% - 32px); object-fit: contain; }
 #info { padding: 0 14px 12px; display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--dim); font-size: 12.5px; }
 #info b { color: var(--text); font-weight: 600; }
 #info .layers { flex-basis: 100%; }
