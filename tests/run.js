@@ -1,7 +1,7 @@
 // Kerntest ohne Browser:  node tests/run.js
 'use strict';
 const path = require('path');
-['color', 'solver', 'mesh', 'zip', 'threemf'].forEach(f => require(path.join('..', 'js', f + '.js')));
+['color', 'solver', 'mesh', 'zip', 'threemf', 'calib'].forEach(f => require(path.join('..', 'js', f + '.js')));
 require(path.join('..', 'data', 'filaments.js'));
 const CL = globalThis.CL;
 let fails = 0;
@@ -143,6 +143,21 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Farbzone kann neutral abdunk
   bad.forEach(b => console.log('    ' + b));
   ok(bad.length === 0 && CL.FILAMENTS.length > 0, 'Filament-Datenbank: ' + CL.FILAMENTS.length + ' Einträge gültig');
   ok(roles.every(r => CL.FILAMENTS.some(e => e.role === r)), 'Filament-Datenbank: jede Rolle hat mindestens einen Eintrag');
+}
+
+// Kalibrierkarte: Aufbau und geschlossene Netze
+{
+  const card = CL.calibCard({ nb: 3, zone: 5, tmin: 0.2, tmax: 1.8 });
+  ok(card.cols === 5 && card.rows === 4 && card.X === 132 && card.Y === 108, 'Kalibrierkarte: 5 x 4 Felder, ' + card.X * card.res + ' x ' + card.Y * card.res + ' mm');
+  const s = card.sol, at = (c, r) => (4 + r * 24 + 10) * s.w + 4 + c * 24 + 10;
+  ok(s.counts[0][at(0, 0)] === 1 && s.counts[0][at(4, 0)] === 5 && s.counts[2][at(2, 2)] === 3 && s.counts[0][at(2, 2)] === 0, 'Kalibrierkarte: Schichtzahl steigt je Spalte, eine Farbe je Reihe');
+  ok(Math.abs(s.relief[at(0, 3)] - 0.2) < 1e-6 && Math.abs(s.relief[at(4, 3)] - 1.8) < 1e-6 && s.counts.every(c => c[at(2, 3)] === 0), 'Kalibrierkarte: Trägerreihe von dünn nach dick, ohne Farbe');
+  const cm = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: card.F, sol: s, h: 0.1, base: 0.2, tmax: 1.8 });
+  check('Kalibrierkarte Träger', cm.carrier);
+  cm.bands.forEach((t, i) => {
+    const vol = check('Kalibrierkarte Farbe ' + (i + 1), t);
+    ok(Math.abs(vol - 15 * 0.1 * 100) < 1e-3, 'Kalibrierkarte Farbe ' + (i + 1) + ': Volumen ' + vol.toFixed(2) + ' mm³ (erwartet 150.00)');
+  });
 }
 
 const stl = CL.stl(meshes.cyan);
