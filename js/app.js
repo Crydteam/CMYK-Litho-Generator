@@ -3,7 +3,9 @@
   'use strict';
   const CL = window.CL;
   const $ = function (id) { return document.getElementById(id); };
-  const STORE = 'crydlitho.settings.v3', STORE_OLD = 'crydlitho.settings.v2';
+  // v4: Werte aus v3 werden nicht übernommen. Dort konnten Einstellungen verrutscht gespeichert sein,
+  // weil der Browser Formularwerte nach dem Neuladen der Reihe nach wiederhergestellt hat.
+  const STORE = 'crydlitho.settings.v4';
   const LABEL = { white: 'Weiß', grey: 'Grau', black: 'Schwarz', cyan: 'Cyan', magenta: 'Magenta', yellow: 'Gelb' };
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
@@ -29,10 +31,7 @@
   function load() {
     let saved = {};
     try {
-      const cur = localStorage.getItem(STORE);
-      saved = JSON.parse(cur || localStorage.getItem(STORE_OLD) || '{}') || {};
-      // alter Standardwert 5 % war zu durchlässig angesetzt
-      if (!cur && saved.tau === 5) saved.tau = DEFAULTS.tau;
+      saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {};
     } catch (e) { /* ohne Speicher weiter */ }
     const all = checkDb(Object.assign({}, DEFAULTS, saved));
     // Grenzen der TD-Treppe auch für ältere gespeicherte Werte einhalten
@@ -515,6 +514,7 @@
   load();
   syncKit();
   tdInfo();
+  window.addEventListener('pageshow', function () { load(); syncKit(); tdInfo(); compute(); });
   source = demoImage();
   syncAspect();
   compute();
