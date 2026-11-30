@@ -35,17 +35,18 @@
 
     <section>
       <h2><span class="step"></span> Filamente</h2>
-      <p class="hint">Farbe und TD (Transmission Distance, mm) deiner Filamente eintragen – z.&nbsp;B. aus HueForge oder selbst gemessen. Daraus wird die Mischung berechnet.</p>
+      <p class="hint">Filament aus der Liste wählen oder eigene Farbe und TD (Transmission Distance, mm) eintragen. Daraus wird die Mischung berechnet.</p>
       <h3>Key-Filamente (Helligkeit)</h3>
-      <div class="fil head"><span></span><span></span><span>Name</span><span>TD mm</span></div>
-      <div class="fil"><input type="checkbox" data-p="white_on" aria-label="Weiß verwenden"><input type="color" data-p="white_hex" aria-label="Farbe Weiß"><input type="text" data-p="white_name" aria-label="Name Weiß"><input type="number" data-p="white_td" min="0.1" max="100" step="0.1" aria-label="TD Weiß"></div>
-      <div class="fil"><input type="checkbox" data-p="grey_on" aria-label="Grau verwenden"><input type="color" data-p="grey_hex" aria-label="Farbe Grau"><input type="text" data-p="grey_name" aria-label="Name Grau"><input type="number" data-p="grey_td" min="0.1" max="100" step="0.1" aria-label="TD Grau"></div>
-      <div class="fil"><input type="checkbox" data-p="black_on" aria-label="Schwarz verwenden"><input type="color" data-p="black_hex" aria-label="Farbe Schwarz"><input type="text" data-p="black_name" aria-label="Name Schwarz"><input type="number" data-p="black_td" min="0.1" max="100" step="0.1" aria-label="TD Schwarz"></div>
+      <div class="fil head"><span></span><span></span><span>Filament</span><span>TD mm</span></div>
+      <div class="fil"><input type="checkbox" data-p="white_on" aria-label="Weiß verwenden"><input type="color" data-p="white_hex" data-role="white" aria-label="Farbe Weiß"><select data-p="white_db" data-str="1" data-role="white" aria-label="Filament Weiß"></select><input type="number" data-p="white_td" data-role="white" min="0.1" max="100" step="0.1" aria-label="TD Weiß"><input type="text" class="filname pro-only" data-p="white_name" data-role="white" aria-label="Name Weiß in der 3MF"></div>
+      <div class="fil"><input type="checkbox" data-p="grey_on" aria-label="Grau verwenden"><input type="color" data-p="grey_hex" data-role="grey" aria-label="Farbe Grau"><select data-p="grey_db" data-str="1" data-role="grey" aria-label="Filament Grau"></select><input type="number" data-p="grey_td" data-role="grey" min="0.1" max="100" step="0.1" aria-label="TD Grau"><input type="text" class="filname pro-only" data-p="grey_name" data-role="grey" aria-label="Name Grau in der 3MF"></div>
+      <div class="fil"><input type="checkbox" data-p="black_on" aria-label="Schwarz verwenden"><input type="color" data-p="black_hex" data-role="black" aria-label="Farbe Schwarz"><select data-p="black_db" data-str="1" data-role="black" aria-label="Filament Schwarz"></select><input type="number" data-p="black_td" data-role="black" min="0.1" max="100" step="0.1" aria-label="TD Schwarz"><input type="text" class="filname pro-only" data-p="black_name" data-role="black" aria-label="Name Schwarz in der 3MF"></div>
       <p class="hint" id="keyHint"></p>
       <h3>Farben</h3>
-      <div class="fil"><span></span><input type="color" data-p="cyan_hex" aria-label="Farbe Cyan"><input type="text" data-p="cyan_name" aria-label="Name Cyan"><input type="number" data-p="cyan_td" min="0.1" max="100" step="0.1" aria-label="TD Cyan"></div>
-      <div class="fil"><span></span><input type="color" data-p="magenta_hex" aria-label="Farbe Magenta"><input type="text" data-p="magenta_name" aria-label="Name Magenta"><input type="number" data-p="magenta_td" min="0.1" max="100" step="0.1" aria-label="TD Magenta"></div>
-      <div class="fil"><span></span><input type="color" data-p="yellow_hex" aria-label="Farbe Gelb"><input type="text" data-p="yellow_name" aria-label="Name Gelb"><input type="number" data-p="yellow_td" min="0.1" max="100" step="0.1" aria-label="TD Gelb"></div>
+      <div class="fil"><span></span><input type="color" data-p="cyan_hex" data-role="cyan" aria-label="Farbe Cyan"><select data-p="cyan_db" data-str="1" data-role="cyan" aria-label="Filament Cyan"></select><input type="number" data-p="cyan_td" data-role="cyan" min="0.1" max="100" step="0.1" aria-label="TD Cyan"><input type="text" class="filname pro-only" data-p="cyan_name" data-role="cyan" aria-label="Name Cyan in der 3MF"></div>
+      <div class="fil"><span></span><input type="color" data-p="magenta_hex" data-role="magenta" aria-label="Farbe Magenta"><select data-p="magenta_db" data-str="1" data-role="magenta" aria-label="Filament Magenta"></select><input type="number" data-p="magenta_td" data-role="magenta" min="0.1" max="100" step="0.1" aria-label="TD Magenta"><input type="text" class="filname pro-only" data-p="magenta_name" data-role="magenta" aria-label="Name Magenta in der 3MF"></div>
+      <div class="fil"><span></span><input type="color" data-p="yellow_hex" data-role="yellow" aria-label="Farbe Gelb"><select data-p="yellow_db" data-str="1" data-role="yellow" aria-label="Filament Gelb"></select><input type="number" data-p="yellow_td" data-role="yellow" min="0.1" max="100" step="0.1" aria-label="TD Gelb"><input type="text" class="filname pro-only" data-p="yellow_name" data-role="yellow" aria-label="Name Gelb in der 3MF"></div>
+      <p class="hint">Die Liste kommt aus <code>data/filaments.js</code>. „Ungeprüft“ heißt: Werte übernommen, aber noch kein Druck damit verglichen. Neue Filamente bitte per Pull Request ergänzen.</p>
       <details class="pro-only">
         <summary>Erweitert</summary>
         <div class="row"><label for="tau">Resttransmission bei TD</label><input type="number" id="tau" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
@@ -102,6 +103,7 @@
   </div>
 </main>
 
+<script src="data/filaments.js"></script>
 <script src="js/color.js"></script>
 <script src="js/solver.js"></script>
 <script src="js/mesh.js"></script>

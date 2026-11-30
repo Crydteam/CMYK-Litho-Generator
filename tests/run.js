@@ -2,6 +2,7 @@
 'use strict';
 const path = require('path');
 ['color', 'solver', 'mesh', 'zip', 'threemf'].forEach(f => require(path.join('..', 'js', f + '.js')));
+require(path.join('..', 'data', 'filaments.js'));
 const CL = globalThis.CL;
 let fails = 0;
 function ok(cond, msg) { console.log((cond ? '  ok   ' : '  FAIL ') + msg); if (!cond) fails++; }
@@ -124,6 +125,24 @@ const volWZ = check('Farbzone Träger', builtZ.carrier);
   void solid;
 }
 ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Farbzone kann neutral abdunkeln (Faktor ' + CL.neutralMin(PZ).toFixed(2) + ')');
+
+// Filament-Datenbank: jedes Feld vorhanden und gültig, IDs eindeutig
+{
+  const roles = ['white', 'grey', 'black', 'cyan', 'magenta', 'yellow'], ids = new Set(), bad = [];
+  CL.FILAMENTS.forEach((e, i) => {
+    const where = 'Eintrag ' + (i + 1) + ' (' + (e.id || '?') + '): ';
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(e.id || '')) bad.push(where + 'id ungültig');
+    if (ids.has(e.id)) bad.push(where + 'id doppelt'); ids.add(e.id);
+    if (!e.brand || !e.name) bad.push(where + 'brand/name fehlt');
+    if (!roles.includes(e.role)) bad.push(where + 'role ungültig');
+    if (!/^#[0-9a-f]{6}$/i.test(e.hex || '')) bad.push(where + 'hex ungültig');
+    if (!(typeof e.td === 'number' && e.td >= 0.1 && e.td <= 100)) bad.push(where + 'td außerhalb 0,1–100');
+    if (typeof e.tested !== 'boolean') bad.push(where + 'tested muss true oder false sein');
+  });
+  bad.forEach(b => console.log('    ' + b));
+  ok(bad.length === 0 && CL.FILAMENTS.length > 0, 'Filament-Datenbank: ' + CL.FILAMENTS.length + ' Einträge gültig');
+  ok(roles.every(r => CL.FILAMENTS.some(e => e.role === r)), 'Filament-Datenbank: jede Rolle hat mindestens einen Eintrag');
+}
 
 const stl = CL.stl(meshes.cyan);
 ok(stl.length === 84 + meshes.cyan.length / 9 * 50, 'STL-Größe stimmt');
