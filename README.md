@@ -1,94 +1,104 @@
 # CrydLitho
 
-Browserbasierter, komplett lokaler CMYK-Lithophan-Generator. Die Farbmischung wird aus den
-TD-Werten (Transmission Distance) der Filamente berechnet. Es werden keine Daten hochgeladen.
+CrydLitho macht aus einem Foto ein farbiges Lithophan für Mehrfarbdrucker. Es läuft als einzelne
+HTML-Seite im Browser, ohne Installation und ohne Server; dein Bild verlässt den Rechner nicht.
 
-## Schnellstart
+Anders als die meisten CMYK-Lithophan-Generatoren arbeitet es nicht mit festen Filament-Paletten.
+Du trägst Farbe und TD-Wert (Transmission Distance) deiner eigenen Filamente ein, und daraus wird
+berechnet, wie viele Schichten jeder Farbe an welcher Stelle liegen.
 
-Es muss nichts installiert werden. Du brauchst nur einen aktuellen Browser (Chrome, Edge oder
-Firefox) und für den Druck einen Mehrfarbdrucker mit Slicer (getestet mit OrcaSlicer).
+## So benutzt du es
 
-1. **Herunterladen:** Oben auf der GitHub-Seite auf **Code → Download ZIP** klicken und die
-   ZIP-Datei entpacken. (Oder: `git clone` des Repos.)
-2. **Starten:** Im entpackten Ordner die Datei `index.html` doppelklicken. Das Tool öffnet sich im
-   Browser und läuft komplett offline.
-3. **Bild laden:** Ein Foto in das Fenster ziehen. Den Ausschnitt in der Vorschau mit der Maus
-   verschieben, mit dem Mausrad zoomen.
-4. **Filamente eintragen:** Farbe und TD-Wert deiner Filamente (Weiß, Cyan, Magenta, Gelb)
-   eintragen. Die TD-Werte findest du z. B. in HueForge oder beim Hersteller.
-5. **Größe wählen:** Breite, Düse und Farbaufbau einstellen. Alles Weitere bestimmt das Tool
-   automatisch.
-6. **Exportieren:** Auf **3MF herunterladen** klicken.
-7. **Drucken:** Die 3MF in OrcaSlicer öffnen. Die Teile sind schon den Filament-Slots zugeordnet;
-   welche Farbe in welchen Slot gehört, zeigt das Tool nach dem Export. Im Slicer Schichthöhe
-   0,1 mm, erste Schicht 0,2 mm und 100 % Füllung einstellen und flach auf dem Druckbett drucken.
+Du brauchst einen aktuellen Browser (geprüft mit Chrome) und einen Mehrfarbdrucker mit Slicer.
 
-Die Farbvorhersage ist noch nicht an echten Drucken kalibriert. Mach zuerst einen kleinen
-Probedruck (siehe Abschnitt „Farbmodell“).
+1. Auf der GitHub-Seite oben auf **Code → Download ZIP** klicken und die ZIP-Datei entpacken.
+2. Im entpackten Ordner `index.html` doppelklicken. Das Tool öffnet sich im Browser.
+3. Ein Foto ins Fenster ziehen oder mit Strg+V einfügen.
+4. Den Ausschnitt festlegen: Vorschau mit der Maus ziehen, mit dem Mausrad zoomen. Für ein festes
+   Format wie 100 × 100 mm „Seitenverhältnis halten“ abschalten und Breite und Höhe eintragen.
+5. Farbe und TD-Wert deiner Filamente eintragen. TD-Werte stehen zum Beispiel in HueForge.
+6. Breite, Düse und Farbaufbau wählen.
+7. Auf **3MF herunterladen** klicken und die Datei im Slicer öffnen.
 
-Wer lieber einen lokalen Server nutzt (optional, braucht Node.js): `node tools/serve.js` und dann
-http://localhost:8137 öffnen.
+Im Slicer lädt die 3MF als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den
+Filament-Slots 1, 2, 3 … zugeordnet. Welche Farbe in welchen Slot gehört, zeigt das Tool nach dem
+Export an. Stell 0,1 mm Schichthöhe und 100 % Füllung ein und druck das Teil flach auf dem Bett.
 
-## Ablauf im Detail
+Geprüft ist das Laden in OrcaSlicer. Creality Print hat die Datei ebenfalls mit allen vier Farben
+geslict. Andere Slicer sind nicht ausprobiert; für die gibt es im Profi-Modus zusätzlich einzelne
+STL-Dateien.
 
-1. Bild hineinziehen (oder einfügen mit Strg+V).
-2. Key-Filamente anhaken (Weiß, Grau, Schwarz – eins oder mehrere) und Farbe und TD aller
-   verwendeten Filamente eintragen.
-3. Ausschnitt wählen: Vorschau mit der Maus ziehen, Mausrad zoomt, Drehen per Gradzahl. Für ein
-   festes Format „Seitenverhältnis halten“ abschalten und Breite und Höhe frei eintragen.
-4. Breite, Höhe und Düse wählen – die Vorschau zeigt das durchleuchtete Ergebnis. Schichthöhe,
-   Farbzelle und Reliefdicke werden automatisch aus Düse und TD-Werten bestimmt (Relief nur so
-   dick, wie für einen Helligkeitsumfang von etwa 1 : 8 nötig). Der **Profi-Modus** oben rechts
-   blendet alle Einstellungen zum Selbsteinstellen ein, ausgehend von den Automatik-Werten.
-5. 3MF herunterladen und in OrcaSlicer laden. Sie lädt als **ein Objekt mit einem Teil pro
-   Filament**; die Teile sind bereits den Filament-Slots 1, 2, 3 … zugeordnet (Reihenfolge:
-   Träger, Cyan, Magenta, Gelb, weitere Keys – steht nach dem Export im Tool). Im Slicer nur noch
-   die passenden Filamente in diese Slots legen und Schichthöhe und erste Schicht genau wie im
-   Tool einstellen. Alternativ gibt es die Teile als einzelne STL-Dateien im ZIP.
+Mach zuerst einen kleinen Probedruck. Die Farbvorhersage ist noch an keinem echten Druck
+kalibriert (mehr dazu unter „Farbmodell“).
 
-`node tests/make3mf.js ziel.3mf` erzeugt eine kleine Test-3MF ohne Browser.
+## Was das Tool selbst entscheidet
 
-## Aufbau des Drucks
+Im normalen Modus siehst du nur Bild, Filamente, Größe und Export. Schichthöhe (0,1 mm), Größe der
+Farbzellen (doppelter Düsendurchmesser) und Reliefdicke legt das Tool fest. Das Relief wird nur so
+dick, wie es für einen Helligkeitsumfang von etwa 1 : 8 nötig ist, mindestens aber 1,4 mm, weil
+jede Schicht eine Helligkeitsstufe ist und das Bild darunter stufig wird.
 
-Von unten nach oben: Basis → Farbzone → Relief.
+Unter der Vorschau steht, was dabei herauskommt: Maße, Dicke, Schichtzahl und die geschätzte Zahl
+der Filamentwechsel. Der Schalter „Profi-Modus“ oben rechts blendet alle Einstellungen ein. Die
+Felder starten mit den automatisch gewählten Werten.
 
-Das lichtdurchlässigste gewählte Key-Filament (größter TD) ist der Träger: Es bildet Basis,
-Relief und die Füllung der Farbzone. Die Helligkeit regelt das Relief pro Pixel, die Farbzone wird
-gröber aufgelöst (Farbzelle = 2× Düse).
+## Wie der Druck aufgebaut ist
 
-Für die Farbzone gibt es zwei Aufbauten (Auswahl „Farbaufbau“):
+Von unten nach oben liegen eine dünne Basis, die Farbzone und das Relief.
 
-- **Gemeinsame Farbzone (Toolchanger, Standard):** Cyan, Magenta, Gelb und weitere Keys teilen
-  sich 5 Schichten. Pro Farbzelle liegen sie direkt übereinander, zusammen höchstens 5 Schichten,
-  darüber Träger. Ergibt mit den Startwerten 24 Schichten und 0,9–2,5 mm Dicke, dafür bis zu
-  4–5 Filamente pro Schicht.
-- **Getrennte Farbbänder (AMS-artige Drucker):** Jedes Filament hat ein eigenes Band mit 5
-  Schichten. Höchstens zwei Filamente pro Schicht, dafür dicker (32 Schichten mit den Startwerten).
+Basis und Relief bestehen aus dem Träger. Das ist das lichtdurchlässigste Key-Filament, das du
+angehakt hast, normalerweise Weiß. Das Relief macht die Helligkeit, wie bei einem klassischen
+Lithophan: dick ist dunkel. Es wird fein aufgelöst (0,25 mm). Die Farbe sitzt darunter in gröberen
+Zellen.
 
-Unter der Vorschau stehen die Schichtzahl und die geschätzten Filamentwechsel: pro Schicht der
-Farbzone (Anzahl Filamente − 1). Das ist eine Untergrenze; der Slicer kann je nach Reihenfolge
-einzelne Wechsel mehr brauchen.
+Für die Farbzone gibt es zwei Varianten, wählbar unter „Farbaufbau“.
+
+Bei der gemeinsamen Farbzone teilen sich alle Farben fünf Schichten. In jeder Zelle liegen sie
+direkt übereinander, zusammen höchstens fünf Schichten hoch, der Rest ist Träger. Das ergibt mit
+den Startwerten 24 Schichten und 0,9 bis 2,5 mm Dicke. Dafür stecken in einer Schicht bis zu vier
+oder fünf Filamente, was vor allem zu Toolchangern passt.
+
+Bei getrennten Farbbändern bekommt jedes Filament eigene fünf Schichten. Dann sind es höchstens
+zwei Filamente pro Schicht, aber 32 Schichten. Weniger Filamentwechsel sind das nicht: Mit den
+Startwerten kommen beide Varianten auf rund 15.
+
+Die angezeigte Wechselzahl ist eine Untergrenze (pro Schicht der Farbzone: Zahl der Filamente
+minus eins). Je nach Reihenfolge braucht der Slicer ein paar mehr.
+
+Grau und Schwarz kannst du als zusätzliche Key-Filamente anhaken. Sie landen mit in der Farbzone
+und dunkeln ab, ohne dass das Relief dicker werden muss.
 
 ## Farbmodell
 
-Pro Farbkanal gilt Lambert-Beer: `T(d) = (tau · c^k)^(d / TD)`
+Pro Farbkanal rechnet das Tool nach Lambert-Beer:
 
-- `d` Dicke, `TD` Transmission Distance des Filaments
-- `c` Filamentfarbe (linear, hellster Kanal = 1)
-- `tau` Resttransmission bei `d = TD` (Standard 1 %)
-- `k` Farbkraft (Standard 3)
+`T(d) = (tau · c^k)^(d / TD)`
 
-Für jede Farbzelle werden alle Kombinationen der Band-Schichtzahlen durchgerechnet und
-die mit dem kleinsten Farbabstand (Oklab) zum Zielbild gewählt.
+`d` ist die Dicke, `TD` die Transmission Distance des Filaments, `c` seine Farbe (linear, hellster
+Kanal = 1). `tau` ist der Anteil Licht, der bei einer Dicke von genau TD noch durchkommt (Standard
+1 %), `k` die Farbkraft (Standard 3).
 
-`tau` und `k` sind Annahmen und nicht an echten Drucken kalibriert. Die voreingestellten TD-Werte
-sind nur Startwerte. Für farbtreue Ergebnisse: eigene TD-Werte eintragen, einen kleinen Probedruck
-machen und `tau`/Farbkraft unter „Erweitert“ anpassen, bis die Vorschau zum Druck passt.
+Für jede Farbzelle werden alle erlaubten Schichtkombinationen durchgerechnet. Gewählt wird die mit
+dem kleinsten Farbabstand zum Bild, gemessen in Oklab. Gedithert wird im Standard nicht, die Farben
+bilden ruhige Flächen. Das Relief gleicht aus, wie stark die Farbzone darunter abdunkelt, aber nur
+großflächig über etwa 2 mm gemittelt. Würde es jede Zelle einzeln ausgleichen, sähe man das
+Zellraster als Stufen in der Oberfläche.
 
-## Tests
+`tau` und `k` habe ich geschätzt, nicht gemessen, und die voreingestellten TD-Werte sind nur
+Startwerte. Wenn die Farben stimmen sollen: eigene TD-Werte eintragen, klein probedrucken und im
+Profi-Modus unter „Erweitert“ an `tau` und Farbkraft drehen, bis die Vorschau zum Druck passt. Wie
+gut das am Ende trifft, weiß ich noch nicht.
+
+## Für Entwickler
+
+Kein Build, keine Abhängigkeiten. Der Code liegt in `js/`: Farbmodell, Solver, Netz-Erzeugung,
+3MF- und ZIP-Schreiber und die Oberfläche.
 
 ```
 node tests/run.js
 ```
 
-Prüft die Farbzuordnung und dass alle erzeugten Netze geschlossen sind.
+prüft die Farbzuordnung und dass alle erzeugten Netze geschlossen sind.
+`node tests/make3mf.js ziel.3mf` schreibt eine kleine Test-3MF ohne Browser, und
+`node tools/serve.js` startet einen lokalen Server auf http://localhost:8137, falls du die Seite
+nicht direkt aus der Datei öffnen willst.
