@@ -8,7 +8,7 @@
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
   const DEFAULTS = {
-    pro: false, nozzle: 0.4, zone: 5, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
+    pro: false, nozzle: 0.4, zone: 5, td_from: 0.1, td_to: 10, td_step: 0.1, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
     mirror: false, ev: 0, contrast: 1, sat: 1,
     white_db: 'generic-white', grey_db: 'generic-grey', black_db: 'generic-black', cyan_db: 'generic-cyan', magenta_db: 'generic-magenta', yellow_db: 'generic-yellow',
     white_on: true, white_hex: '#ffffff', white_name: 'Weiß', white_td: 4.0,
@@ -352,9 +352,25 @@
   }
   /** TD-Treppe: ein einziges Teil, unabhängig vom Bild und von den gewählten Filamenten. */
   function stairsParts() {
-    const card = CL.tdStairs();
+    const v = read(), card = CL.tdStairs({ from: v.td_from, to: v.td_to, step: v.td_step });
     const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: card.sol, h: 0.1, base: 0, tmax: 0 });
     return { list: [{ fil: { id: 'td-treppe', name: 'TD-Treppe', hex: '#cccccc' }, tris: m.carrier }], card: card };
+  }
+  const de = function (n) { return n.toFixed(1).replace('.', ','); };
+  function tdSummary(c) {
+    const n = c.values.length;
+    return n + ' Stufen von ' + de(c.values[0]) + ' bis ' + de(c.values[n - 1]) + ' mm, ' + (c.X * c.res) + ' × ' + (c.Y * c.res) + ' mm, bis ' +
+      de(c.maxHeight) + ' mm hoch, etwa ' + Math.max(1, Math.round(c.volume / 1000 * 1.24)) + ' g PLA.';
+  }
+  /** Zeigt unter den Feldern, was die TD-Treppe mit den eingetragenen Werten ergibt. */
+  function tdInfo() {
+    const from = parseFloat($('td_from').value), to = parseFloat($('td_to').value), step = parseFloat($('td_step').value);
+    const vals = CL.tdValues(from, to, step), n = vals.length, cols = Math.min(10, n), rows = Math.ceil(n / cols);
+    let vol = 0;
+    // eine unvollständige letzte Reihe wird mit der Dicke der letzten Stufe aufgefüllt
+    for (let i = 0; i < rows * cols; i++) vol += vals[Math.min(i, n - 1)] * 7.5 * 8;
+    $('tdInfo').textContent = n + ' Stufen von ' + de(vals[0]) + ' bis ' + de(vals[n - 1]) + ' mm, ' + de(cols * 7.5) + ' × ' + (rows * 8) + ' mm, etwa ' +
+      Math.max(1, Math.round(vol / 1000 * 1.24)) + ' g PLA.' + (n >= CL.TD_STAIRS_MAX ? ' Auf ' + CL.TD_STAIRS_MAX + ' Stufen begrenzt – Schritt vergrößern oder Bereich verkleinern.' : '');
   }
   function download(blobParts, name, type) {
     const url = URL.createObjectURL(new Blob(blobParts, { type: type })), a = document.createElement('a');
@@ -407,8 +423,7 @@
         }
         if (cal) {
           const c = stairs.card;
-          msg.textContent = 'Fertig. TD-Treppe ' + (c.X * c.res) + ' × ' + (c.Y * c.res) + ' mm, bis 10,4 mm hoch, etwa ' + Math.round(c.volume / 1000 * 1.24) +
-            ' g PLA. Oben links 0,1, zeilenweise aufsteigend bis 10,0 unten rechts. ' + tris.toLocaleString('de-DE') + ' Dreiecke.';
+          msg.textContent = 'Fertig. ' + tdSummary(c) + ' ' + tris.toLocaleString('de-DE') + ' Dreiecke.';
         } else {
           msg.textContent = 'Fertig. Filament-Slots: ' + list.map(function (p, i) { return (i + 1) + ' = ' + p.fil.name; }).join(', ') + '. ' +
             tris.toLocaleString('de-DE') + ' Dreiecke.' + (skipped.length ? ' Für dieses Bild nicht benötigt: ' + skipped.join(', ') + '.' : '');
@@ -488,12 +503,14 @@
   $('export3mf').addEventListener('click', function () { runExport('3mf'); });
   $('exportZip').addEventListener('click', function () { runExport('zip'); });
   $('exportCal').addEventListener('click', function () { runExport('cal'); });
+  ['td_from', 'td_to', 'td_step'].forEach(function (id) { $(id).addEventListener('input', tdInfo); });
   $('nozzle').addEventListener('input', function () { if (document.body.classList.contains('pro')) apply({ cell: Math.round(parseFloat($('nozzle').value) * 20) / 10 }); });
-  $('reset').addEventListener('click', function () { apply(DEFAULTS); syncKit(); fitToImage(); compute(); });
+  $('reset').addEventListener('click', function () { apply(DEFAULTS); syncKit(); tdInfo(); fitToImage(); compute(); });
   window.addEventListener('resize', function () { if (state) render(); });
 
   load();
   syncKit();
+  tdInfo();
   source = demoImage();
   syncAspect();
   compute();
