@@ -102,7 +102,9 @@ const xml = CL.model3mf([{ name: 'Weiß <1>', hex: '#ffffff', tris: meshes.white
 const nTri = (xml.match(/<triangle /g) || []).length, nVert = (xml.match(/<vertex /g) || []).length;
 ok(nTri === (meshes.white.length + meshes.cyan.length) / 9, '3MF: ' + nTri + ' Dreiecke');
 ok(nVert < nTri && nVert > 0, '3MF: Vertices zusammengeführt (' + nVert + ')');
-ok(xml.includes('name="Weiß &lt;1&gt;"') && (xml.match(/<item /g) || []).length === 2, '3MF: benannte Objekte, 2 Build-Items');
+ok(xml.includes('name="Weiß &lt;1&gt;"') && (xml.match(/<item /g) || []).length === 1 && xml.includes('<item objectid="4"/>') && (xml.match(/<component /g) || []).length === 2, '3MF: benannte Teile, eine Baugruppe');
+const cfg = CL.config3mf([{ name: 'Weiß <1>' }, { name: 'Cyan' }]);
+ok(cfg.includes('<object id="4">') && cfg.includes('<part id="3" subtype="normal_part">') && cfg.includes('key="extruder" value="2"'), '3MF: Teile den Filament-Slots zugeordnet');
 // jede Kante im indizierten Netz genau zweimal (gegenläufig)
 {
   const obj = xml.split('<object ')[2], e = new Map();
@@ -113,7 +115,7 @@ ok(xml.includes('name="Weiß &lt;1&gt;"') && (xml.match(/<item /g) || []).length
   let bad = 0; e.forEach(v => { if (v) bad++; });
   ok(bad === 0 && e.size > 0, '3MF: indiziertes Netz geschlossen');
 }
-ok(CL.files3mf(xml).length === 3, '3MF: Paketdateien');
+ok(CL.files3mf(xml, cfg).length === 4, '3MF: Paketdateien');
 
 console.log(fails ? '\n' + fails + ' Test(s) fehlgeschlagen' : '\nAlle Tests bestanden');
 process.exit(fails ? 1 : 0);

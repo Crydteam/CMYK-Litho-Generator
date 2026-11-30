@@ -19,10 +19,13 @@ Dann http://localhost:8137 öffnen.
 2. Key-Filamente anhaken (Weiß, Grau, Schwarz – eins oder mehrere) und Farbe und TD aller
    verwendeten Filamente eintragen.
 3. Größe und Schichten einstellen – die Vorschau zeigt das durchleuchtete Ergebnis.
-4. 3MF herunterladen und in den Slicer laden. Die Datei enthält ein benanntes Objekt pro Filament.
-   Fragt der Slicer, ob sie als **ein Objekt mit mehreren Teilen** geladen werden soll: Ja – dann
-   jedem Teil sein Filament zuweisen. Schichthöhe und erste Schicht im Slicer genau wie im Tool
-   einstellen. Alternativ gibt es die Teile als einzelne STL-Dateien im ZIP.
+4. 3MF herunterladen und in OrcaSlicer laden. Sie lädt als **ein Objekt mit einem Teil pro
+   Filament**; die Teile sind bereits den Filament-Slots 1, 2, 3 … zugeordnet (Reihenfolge:
+   Träger, Cyan, Magenta, Gelb, weitere Keys – steht nach dem Export im Tool). Im Slicer nur noch
+   die passenden Filamente in diese Slots legen und Schichthöhe und erste Schicht genau wie im
+   Tool einstellen. Alternativ gibt es die Teile als einzelne STL-Dateien im ZIP.
+
+`node tests/make3mf.js ziel.3mf` erzeugt eine kleine Test-3MF ohne Browser.
 
 ## Aufbau des Drucks
 

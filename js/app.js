@@ -263,7 +263,8 @@
         let tris = 0;
         list.forEach(function (p) { tris += p.tris.length / 9; });
         if (kind === '3mf') {
-          const files = CL.files3mf(CL.model3mf(list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris }; })));
+          const pl = list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris }; });
+          const files = CL.files3mf(CL.model3mf(pl, stem), CL.config3mf(pl, stem));
           msg.textContent = '3MF wird gepackt …';
           for (const f of files) { const c = await deflate(f.data); if (c) f.comp = c; }
           download(CL.zipParts(files), stem + '.3mf', 'model/3mf');
@@ -272,7 +273,7 @@
           files.push({ name: 'DRUCKINFO.txt', data: new TextEncoder().encode(printInfo(list)) });
           download(CL.zipParts(files), stem + '.zip', 'application/zip');
         }
-        msg.textContent = 'Fertig: ' + list.length + ' Teile (' + list.map(function (p) { return p.fil.name; }).join(', ') + '), ' +
+        msg.textContent = 'Fertig. Filament-Slots: ' + list.map(function (p, i) { return (i + 1) + ' = ' + p.fil.name; }).join(', ') + '. ' +
           tris.toLocaleString('de-DE') + ' Dreiecke.' + (skipped.length ? ' Für dieses Bild nicht benötigt: ' + skipped.join(', ') + '.' : '');
       } catch (e) {
         msg.textContent = 'Export fehlgeschlagen: ' + e.message;
