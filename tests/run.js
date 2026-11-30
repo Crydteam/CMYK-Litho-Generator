@@ -166,6 +166,17 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Farbzone kann neutral abdunk
   const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: s, h: 0.1, base: 0, tmax: 0 });
   const vol = check('TD-Treppe', m.carrier);
   ok(m.bands.length === 0 && Math.abs(vol - card.volume) < 0.01 * card.volume, 'TD-Treppe: ein Teil, Volumen ' + (vol / 1000).toFixed(1) + ' cm³ (Raster ' + (card.volume / 1000).toFixed(1) + ' cm³)');
+  // frei gewählter Bereich und Schritt
+  const eq = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  ok(eq(CL.tdValues(2, 4, 0.5), [2, 2.5, 3, 3.5, 4]), 'TD-Treppe: 2 bis 4 in 0,5-Schritten');
+  ok(eq(CL.tdValues(1.5, 0.5, 0.3), [0.5, 0.8, 1.1, 1.4]), 'TD-Treppe: vertauschte Grenzen, Bereich nicht durch Schritt teilbar');
+  ok(CL.tdValues(0.1, 99.9, 0.1).length === CL.TD_STAIRS_MAX && CL.tdValues(NaN, NaN, NaN).length === 100 && eq(CL.tdValues(3, 3, 1), [3]), 'TD-Treppe: Obergrenze der Stufenzahl, leere Felder ergeben den Standard, einzelne Stufe');
+  const small = CL.tdStairs({ from: 0.5, to: 6.5, step: 0.5 });
+  ok(small.values.length === 13 && small.cols === 10 && small.rows === 2 && small.X === 300 && small.Y === 64, 'TD-Treppe: 13 Stufen ergeben 2 Reihen (75 x 16 mm)');
+  const sm = CL.buildMeshes({ X: small.X, Y: small.Y, res: small.res, F: 0, sol: small.sol, h: 0.1, base: 0, tmax: 0 });
+  check('TD-Treppe 13 Stufen', sm.carrier);
+  const one = CL.tdStairs({ from: 3, to: 3, step: 1 });
+  check('TD-Treppe 1 Stufe', CL.buildMeshes({ X: one.X, Y: one.Y, res: one.res, F: 0, sol: one.sol, h: 0.1, base: 0, tmax: 0 }).carrier);
 }
 
 const stl = CL.stl(meshes.cyan);

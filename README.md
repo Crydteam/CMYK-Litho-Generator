@@ -30,10 +30,11 @@ Probedruck.
 
 ## TD-Wert selbst messen
 
-Unter dem Export gibt es den Knopf „TD-Treppe herunterladen“. Das ist eine 75 × 80 mm große
-Stufenplatte mit 100 Stufen von 0,1 bis 10,0 mm, jede mit ihrem Wert beschriftet. Du druckst sie in
-dem Filament, das du messen willst, mit 0,1 mm Schichthöhe (auch in der ersten Schicht) und hältst
-sie vor eine Lampe. Die dünnste Stufe, durch die kein Licht mehr kommt, ist der TD-Wert.
+Unter dem Export gibt es die TD-Treppe: eine Stufenplatte, bei der jede Stufe so dick ist wie die
+Zahl, die auf ihr steht. Bereich und Schrittweite trägst du selbst ein (Von, Bis, Schritt); der
+Standard sind 100 Stufen von 0,1 bis 10,0 mm. Du druckst sie in dem Filament, das du messen
+willst, mit 0,1 mm Schichthöhe (auch in der ersten Schicht) und hältst sie vor eine Lampe. Die
+dünnste Stufe, durch die kein Licht mehr kommt, ist der TD-Wert.
 
 ## Filamente
 
