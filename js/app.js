@@ -5,7 +5,7 @@
   const $ = function (id) { return document.getElementById(id); };
   // v4: Werte aus v3 werden nicht übernommen. Dort konnten Einstellungen verrutscht gespeichert sein,
   // weil der Browser Formularwerte nach dem Neuladen der Reihe nach wiederhergestellt hat.
-  const STORE = 'crydlitho.settings.v4';
+  const STORE = 'crydlitho.settings.v4', MODEL = 2; // MODEL: Stand der Modell-Standardwerte
   const LABEL = { white: 'Weiß', grey: 'Grau', black: 'Schwarz', cyan: 'Cyan', magenta: 'Magenta', yellow: 'Gelb' };
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
@@ -19,7 +19,9 @@
     cyan_hex: '#0086d6', cyan_name: 'Cyan', cyan_td: 7.2,
     magenta_hex: '#ec008c', magenta_name: 'Magenta', magenta_td: 3.9,
     yellow_hex: '#f4ee2a', yellow_name: 'Gelb', yellow_td: 6.2,
-    tau: 1, power: 3,
+    // Farbkraft 0,8: damit ist eine Farbe nach etwa 5 Schichten gesättigt. Das passt zu den
+    // Schichtzahlen, die Snapmakers eigenes Lithophan-Tool für sein CMYK-Set verwendet.
+    tau: 1, power: 0.8,
     width: 100, frame: 2, res: 0.25, cell: 0.8,
     layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, dither: false,
   };
@@ -32,6 +34,8 @@
     let saved = {};
     try {
       saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {};
+      // früherer Standardwert der Farbkraft (3) war deutlich zu kräftig
+      if (saved.model !== MODEL && saved.power === 3) saved.power = DEFAULTS.power;
     } catch (e) { /* ohne Speicher weiter */ }
     const all = checkDb(Object.assign({}, DEFAULTS, saved));
     // Grenzen der TD-Treppe auch für ältere gespeicherte Werte einhalten
@@ -61,7 +65,7 @@
         v[k] = n;
       } else v[k] = el.value;
     });
-    try { localStorage.setItem(STORE, JSON.stringify(v)); } catch (e) { /* egal */ }
+    try { localStorage.setItem(STORE, JSON.stringify(Object.assign({ model: MODEL }, v))); } catch (e) { /* egal */ }
     return v;
   }
   function showRanges() {
