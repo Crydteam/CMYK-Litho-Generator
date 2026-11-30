@@ -10,6 +10,7 @@
   const DEFAULTS = {
     pro: false, nozzle: 0.4, zone: 5, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
     mirror: false, ev: 0, contrast: 1, sat: 1,
+    white_db: 'generic-white', grey_db: 'generic-grey', black_db: 'generic-black', cyan_db: 'generic-cyan', magenta_db: 'generic-magenta', yellow_db: 'generic-yellow',
     white_on: true, white_hex: '#ffffff', white_name: 'Weiß', white_td: 4.0,
     grey_on: false, grey_hex: '#8c8c8c', grey_name: 'Grau', grey_td: 2.0,
     black_on: false, black_hex: '#000000', black_name: 'Schwarz', black_td: 0.6,
@@ -33,7 +34,7 @@
       // alter Standardwert 5 % war zu durchlässig angesetzt
       if (!cur && saved.tau === 5) saved.tau = DEFAULTS.tau;
     } catch (e) { /* ohne Speicher weiter */ }
-    apply(Object.assign({}, DEFAULTS, saved));
+    apply(checkDb(Object.assign({}, DEFAULTS, saved)));
   }
   function apply(v) {
     inputs.forEach(function (el) {
@@ -48,6 +49,7 @@
     inputs.forEach(function (el) {
       const k = el.dataset.p;
       if (el.type === 'checkbox') v[k] = el.checked;
+      else if (el.dataset.str) v[k] = el.value;
       else if (el.type === 'number' || el.type === 'range' || el.tagName === 'SELECT') {
         let n = parseFloat(el.value);
         if (!isFinite(n)) n = DEFAULTS[k];
@@ -64,6 +66,39 @@
       const v = parseFloat(r.value);
       r.nextElementSibling.textContent = r.dataset.p === 'ev' ? (v > 0 ? '+' : '') + v.toFixed(2) : Math.round(v * 100) + ' %';
     });
+  }
+
+  // ---------- Filament-Datenbank ----------
+  const DB = CL.FILAMENTS || [];
+  const dbEntry = function (id) { return DB.find(function (e) { return e.id === id; }); };
+  const dbName = function (e) { return (e.brand ? e.brand + ' ' : '') + e.name; };
+  // Name des Teils in der 3MF: bei den generischen Startwerten nur die Farbe
+  const partName = function (e) { return e.brand === 'Generisch' ? e.name : dbName(e); };
+  document.querySelectorAll('select[data-role]').forEach(function (sel) {
+    const add = function (value, text) { const o = document.createElement('option'); o.value = value; o.textContent = text; sel.appendChild(o); };
+    add('', 'Eigene Werte');
+    DB.filter(function (e) { return e.role === sel.dataset.role; }).forEach(function (e) {
+      add(e.id, dbName(e) + (e.tested ? '' : ' (ungeprüft)'));
+    });
+    // Auswahl aus der Liste übernimmt Farbe, TD und Name
+    sel.addEventListener('input', function () {
+      const e = dbEntry(sel.value), r = sel.dataset.role, a = {};
+      if (!e) return;
+      a[r + '_hex'] = e.hex; a[r + '_td'] = e.td; a[r + '_name'] = partName(e);
+      apply(a);
+    });
+  });
+  // Wer Farbe, TD oder Name von Hand ändert, hat "Eigene Werte"
+  document.querySelectorAll('input[data-role]').forEach(function (el) {
+    el.addEventListener('input', function () { const a = {}; a[el.dataset.role + '_db'] = ''; apply(a); });
+  });
+  /** Gespeicherte Auswahl nur behalten, wenn Farbe und TD noch zum Datenbank-Eintrag passen. */
+  function checkDb(v) {
+    ['white', 'grey', 'black', 'cyan', 'magenta', 'yellow'].forEach(function (r) {
+      const e = dbEntry(v[r + '_db']);
+      if (!e || String(e.hex).toLowerCase() !== String(v[r + '_hex']).toLowerCase() || Math.abs(e.td - parseFloat(v[r + '_td'])) > 1e-6) v[r + '_db'] = '';
+    });
+    return v;
   }
 
   // ---------- Bildquelle ----------

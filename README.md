@@ -12,7 +12,8 @@ Du brauchst einen aktuellen Browser (geprüft mit Chrome) und einen Mehrfarbdruc
 3. Ein Foto ins Fenster ziehen oder mit Strg+V einfügen.
 4. Den Ausschnitt festlegen: Vorschau mit der Maus ziehen, mit dem Mausrad zoomen. Für ein festes
    Format wie 100 × 100 mm „Seitenverhältnis halten“ abschalten und Breite und Höhe eintragen.
-5. Farbe und TD-Wert deiner Filamente eintragen. TD-Werte stehen zum Beispiel in HueForge.
+5. Deine Filamente aus der Liste wählen oder Farbe und TD-Wert selbst eintragen. TD-Werte stehen
+   zum Beispiel in HueForge.
 6. Breite und Düse wählen.
 7. Auf **3MF herunterladen** klicken und die Datei im Slicer öffnen.
 
@@ -26,3 +27,17 @@ STL-Dateien.
 
 Mach zuerst einen kleinen Probedruck. Die Farbvorhersage ist noch an keinem echten Druck
 kalibriert.
+
+## Filamente
+
+Die Filament-Liste im Tool kommt aus `data/filaments.js`. Im Tool selbst lässt sich nichts
+speichern. Wenn du ein Filament getestet hast, kannst du es per Pull Request ergänzen; wie das
+geht, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Lizenz
+
+CrydLitho steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE.md). Du darfst es privat
+und für andere nicht kommerzielle Zwecke nutzen, verändern und weitergeben. Kommerzielle Nutzung
+ist nicht erlaubt.
+
+Required Notice: Copyright 2026 Fragmon (https://github.com/Fragmon/CMYK-Litho-Generator)
