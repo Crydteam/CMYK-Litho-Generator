@@ -18,7 +18,7 @@
     yellow_hex: '#f4ee2a', yellow_name: 'Gelb', yellow_td: 6.2,
     tau: 1, power: 3,
     width: 100, frame: 2, res: 0.25, cell: 0.8,
-    layer: 0.1, first: 0.2, baseLayers: 1, N: 5, NK: 3, tmin: 0.2, tmax: 2.4, dither: true,
+    layer: 0.1, first: 0.2, baseLayers: 1, N: 5, NK: 3, tmin: 0.2, tmax: 1.8, dither: false,
   };
 
   const inputs = Array.prototype.slice.call(document.querySelectorAll('[data-p]'));
@@ -117,7 +117,7 @@
     range = Math.round(Math.min(3, Math.max(1, range)) / h) * h;
     return {
       mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.25, cell: Math.round(v.nozzle * 20) / 10,
-      layer: h, first: 0.2, baseLayers: 1, N: N, NK: NK, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: true,
+      layer: h, first: 0.2, baseLayers: 1, N: N, NK: NK, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: false,
     };
   }
   /** Filamentwechsel in der Farbzone: pro Schicht (Anzahl Filamente - 1), Träger ist immer dabei. */

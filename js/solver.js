@@ -139,6 +139,27 @@
       }
     }
 
+    // Ohne Dithering: einzelne Ausreißer-Zellen an die Nachbarn angleichen. Jede abweichende
+    // Zelle erzeugt sonst eine Noppe im Relief, weil das Relief ihre Helligkeit ausgleicht.
+    if (!p.dither) {
+      const src = choice.slice();
+      for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
+        const c = bj * bx + bi, me = src[c], nb4 = [];
+        if (bi > 0) nb4.push(src[c - 1]);
+        if (bi < bx - 1) nb4.push(src[c + 1]);
+        if (bj > 0) nb4.push(src[c - bx]);
+        if (bj < by - 1) nb4.push(src[c + bx]);
+        if (nb4.indexOf(me) >= 0) continue;
+        let bestN = me, bestC = 1;
+        for (let a = 0; a < nb4.length; a++) {
+          let n = 0;
+          for (let q = 0; q < nb4.length; q++) if (nb4[q] === nb4[a]) n++;
+          if (n > bestC) { bestC = n; bestN = nb4[a]; }
+        }
+        choice[c] = bestN;
+      }
+    }
+
     // Schichtzahl und Lage (von/bis, in Schichten ab Unterkante Farbzone) je Filament und Zelle
     const counts = [], lo = [], hi = [];
     let zoneLayers = C.zone, offset = 0;
@@ -158,13 +179,10 @@
     for (let j = 0; j < H; j++) {
       const bj = (j / mB) | 0;
       for (let i = 0; i < w; i++) {
-        const k = choice[bj * bx + ((i / mB) | 0)], q = j * w + i;
-        let e = Math.log(candY[k] / Math.max(1e-5, pixY[q])) * invA;
-        if (!(e > 0)) e = 0; else if (e > E) e = E;
-        relief[q] = p.tmin + e;
-        // Vorschau: Das Relief über den Farbzellen streut das Licht, die Zellkanten
-        // verschwimmen. Farbton deshalb zwischen den Zellmitten interpolieren,
-        // die Helligkeit bleibt exakt die der tatsächlichen Zelle.
+        const q = j * w + i;
+        // Das Relief über der Farbzone streut das Licht, die Kanten der Farbzellen verschwimmen.
+        // Deshalb wird die Farbe der Zone zwischen den Zellmitten interpoliert – für die Vorschau
+        // UND für die Reliefdicke. So bekommt das Relief keine Stufen an den Zellgrenzen.
         let fx = (i + 0.5) / mB - 0.5, fy = (j + 0.5) / mB - 0.5;
         if (fx < 0) fx = 0; if (fy < 0) fy = 0;
         let x0 = fx | 0, y0 = fy | 0;
@@ -176,10 +194,12 @@
         const cr = cand[k00] * w00 + cand[k10] * w10 + cand[k01] * w01 + cand[k11] * w11;
         const cg = cand[k00 + 1] * w00 + cand[k10 + 1] * w10 + cand[k01 + 1] * w01 + cand[k11 + 1] * w11;
         const cbl = cand[k00 + 2] * w00 + cand[k10 + 2] * w10 + cand[k01 + 2] * w01 + cand[k11 + 2] * w11;
-        const norm = candY[k] / Math.max(1e-6, LR * cr + LG * cg + LB * cbl);
-        sim[q * 3] = cr * norm * Math.exp(-aW[0] * e);
-        sim[q * 3 + 1] = cg * norm * Math.exp(-aW[1] * e);
-        sim[q * 3 + 2] = cbl * norm * Math.exp(-aW[2] * e);
+        let e = Math.log((LR * cr + LG * cg + LB * cbl) / Math.max(1e-5, pixY[q])) * invA;
+        if (!(e > 0)) e = 0; else if (e > E) e = E;
+        relief[q] = p.tmin + e;
+        sim[q * 3] = cr * Math.exp(-aW[0] * e);
+        sim[q * 3 + 1] = cg * Math.exp(-aW[1] * e);
+        sim[q * 3 + 2] = cbl * Math.exp(-aW[2] * e);
       }
     }
     return {
