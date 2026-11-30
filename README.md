@@ -25,10 +25,15 @@ Geprüft ist das Laden in OrcaSlicer. Creality Print hat die Datei ebenfalls mit
 geslict. Andere Slicer sind nicht ausprobiert; für die gibt es im Profi-Modus zusätzlich einzelne
 STL-Dateien.
 
-Die Farbvorhersage ist noch an keinem echten Druck kalibriert. Druck deshalb zuerst die
-Kalibrierkarte (Knopf unter dem Export): eine 66 × 54 mm große Testplatte mit 1 bis 5 Schichten
-jeder Farbe und einer Treppe aus Weiß. Von hinten beleuchtet sollte sie so aussehen wie im Reiter
-„Kalibrierkarte“ über der Vorschau. Weicht sie ab, passen TD-Wert, Filamentfarbe oder das Rechenmodell noch nicht.
+Die Farbvorhersage ist noch an keinem echten Druck kalibriert. Mach zuerst einen kleinen
+Probedruck.
+
+## TD-Wert selbst messen
+
+Unter dem Export gibt es den Knopf „TD-Treppe herunterladen“. Das ist eine 75 × 80 mm große
+Stufenplatte mit 100 Stufen von 0,1 bis 10,0 mm, jede mit ihrem Wert beschriftet. Du druckst sie in
+dem Filament, das du messen willst, mit 0,1 mm Schichthöhe (auch in der ersten Schicht) und hältst
+sie vor eine Lampe. Die dünnste Stufe, durch die kein Licht mehr kommt, ist der TD-Wert.
 
 ## Filamente
 
