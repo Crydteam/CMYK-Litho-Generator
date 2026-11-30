@@ -3,20 +3,21 @@
   'use strict';
   const CL = window.CL;
   const $ = function (id) { return document.getElementById(id); };
-  const STORE = 'crydlitho.settings.v1';
-  const NAMES = ['white', 'cyan', 'magenta', 'yellow'];
-  const LABEL = { white: 'Weiß', cyan: 'Cyan', magenta: 'Magenta', yellow: 'Gelb' };
+  const STORE = 'crydlitho.settings.v2';
+  const LABEL = { white: 'Weiß', grey: 'Grau', black: 'Schwarz', cyan: 'Cyan', magenta: 'Magenta', yellow: 'Gelb' };
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
   const DEFAULTS = {
     mirror: false, ev: 0, contrast: 1, sat: 1,
-    white_hex: '#ffffff', white_name: 'Weiß', white_td: 4.0,
+    white_on: true, white_hex: '#ffffff', white_name: 'Weiß', white_td: 4.0,
+    grey_on: false, grey_hex: '#8c8c8c', grey_name: 'Grau', grey_td: 2.0,
+    black_on: false, black_hex: '#000000', black_name: 'Schwarz', black_td: 0.6,
     cyan_hex: '#0086d6', cyan_name: 'Cyan', cyan_td: 7.2,
     magenta_hex: '#ec008c', magenta_name: 'Magenta', magenta_td: 3.9,
     yellow_hex: '#f4ee2a', yellow_name: 'Gelb', yellow_td: 6.2,
     tau: 5, power: 3,
     width: 100, frame: 2, res: 0.25, cell: 0.8,
-    layer: 0.1, first: 0.2, baseLayers: 1, N: 5, tmin: 0.2, tmax: 2.4, dither: true,
+    layer: 0.1, first: 0.2, baseLayers: 1, N: 5, NK: 3, tmin: 0.2, tmax: 2.4, dither: true,
   };
 
   const inputs = Array.prototype.slice.call(document.querySelectorAll('[data-p]'));
@@ -100,7 +101,7 @@
     const tmax = Math.max(tmin + h, Math.round(v.tmax / h) * h);
     return {
       X: X, Y: ih + 2 * F, F: F, iw: iw, ih: ih, res: res, warn: warn,
-      m: Math.max(1, Math.round(v.cell / res)), h: h, N: N,
+      m: Math.max(1, Math.round(v.cell / res)), h: h, N: N, NK: Math.round(v.NK),
       base: v.first + (Math.round(v.baseLayers) - 1) * h, baseLayers: Math.round(v.baseLayers),
       tmin: tmin, tmax: tmax,
     };
@@ -137,12 +138,23 @@
     if (!source) return;
     const v = read(), g = geometry(v);
     const data = readPixels(g, v);
-    const fil = {};
-    NAMES.forEach(function (n) { fil[n] = { hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || LABEL[n] }; });
+    const mk = function (n) { return { id: n, hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || LABEL[n] }; };
+    // Key-Filamente: das lichtdurchlässigste trägt Basis, Füllung und Relief, die übrigen werden Bänder
+    let keys = ['white', 'grey', 'black'].filter(function (n) { return v[n + '_on']; }).map(mk);
+    if (!keys.length) keys = [mk('white')];
+    keys.sort(function (a, b) { return b.td - a.td; });
+    const carrier = keys[0];
+    const bands = ['cyan', 'magenta', 'yellow'].map(function (n) { return Object.assign(mk(n), { n: g.N }); })
+      .concat(keys.slice(1).map(function (k) { return Object.assign(k, { n: g.NK, key: true }); }));
     const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, {
-      fil: fil, tau: v.tau / 100, k: v.power, N: g.N, h: g.h, tmin: g.tmin, tmax: g.tmax, m: g.m, dither: v.dither,
+      carrier: carrier, bands: bands, tau: v.tau / 100, k: v.power, h: g.h, tmin: g.tmin, tmax: g.tmax, m: g.m, dither: v.dither,
     });
-    state = { v: v, g: g, data: data, sol: sol, fil: fil };
+    let zFlat = g.base;
+    bands.forEach(function (b) { zFlat += b.n * g.h; });
+    state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
+    $('keyHint').textContent = (state.noKey ? 'Kein Key gewählt – es wird Weiß verwendet. ' : '') +
+      'Träger (Basis, Füllung, Relief): ' + carrier.name + '. ' +
+      (keys.length > 1 ? 'Zusätzliche Bänder zum Abdunkeln: ' + keys.slice(1).map(function (k) { return k.name; }).join(', ') + '.' : 'Weitere Keys anhaken, um dunkle Bereiche mit weniger Dicke zu erreichen.');
     render(); info();
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(compute, 140); }
@@ -156,8 +168,9 @@
     let frame = [40, 42, 48];
     if (view === 'sim') frame = sol.frameSim.map(to8);
     if (view === 'relief') frame = [0, 0, 0];
-    const tint = view === 'cyan' || view === 'magenta' || view === 'yellow' ? CL.hexToLin(state.fil[view].hex) : null;
-    const cnt = tint ? sol.counts[NAMES.indexOf(view) - 1] : null;
+    const vi = ['cyan', 'magenta', 'yellow'].indexOf(view);
+    const tint = vi >= 0 ? CL.hexToLin(state.bands[vi].hex) : null;
+    const cnt = tint ? sol.counts[vi] : null;
     for (let j = 0; j < g.Y; j++) for (let i = 0; i < g.X; i++) {
       const o = (j * g.X + i) * 4, ii = i - g.F, jj = j - g.F;
       let r = frame[0], gr = frame[1], b = frame[2];
@@ -175,82 +188,92 @@
     }
     ctx.putImageData(im, 0, 0);
     // scharf vergrößern, weich verkleinern
-    cv.style.imageRendering = g.X < cv.clientWidth ? 'pixelated' : 'auto';
+    cv.style.imageRendering = Math.min(cv.clientWidth / g.X, cv.clientHeight / g.Y) > 1.5 ? 'pixelated' : 'auto';
   }
 
   function layerPlan() {
-    const g = state.g, b = g.baseLayers, N = g.N, rl = Math.round(g.tmax / g.h);
-    const rows = [['white', 1, b, 'Basis']];
-    ['cyan', 'magenta', 'yellow'].forEach(function (n, i) { rows.push([n, b + i * N + 1, b + (i + 1) * N, '+ Weiß']); });
-    rows.push(['white', b + 3 * N + 1, b + 3 * N + rl, 'Relief']);
+    const g = state.g, c = state.carrier;
+    let z = g.baseLayers;
+    const rows = [[c, 1, z, 'Basis']];
+    state.bands.forEach(function (b) { rows.push([b, z + 1, z + b.n, '+ ' + c.name]); z += b.n; });
+    rows.push([c, z + 1, z + Math.round(g.tmax / g.h), 'Relief']);
     return rows;
   }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function info() {
-    const g = state.g, sol = state.sol, zFlat = g.base + 3 * g.N * g.h;
-    const esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    const g = state.g, sol = state.sol, zFlat = state.zFlat;
     let html = '<span>Größe <b>' + (g.X * g.res).toFixed(1) + ' × ' + (g.Y * g.res).toFixed(1) + ' mm</b></span>' +
       '<span>Dicke <b>' + (zFlat + g.tmin).toFixed(2) + ' – ' + (zFlat + g.tmax).toFixed(2) + ' mm</b></span>' +
       '<span>Relief <b>' + g.X + ' × ' + g.Y + ' px</b></span>' +
       '<span>Farbzellen <b>' + sol.bx + ' × ' + sol.by + '</b> à ' + (sol.m * g.res).toFixed(2) + ' mm</span>' +
-      '<span>Helligkeitsumfang <b>1 : ' + sol.contrast.toFixed(1) + '</b></span>';
+      '<span>Helligkeitsumfang <b>1 : ' + (sol.contrast < 100 ? sol.contrast.toFixed(1) : Math.round(sol.contrast).toLocaleString('de-DE')) + '</b></span>';
     html += '<span class="layers">Schichten:';
     layerPlan().forEach(function (r) {
-      html += '<span class="chip" style="background:' + esc(state.fil[r[0]].hex) + '"></span>' + r[1] + (r[2] > r[1] ? '–' + r[2] : '') + ' ' + esc(state.fil[r[0]].name) + ' <small>' + r[3] + '</small>';
+      html += '<span class="chip" style="background:' + esc(r[0].hex) + '"></span>' + r[1] + (r[2] > r[1] ? '–' + r[2] : '') + ' ' + esc(r[0].name) + ' <small>' + esc(r[3]) + '</small>';
     });
     html += '</span>';
     if (g.warn) html += '<span class="warn">' + g.warn + '</span>';
-    if (sol.contrast < 4) html += '<span class="warn">Geringer Helligkeitsumfang – „Relief max.“ erhöhen oder ein Weiß mit kleinerem TD verwenden.</span>';
+    if (sol.contrast < 4) html += '<span class="warn">Geringer Helligkeitsumfang – „Relief max.“ erhöhen, einen Träger mit kleinerem TD verwenden oder Grau/Schwarz als zusätzlichen Key anhaken.</span>';
+    if (state.carrier.td < 1.5) html += '<span class="warn">Der Träger ist sehr lichtdicht (TD ' + state.carrier.td + ' mm) – schon die Basis schluckt viel Licht. Ein helleres Key-Filament dazunehmen.</span>';
     $('info').innerHTML = html;
   }
 
   // ---------- Export ----------
-  function meshes() {
+  function parts() {
     const g = state.g;
-    return CL.buildMeshes({ X: g.X, Y: g.Y, res: g.res, F: g.F, sol: state.sol, N: g.N, h: g.h, base: g.base, tmax: g.tmax });
+    const m = CL.buildMeshes({ X: g.X, Y: g.Y, res: g.res, F: g.F, sol: state.sol, bandN: state.bands.map(function (b) { return b.n; }), h: g.h, base: g.base, tmax: g.tmax });
+    const list = [{ fil: state.carrier, tris: m.carrier }];
+    state.bands.forEach(function (b, i) { list.push({ fil: b, tris: m.bands[i] }); });
+    return list;
   }
-  function download(parts, name, type) {
-    const url = URL.createObjectURL(new Blob(parts, { type: type })), a = document.createElement('a');
+  function download(blobParts, name, type) {
+    const url = URL.createObjectURL(new Blob(blobParts, { type: type })), a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
   }
-  function printInfo() {
-    const g = state.g, v = state.v, zFlat = g.base + 3 * g.N * g.h;
+  async function deflate(u8) {
+    if (typeof CompressionStream === 'undefined') return null;
+    const s = new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  function printInfo(list) {
+    const g = state.g, v = state.v;
     const L = ['CrydLitho – Druckinfo', '',
-      'Größe: ' + (g.X * g.res).toFixed(1) + ' x ' + (g.Y * g.res).toFixed(1) + ' mm, Dicke bis ' + (zFlat + g.tmax).toFixed(2) + ' mm',
+      'Größe: ' + (g.X * g.res).toFixed(1) + ' x ' + (g.Y * g.res).toFixed(1) + ' mm, Dicke bis ' + (state.zFlat + g.tmax).toFixed(2) + ' mm',
       'Schichthöhe: ' + g.h + ' mm, erste Schicht: ' + v.first + ' mm (im Slicer genau so einstellen)',
       'Füllung: 100 %, flach auf dem Druckbett drucken', '',
       'Alle STL-Dateien zusammen in den Slicer laden und als EIN Objekt mit mehreren Teilen importieren.',
       'Jedem Teil sein Filament zuweisen:'];
-    NAMES.forEach(function (n, i) { L.push('  ' + (i + 1) + '_' + n + '.stl -> ' + state.fil[n].name + ' (TD ' + state.fil[n].td + ' mm, ' + state.fil[n].hex + ')'); });
+    list.forEach(function (p, i) { L.push('  ' + (i + 1) + '_' + p.fil.id + '.stl -> ' + p.fil.name + ' (TD ' + p.fil.td + ' mm, ' + p.fil.hex + ')'); });
     L.push('', 'Schichtaufbau:');
-    layerPlan().forEach(function (r) { L.push('  Schicht ' + r[1] + '-' + r[2] + ': ' + state.fil[r[0]].name + ' ' + r[3]); });
+    layerPlan().forEach(function (r) { L.push('  Schicht ' + r[1] + '-' + r[2] + ': ' + r[0].name + ' ' + r[3]); });
     return L.join('\r\n');
   }
-  function runExport(which) {
+  function runExport(kind) {
     if (!state) return;
-    const msg = $('exportMsg'), btns = document.querySelectorAll('#exportZip, .single button');
+    const msg = $('exportMsg'), btns = document.querySelectorAll('#export3mf, #exportZip');
     btns.forEach(function (b) { b.disabled = true; });
     msg.textContent = 'Netze werden berechnet …';
-    setTimeout(function () {
+    setTimeout(async function () {
       try {
-        const m = meshes(), g = state.g;
+        const g = state.g, all = parts();
+        const list = all.filter(function (p) { return p.tris.length; });
+        const skipped = all.filter(function (p) { return !p.tris.length; }).map(function (p) { return p.fil.name; });
         const stem = 'crydlitho_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
-        if (which === 'zip') {
-          const files = [], skipped = [];
-          NAMES.forEach(function (n, i) {
-            if (m[n].length) files.push({ name: (i + 1) + '_' + n + '.stl', data: CL.stl(m[n]) }); else skipped.push(LABEL[n]);
-          });
-          files.push({ name: 'DRUCKINFO.txt', data: new TextEncoder().encode(printInfo()) });
-          download(CL.zipParts(files), stem + '.zip', 'application/zip');
-          let tris = 0; NAMES.forEach(function (n) { tris += m[n].length / 9; });
-          msg.textContent = 'Fertig: ' + (files.length - 1) + ' STL-Dateien, ' + tris.toLocaleString('de-DE') + ' Dreiecke.' +
-            (skipped.length ? ' Nicht benötigt: ' + skipped.join(', ') + '.' : '');
-        } else if (!m[which].length) {
-          msg.textContent = LABEL[which] + ' wird für dieses Bild nicht benötigt.';
+        let tris = 0;
+        list.forEach(function (p) { tris += p.tris.length / 9; });
+        if (kind === '3mf') {
+          const files = CL.files3mf(CL.model3mf(list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris }; })));
+          msg.textContent = '3MF wird gepackt …';
+          for (const f of files) { const c = await deflate(f.data); if (c) f.comp = c; }
+          download(CL.zipParts(files), stem + '.3mf', 'model/3mf');
         } else {
-          download([CL.stl(m[which])], stem + '_' + which + '.stl', 'model/stl');
-          msg.textContent = 'Fertig: ' + LABEL[which] + ', ' + (m[which].length / 9).toLocaleString('de-DE') + ' Dreiecke.';
+          const files = list.map(function (p, i) { return { name: (i + 1) + '_' + p.fil.id + '.stl', data: CL.stl(p.tris) }; });
+          files.push({ name: 'DRUCKINFO.txt', data: new TextEncoder().encode(printInfo(list)) });
+          download(CL.zipParts(files), stem + '.zip', 'application/zip');
         }
+        msg.textContent = 'Fertig: ' + list.length + ' Teile (' + list.map(function (p) { return p.fil.name; }).join(', ') + '), ' +
+          tris.toLocaleString('de-DE') + ' Dreiecke.' + (skipped.length ? ' Für dieses Bild nicht benötigt: ' + skipped.join(', ') + '.' : '');
       } catch (e) {
         msg.textContent = 'Export fehlgeschlagen: ' + e.message;
       }
@@ -278,8 +301,8 @@
       if (state) render();
     });
   });
+  $('export3mf').addEventListener('click', function () { runExport('3mf'); });
   $('exportZip').addEventListener('click', function () { runExport('zip'); });
-  document.querySelectorAll('[data-stl]').forEach(function (b) { b.addEventListener('click', function () { runExport(b.dataset.stl); }); });
   $('reset').addEventListener('click', function () { apply(DEFAULTS); compute(); });
   window.addEventListener('resize', function () { if (state) render(); });
 

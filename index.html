@@ -31,11 +31,16 @@
     <section>
       <h2><span class="step">2</span> Filamente</h2>
       <p class="hint">Farbe und TD (Transmission Distance, mm) deiner Filamente eintragen – z.&nbsp;B. aus HueForge oder selbst gemessen. Daraus wird die Mischung berechnet.</p>
-      <div class="fil head"><span></span><span>Name</span><span>TD mm</span></div>
-      <div class="fil"><input type="color" data-p="white_hex" aria-label="Farbe Weiß"><input type="text" data-p="white_name" aria-label="Name Weiß"><input type="number" data-p="white_td" min="0.1" max="100" step="0.1" aria-label="TD Weiß"></div>
-      <div class="fil"><input type="color" data-p="cyan_hex" aria-label="Farbe Cyan"><input type="text" data-p="cyan_name" aria-label="Name Cyan"><input type="number" data-p="cyan_td" min="0.1" max="100" step="0.1" aria-label="TD Cyan"></div>
-      <div class="fil"><input type="color" data-p="magenta_hex" aria-label="Farbe Magenta"><input type="text" data-p="magenta_name" aria-label="Name Magenta"><input type="number" data-p="magenta_td" min="0.1" max="100" step="0.1" aria-label="TD Magenta"></div>
-      <div class="fil"><input type="color" data-p="yellow_hex" aria-label="Farbe Gelb"><input type="text" data-p="yellow_name" aria-label="Name Gelb"><input type="number" data-p="yellow_td" min="0.1" max="100" step="0.1" aria-label="TD Gelb"></div>
+      <h3>Key-Filamente (Helligkeit)</h3>
+      <div class="fil head"><span></span><span></span><span>Name</span><span>TD mm</span></div>
+      <div class="fil"><input type="checkbox" data-p="white_on" aria-label="Weiß verwenden"><input type="color" data-p="white_hex" aria-label="Farbe Weiß"><input type="text" data-p="white_name" aria-label="Name Weiß"><input type="number" data-p="white_td" min="0.1" max="100" step="0.1" aria-label="TD Weiß"></div>
+      <div class="fil"><input type="checkbox" data-p="grey_on" aria-label="Grau verwenden"><input type="color" data-p="grey_hex" aria-label="Farbe Grau"><input type="text" data-p="grey_name" aria-label="Name Grau"><input type="number" data-p="grey_td" min="0.1" max="100" step="0.1" aria-label="TD Grau"></div>
+      <div class="fil"><input type="checkbox" data-p="black_on" aria-label="Schwarz verwenden"><input type="color" data-p="black_hex" aria-label="Farbe Schwarz"><input type="text" data-p="black_name" aria-label="Name Schwarz"><input type="number" data-p="black_td" min="0.1" max="100" step="0.1" aria-label="TD Schwarz"></div>
+      <p class="hint" id="keyHint"></p>
+      <h3>Farben</h3>
+      <div class="fil"><span></span><input type="color" data-p="cyan_hex" aria-label="Farbe Cyan"><input type="text" data-p="cyan_name" aria-label="Name Cyan"><input type="number" data-p="cyan_td" min="0.1" max="100" step="0.1" aria-label="TD Cyan"></div>
+      <div class="fil"><span></span><input type="color" data-p="magenta_hex" aria-label="Farbe Magenta"><input type="text" data-p="magenta_name" aria-label="Name Magenta"><input type="number" data-p="magenta_td" min="0.1" max="100" step="0.1" aria-label="TD Magenta"></div>
+      <div class="fil"><span></span><input type="color" data-p="yellow_hex" aria-label="Farbe Gelb"><input type="text" data-p="yellow_name" aria-label="Name Gelb"><input type="number" data-p="yellow_td" min="0.1" max="100" step="0.1" aria-label="TD Gelb"></div>
       <details>
         <summary>Erweitert</summary>
         <div class="row"><label for="tau">Resttransmission bei TD</label><input type="number" id="tau" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
@@ -57,8 +62,9 @@
       <h2><span class="step">4</span> Schichten</h2>
       <div class="row"><label for="layer">Schichthöhe</label><input type="number" id="layer" data-p="layer" min="0.04" max="0.3" step="0.01"><span class="unit">mm</span></div>
       <div class="row"><label for="first">Erste Schicht</label><input type="number" id="first" data-p="first" min="0.04" max="0.4" step="0.01"><span class="unit">mm</span></div>
-      <div class="row"><label for="baseLayers">Weiße Basis</label><input type="number" id="baseLayers" data-p="baseLayers" min="1" max="10" step="1"><span class="unit">Schichten</span></div>
+      <div class="row"><label for="baseLayers">Basis</label><input type="number" id="baseLayers" data-p="baseLayers" min="1" max="10" step="1"><span class="unit">Schichten</span></div>
       <div class="row"><label for="N">Schichten je Farbe</label><input type="number" id="N" data-p="N" min="1" max="8" step="1"><span class="unit">Schichten</span></div>
+      <div class="row"><label for="NK">Schichten je Zusatz-Key</label><input type="number" id="NK" data-p="NK" min="1" max="6" step="1"><span class="unit">Schichten</span></div>
       <div class="row"><label for="tmin">Relief min.</label><input type="number" id="tmin" data-p="tmin" min="0.1" max="3" step="0.1"><span class="unit">mm</span></div>
       <div class="row"><label for="tmax">Relief max.</label><input type="number" id="tmax" data-p="tmax" min="0.3" max="6" step="0.1"><span class="unit">mm</span></div>
       <label class="check"><input type="checkbox" data-p="dither"> Farb-Dithering <small>(weichere Farbverläufe)</small></label>
@@ -66,11 +72,9 @@
 
     <section>
       <h2><span class="step">5</span> Export</h2>
-      <button id="exportZip" class="primary">STL-Paket herunterladen (.zip)</button>
-      <div class="single">
-        <button data-stl="white">Weiß</button><button data-stl="cyan">Cyan</button>
-        <button data-stl="magenta">Magenta</button><button data-stl="yellow">Gelb</button>
-      </div>
+      <button id="export3mf" class="primary">3MF herunterladen</button>
+      <button id="exportZip" class="wide">Einzelne STL-Dateien (.zip)</button>
+      <p class="hint">Die 3MF enthält ein benanntes Objekt pro Filament. Fragt der Slicer beim Laden, ob die Datei als ein Objekt mit mehreren Teilen geladen werden soll: Ja – danach jedem Teil sein Filament zuweisen.</p>
       <p id="exportMsg" class="hint" role="status"></p>
       <button id="reset" class="link">Einstellungen zurücksetzen</button>
     </section>
@@ -94,6 +98,7 @@
 <script src="js/solver.js"></script>
 <script src="js/mesh.js"></script>
 <script src="js/zip.js"></script>
+<script src="js/threemf.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

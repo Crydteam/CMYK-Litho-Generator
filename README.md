@@ -16,18 +16,25 @@ Dann http://localhost:8137 öffnen.
 ## Ablauf
 
 1. Bild hineinziehen (oder einfügen mit Strg+V).
-2. Farbe und TD der vier Filamente eintragen (Weiß, Cyan, Magenta, Gelb).
+2. Key-Filamente anhaken (Weiß, Grau, Schwarz – eins oder mehrere) und Farbe und TD aller
+   verwendeten Filamente eintragen.
 3. Größe und Schichten einstellen – die Vorschau zeigt das durchleuchtete Ergebnis.
-4. STL-Paket herunterladen. Alle STL-Dateien gemeinsam in den Slicer laden, als **ein Objekt mit
-   mehreren Teilen** importieren und jedem Teil sein Filament zuweisen. Schichthöhe und erste
-   Schicht im Slicer genau wie im Tool einstellen (steht auch in `DRUCKINFO.txt` im Paket).
+4. 3MF herunterladen und in den Slicer laden. Die Datei enthält ein benanntes Objekt pro Filament.
+   Fragt der Slicer, ob sie als **ein Objekt mit mehreren Teilen** geladen werden soll: Ja – dann
+   jedem Teil sein Filament zuweisen. Schichthöhe und erste Schicht im Slicer genau wie im Tool
+   einstellen. Alternativ gibt es die Teile als einzelne STL-Dateien im ZIP.
 
 ## Aufbau des Drucks
 
-Von unten nach oben: weiße Basis → Cyan-Band → Magenta-Band → Gelb-Band → weißes Relief.
-Jedes Farbband ist N Schichten hoch; pro Farbzelle sind 0…N Schichten farbig, der Rest wird mit
-Weiß aufgefüllt. Die Helligkeit regelt das weiße Relief pro Pixel, die Farbe wird gröber
-aufgelöst (Farbzelle ≈ 2–3× Linienbreite).
+Von unten nach oben: Basis → Cyan-Band → Magenta-Band → Gelb-Band → ggf. Key-Bänder → Relief.
+
+Das lichtdurchlässigste gewählte Key-Filament (größter TD) ist der Träger: Es bildet Basis,
+Relief und die Füllung der Bänder. Jedes weitere Key-Filament (z. B. Schwarz) bekommt ein eigenes
+Band und dunkelt ab, ohne dass das Relief dicker werden muss.
+
+Jedes Band ist N Schichten hoch; pro Farbzelle sind 0…N Schichten aus dem Band-Filament, der Rest
+Träger. Die Helligkeit regelt das Relief pro Pixel, die Bänder werden gröber aufgelöst
+(Farbzelle ≈ 2–3× Linienbreite).
 
 ## Farbmodell
 
@@ -38,7 +45,7 @@ Pro Farbkanal gilt Lambert-Beer: `T(d) = (tau · c^k)^(d / TD)`
 - `tau` Resttransmission bei `d = TD` (Standard 5 %)
 - `k` Farbkraft (Standard 3)
 
-Für jede Farbzelle werden alle Kombinationen aus Cyan/Magenta/Gelb-Schichten durchgerechnet und
+Für jede Farbzelle werden alle Kombinationen der Band-Schichtzahlen durchgerechnet und
 die mit dem kleinsten Farbabstand (Oklab) zum Zielbild gewählt.
 
 `tau` und `k` sind Annahmen und nicht an echten Drucken kalibriert. Die voreingestellten TD-Werte

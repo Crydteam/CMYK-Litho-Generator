@@ -1,12 +1,13 @@
 // Kerntest ohne Browser:  node tests/run.js
 'use strict';
 const path = require('path');
-['color', 'solver', 'mesh', 'zip'].forEach(f => require(path.join('..', 'js', f + '.js')));
+['color', 'solver', 'mesh', 'zip', 'threemf'].forEach(f => require(path.join('..', 'js', f + '.js')));
 const CL = globalThis.CL;
 let fails = 0;
 function ok(cond, msg) { console.log((cond ? '  ok   ' : '  FAIL ') + msg); if (!cond) fails++; }
 
 const fil = {
+  grey: { hex: '#8c8c8c', td: 2 }, black: { hex: '#000000', td: 0.6 },
   white: { hex: '#ffffff', td: 4 }, cyan: { hex: '#0086d6', td: 7.2 },
   magenta: { hex: '#ec008c', td: 3.9 }, yellow: { hex: '#f4ee2a', td: 6.2 },
 };
@@ -17,12 +18,13 @@ for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
   const q = (j * w + i) * 3;
   data[q] = i / w * rnd(); data[q + 1] = j / h; data[q + 2] = rnd();
 }
-const P = { fil, tau: 0.05, k: 3, N: 4, h: 0.1, tmin: 0.2, tmax: 2.0, m: 4, dither: true };
+const band = (f, n) => Object.assign({ n }, f);
+const P = { carrier: fil.white, bands: [band(fil.cyan, 4), band(fil.magenta, 4), band(fil.yellow, 4)], tau: 0.05, k: 3, h: 0.1, tmin: 0.2, tmax: 2.0, m: 4, dither: true };
 const sol = CL.solve({ w, h, data }, P);
 
 ok(sol.bx === 10 && sol.by === 6, 'Farbzellen-Raster ' + sol.bx + 'x' + sol.by);
 ok(sol.relief.every(v => v >= P.tmin - 1e-6 && v <= P.tmax + 1e-6), 'Relief innerhalb min/max');
-ok(sol.counts.every(c => c.every(v => v <= P.N)), 'Farbschichten <= N');
+ok(sol.counts.every(c => c.every(v => v <= 4)), 'Farbschichten <= N');
 ok(sol.counts.some(c => c.some(v => v > 0)), 'es werden Farben verwendet');
 
 // Farbrichtung: reines Cyan-Ziel muss vor allem Cyan-Schichten ergeben
@@ -38,9 +40,23 @@ ok(ye[2] > ye[0] && ye[2] > ye[1], 'Gelb-Ziel -> überwiegend Gelb');
 ok(wh[0] + wh[1] + wh[2] === 0 && Math.abs(wh[3] - P.tmin) < 1e-6, 'Weiß -> keine Farbe, dünnstes Relief');
 ok(Math.abs(bk[3] - P.tmax) < 1e-6, 'Schwarz -> dickstes Relief');
 
-// Netze
+// Zusätzliche Key-Filamente: Weiß als Träger, Schwarz und Grau als Bänder
+const PK = Object.assign({}, P, { bands: P.bands.concat([Object.assign(band(fil.grey, 2), { key: true }), Object.assign(band(fil.black, 3), { key: true })]), m: 1, dither: false });
+const dark = CL.solve({ w: 1, h: 1, data: new Float32Array([0.002, 0.002, 0.002]) }, PK);
+const light = CL.solve({ w: 1, h: 1, data: new Float32Array([1, 1, 1]) }, PK);
+ok(dark.counts.length === 5 && dark.counts[4][0] === 3, 'dunkles Ziel -> Schwarz-Band voll genutzt');
+ok(light.counts.every(c => c[0] === 0), 'helles Ziel -> kein Key-Band');
+ok(dark.contrast > sol.contrast * 2, 'Key-Bänder erweitern den Helligkeitsumfang (1:' + dark.contrast.toFixed(0) + ' statt 1:' + sol.contrast.toFixed(1) + ')');
+ok(CL.absorb('#000000', 0.6, 0.05, 3).every((a, i, arr) => Math.abs(a - arr[0]) < 1e-9), 'Schwarz wirkt neutral');
+
+// Netze (mit 5 Bändern)
+const solK = CL.solve({ w, h, data }, Object.assign({}, PK, { m: 4, dither: true }));
+const bandN = PK.bands.map(b => b.n);
 const F = 3, X = w + 2 * F, Y = h + 2 * F, res = 0.25, base = 0.3;
-const meshes = CL.buildMeshes({ X, Y, res, F, sol, N: P.N, h: P.h, base, tmax: P.tmax });
+const built = CL.buildMeshes({ X, Y, res, F, sol: solK, bandN, h: P.h, base, tmax: P.tmax });
+const names = ['cyan', 'magenta', 'yellow', 'grey', 'black'];
+const meshes = { white: built.carrier };
+names.forEach((n, i) => { meshes[n] = built.bands[i]; });
 function check(name, t) {
   const edges = new Map();
   const key = i => t[i].toFixed(4) + ',' + t[i + 1].toFixed(4) + ',' + t[i + 2].toFixed(4);
@@ -63,22 +79,41 @@ function check(name, t) {
   return vol;
 }
 const vols = {};
-for (const n of ['white', 'cyan', 'magenta', 'yellow']) vols[n] = check(n, meshes[n]);
-['cyan', 'magenta', 'yellow'].forEach((n, f) => {
+for (const n of ['white'].concat(names)) vols[n] = check(n, meshes[n]);
+names.forEach((n, f) => {
   let exp = 0;
+  const sol = solK;
   for (let bj = 0; bj < sol.by; bj++) for (let bi = 0; bi < sol.bx; bi++) {
     const cw = Math.min((bi + 1) * P.m, w) - bi * P.m, ch = Math.min((bj + 1) * P.m, h) - bj * P.m;
     exp += sol.counts[f][bj * sol.bx + bi] * P.h * cw * ch * res * res;
   }
   ok(Math.abs(vols[n] - exp) < 1e-3 * Math.max(1, exp), n + ': Volumen ' + vols[n].toFixed(3) + ' mm³ (erwartet ' + exp.toFixed(3) + ')');
 });
-const zFlat = base + 3 * P.N * P.h;
+const zFlat = base + bandN.reduce((a, b) => a + b, 0) * P.h;
 ok(vols.white > 0 && vols.white < X * Y * res * res * (zFlat + P.tmax), 'white: Volumen positiv und plausibel (' + vols.white.toFixed(1) + ' mm³)');
 
 const stl = CL.stl(meshes.cyan);
 ok(stl.length === 84 + meshes.cyan.length / 9 * 50, 'STL-Größe stimmt');
 const parts = CL.zipParts([{ name: 'a.stl', data: stl }]);
 ok(parts.length === 6, 'ZIP-Teile erzeugt');
+
+// 3MF: Vertices zusammengeführt, alle Dreiecke vorhanden, Objekte benannt
+const xml = CL.model3mf([{ name: 'Weiß <1>', hex: '#ffffff', tris: meshes.white }, { name: 'Cyan', hex: '#0086d6', tris: meshes.cyan }]);
+const nTri = (xml.match(/<triangle /g) || []).length, nVert = (xml.match(/<vertex /g) || []).length;
+ok(nTri === (meshes.white.length + meshes.cyan.length) / 9, '3MF: ' + nTri + ' Dreiecke');
+ok(nVert < nTri && nVert > 0, '3MF: Vertices zusammengeführt (' + nVert + ')');
+ok(xml.includes('name="Weiß &lt;1&gt;"') && (xml.match(/<item /g) || []).length === 2, '3MF: benannte Objekte, 2 Build-Items');
+// jede Kante im indizierten Netz genau zweimal (gegenläufig)
+{
+  const obj = xml.split('<object ')[2], e = new Map();
+  for (const m of obj.matchAll(/v1="(\d+)" v2="(\d+)" v3="(\d+)"/g)) {
+    const v = [+m[1], +m[2], +m[3]];
+    for (let i = 0; i < 3; i++) { const a = v[i], b = v[(i + 1) % 3]; const k = a < b ? a + '|' + b : b + '|' + a; e.set(k, (e.get(k) || 0) + (a < b ? 1 : -1)); }
+  }
+  let bad = 0; e.forEach(v => { if (v) bad++; });
+  ok(bad === 0 && e.size > 0, '3MF: indiziertes Netz geschlossen');
+}
+ok(CL.files3mf(xml).length === 3, '3MF: Paketdateien');
 
 console.log(fails ? '\n' + fails + ' Test(s) fehlgeschlagen' : '\nAlle Tests bestanden');
 process.exit(fails ? 1 : 0);

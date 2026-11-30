@@ -1,7 +1,7 @@
-/* CrydLitho – erzeugt geschlossene Dreiecksnetze für Weiß, Cyan, Magenta, Gelb.
+/* CrydLitho – erzeugt geschlossene Dreiecksnetze für Träger und Bänder.
  *
- * Weiß   = Außenhülle (Boden, Seitenwände, Relief-Oberfläche) + Hohlräume für die Farben
- * Farben = Quader-Säulen pro Farbzelle innerhalb ihres Bands
+ * Träger = Außenhülle (Boden, Seitenwände, Relief-Oberfläche) + Hohlräume für die Bänder
+ * Bänder = Quader-Säulen pro Farbzelle innerhalb ihres Bands
  *
  * Gebaut wird in Rasterkoordinaten (x = Spalte, y = Bildzeile). Beim Schreiben
  * wird y gespiegelt (Bildzeile 0 = oben) und dafür die Dreiecksrichtung getauscht.
@@ -38,16 +38,19 @@
   Buf.prototype.done = function () { return this.a.subarray(0, this.n); };
 
   /**
-   * g: { X, Y, res, F, sol, N, h, base, tmax }
+   * g: { X, Y, res, F, sol, bandN, h, base, tmax }
    *    X,Y = Gesamtgröße in Pixeln, F = Rahmenbreite in Pixeln,
    *    sol = Ergebnis von CL.solve (Bildbereich = X-2F × Y-2F),
-   *    base = Dicke der weißen Basis (mm)
-   * Rückgabe: { white, cyan, magenta, yellow } je Float32Array (9 Werte pro Dreieck, mm)
+   *    bandN = Schichten je Band, base = Dicke der Basis (mm)
+   * Rückgabe: { carrier, bands: [...] } je Float32Array (9 Werte pro Dreieck, mm)
    */
   CL.buildMeshes = function (g) {
-    const X = g.X, Y = g.Y, F = g.F, sol = g.sol, N = g.N, h = g.h;
+    const X = g.X, Y = g.Y, F = g.F, sol = g.sol, h = g.h;
     const iw = sol.w, ih = sol.h;
-    const zFlat = g.base + 3 * N * h, frameH = zFlat + g.tmax;
+    const bandZ = [];
+    let zFlat = g.base;
+    g.bandN.forEach(function (n) { bandZ.push(zFlat); zFlat += n * h; });
+    const frameH = zFlat + g.tmax;
 
     // --- Weiß: Außenhülle ---
     const white = new Buf(g.res, Y);
@@ -91,9 +94,9 @@
     const xs = [], ys = [];
     for (let i = 0; i <= bxN; i++) xs.push(F + Math.min(i * m, iw));
     for (let j = 0; j <= byN; j++) ys.push(F + Math.min(j * m, ih));
-    const out = { white: null };
-    ['cyan', 'magenta', 'yellow'].forEach(function (name, f) {
-      const buf = new Buf(g.res, Y), n = sol.counts[f], z0 = g.base + f * N * h;
+    const out = { carrier: null, bands: [] };
+    sol.counts.forEach(function (n, f) {
+      const buf = new Buf(g.res, Y), z0 = bandZ[f];
       const at = function (bi, bj) { return (bi < 0 || bj < 0 || bi >= bxN || bj >= byN) ? 0 : n[bj * bxN + bi]; };
       // Höhenstufen an einer Rasterecke: alle vier angrenzenden Zellen
       const levels = function (ci, cj, lo, hi) {
@@ -129,9 +132,9 @@
         if ((o = at(bi - 1, bj)) < k) wall(bi, bj + 1, bi, bj, o, k);
       }
       white.appendReversed(buf);
-      out[name] = buf.done();
+      out.bands.push(buf.done());
     });
-    out.white = white.done();
+    out.carrier = white.done();
     return out;
   };
 
