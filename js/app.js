@@ -345,8 +345,8 @@
     });
     html += '</span>';
     if (g.warn) html += '<span class="warn">' + g.warn + '</span>';
-    if (sol.contrast < 4) html += '<span class="warn">Geringer Helligkeitsumfang – „Relief max.“ erhöhen, einen Träger mit kleinerem TD verwenden oder Grau/Schwarz als zusätzlichen Key anhaken.</span>';
-    if (state.carrier.td < 1.5) html += '<span class="warn">Der Träger ist sehr lichtdicht (TD ' + state.carrier.td + ' mm) – schon die Basis schluckt viel Licht. Ein helleres Key-Filament dazunehmen.</span>';
+    if (sol.contrast < 4) html += '<span class="warn">Geringer Helligkeitsumfang. „Relief max.“ erhöhen, einen Träger mit kleinerem TD verwenden oder Grau/Schwarz als zusätzlichen Key anhaken.</span>';
+    if (state.carrier.td < 1.5) html += '<span class="warn">Der Träger ist sehr lichtdicht (TD ' + state.carrier.td + ' mm): Schon die Basis schluckt viel Licht. Ein helleres Key-Filament dazunehmen.</span>';
     $('info').innerHTML = html;
   }
 
@@ -378,7 +378,7 @@
     // eine unvollständige letzte Reihe wird mit der Dicke der letzten Stufe aufgefüllt
     for (let i = 0; i < rows * cols; i++) vol += vals[Math.min(i, n - 1)] * 7.5 * 8;
     $('tdInfo').textContent = n + ' Stufen von ' + de(vals[0]) + ' bis ' + de(vals[n - 1]) + ' mm, ' + de(cols * 7.5) + ' × ' + (rows * 8) + ' mm, etwa ' +
-      Math.max(1, Math.round(vol / 1000 * 1.24)) + ' g PLA.' + (n >= CL.TD_STAIRS_MAX ? ' Auf ' + CL.TD_STAIRS_MAX + ' Stufen begrenzt – Schritt vergrößern oder Bereich verkleinern.' : '');
+      Math.max(1, Math.round(vol / 1000 * 1.24)) + ' g PLA.' + (n >= CL.TD_STAIRS_MAX ? ' Auf ' + CL.TD_STAIRS_MAX + ' Stufen begrenzt. Schritt vergrößern oder Bereich verkleinern.' : '');
   }
   function download(blobParts, name, type) {
     const url = URL.createObjectURL(new Blob(blobParts, { type: type })), a = document.createElement('a');
@@ -448,7 +448,7 @@
   function clearOpt() {
     if (!(parseFloat($('auto_zone').value) > 0)) return;
     apply({ auto_zone: 0, auto_range: 0 });
-    $('optMsg').textContent = 'Bild oder Filamente geändert – Optimierung zurückgesetzt.';
+    $('optMsg').textContent = 'Bild oder Filamente wurden geändert, die Optimierung ist zurückgesetzt.';
   }
   /**
    * Probiert Schichtzahl der Farbzone und Reliefdicke durch und übernimmt die beste Kombination.
@@ -515,7 +515,7 @@
       compute();
       const pct = function (e) { return (e.err * 100).toFixed(1).replace('.', ','); };
       const line = function (e) { return e.zone + ' Schichten Farbzone, Relief bis ' + de(g.tmin + e.range) + ' mm: Dicke ' + de(e.thick) + ' mm, ca. ' + e.changes + ' Wechsel, Helligkeitsumfang 1 : ' + de(e.contrast) + ', Farbabweichung ' + pct(e); };
-      msg.textContent = (best === before ? 'Die aktuellen Einstellungen sind schon die besten. ' : 'Übernommen. Vorher – ' + line(before) + '. Jetzt – ') +
+      msg.textContent = (best === before ? 'Die aktuellen Einstellungen sind schon die besten. ' : 'Übernommen. Vorher: ' + line(before) + '. Jetzt: ') +
         line(best) + '. Die Abweichung ist ein Rechenwert des Farbmodells (kleiner = näher am Bild), kein Messwert.';
     } catch (e) {
       msg.textContent = 'Optimierung fehlgeschlagen: ' + e.message;
