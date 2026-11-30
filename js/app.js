@@ -281,7 +281,6 @@
 
   // ---------- Anzeige ----------
   function render() {
-    if (view === 'calib') { renderCalib($('view')); return; }
     const g = state.g, sol = state.sol, cv = $('view');
     cv.width = g.X; cv.height = g.Y;
     const ctx = cv.getContext('2d'), im = ctx.createImageData(g.X, g.Y), d = im.data;
@@ -351,42 +350,11 @@
     state.bands.forEach(function (b, i) { list.push({ fil: b, tris: m.bands[i] }); });
     return list;
   }
-  /** Kalibrierkarte mit den aktuell gewählten Filamenten und Schichteinstellungen. */
-  function calibCard() {
-    const g = state.g;
-    return CL.calibCard({ nb: state.bands.length, zone: state.zone, tmin: g.tmin, tmax: g.tmax });
-  }
-  function calibParts() {
-    const g = state.g, card = calibCard();
-    const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: card.F, sol: card.sol, h: g.h, base: g.base, tmax: g.tmax });
-    const list = [{ fil: state.carrier, tris: m.carrier }];
-    state.bands.forEach(function (b, i) { list.push({ fil: b, tris: m.bands[i] }); });
-    return list;
-  }
-  /** Vorhersage für die Kalibrierkarte: so sollte der Druck hinterleuchtet aussehen. */
-  function renderCalib(cv) {
-    const g = state.g, card = calibCard(), sol = card.sol, v = state.v;
-    const aW = CL.absorb(state.carrier.hex, state.carrier.td, v.tau / 100, v.power);
-    const aF = state.bands.map(function (b) { return CL.absorb(b.hex, b.td, v.tau / 100, v.power); });
-    cv.width = card.X; cv.height = card.Y;
-    const ctx = cv.getContext('2d'), im = ctx.createImageData(card.X, card.Y), d = im.data;
-    for (let j = 0; j < card.Y; j++) for (let i = 0; i < card.X; i++) {
-      const ii = i - card.F, jj = j - card.F, o = (j * card.X + i) * 4;
-      let e = g.tmax - g.tmin; const n = [];
-      if (ii >= 0 && jj >= 0 && ii < sol.w && jj < sol.h) {
-        const q = jj * sol.w + ii;
-        e = sol.relief[q] - g.tmin;
-        for (let b = 0; b < aF.length; b++) n.push(sol.counts[b][q]);
-      }
-      for (let ch = 0; ch < 3; ch++) {
-        let a = aW[ch] * e;
-        for (let b = 0; b < n.length; b++) a += n[b] * g.h * (aF[b][ch] - aW[ch]);
-        d[o + ch] = Math.round(CL.linToSrgb(Math.exp(-a)) * 255);
-      }
-      d[o + 3] = 255;
-    }
-    ctx.putImageData(im, 0, 0);
-    cv.style.imageRendering = 'pixelated';
+  /** TD-Treppe: ein einziges Teil, unabhängig vom Bild und von den gewählten Filamenten. */
+  function stairsParts() {
+    const card = CL.tdStairs();
+    const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: card.sol, h: 0.1, base: 0, tmax: 0 });
+    return { list: [{ fil: { id: 'td-treppe', name: 'TD-Treppe', hex: '#cccccc' }, tris: m.carrier }], card: card };
   }
   function download(blobParts, name, type) {
     const url = URL.createObjectURL(new Blob(blobParts, { type: type })), a = document.createElement('a');
@@ -420,10 +388,10 @@
     msg.textContent = 'Netze werden berechnet …';
     setTimeout(async function () {
       try {
-        const g = state.g, all = cal ? calibParts() : parts();
+        const g = state.g, stairs = cal ? stairsParts() : null, all = cal ? stairs.list : parts();
         const list = all.filter(function (p) { return p.tris.length; });
         const skipped = all.filter(function (p) { return !p.tris.length; }).map(function (p) { return p.fil.name; });
-        const stem = cal ? 'crydlitho_kalibrierkarte' : 'crydlitho_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
+        const stem = cal ? 'crydlitho_td_treppe' : 'crydlitho_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
         let tris = 0;
         list.forEach(function (p) { tris += p.tris.length / 9; });
         if (kind === '3mf' || cal) {
@@ -437,9 +405,14 @@
           files.push({ name: 'DRUCKINFO.txt', data: new TextEncoder().encode(printInfo(list)) });
           download(CL.zipParts(files), stem + '.zip', 'application/zip');
         }
-        msg.textContent = 'Fertig. Filament-Slots: ' + list.map(function (p, i) { return (i + 1) + ' = ' + p.fil.name; }).join(', ') + '. ' +
-          tris.toLocaleString('de-DE') + ' Dreiecke.' + (skipped.length ? ' Für dieses Bild nicht benötigt: ' + skipped.join(', ') + '.' : '') +
-          (cal ? ' Reihen von oben: ' + state.bands.map(function (b) { return b.name; }).join(', ') + ', dann ' + state.carrier.name + ' von dünn nach dick. Spalten von links: 1 bis ' + state.zone + ' Schichten. Das helle Quadrat liegt oben links.' : '');
+        if (cal) {
+          const c = stairs.card;
+          msg.textContent = 'Fertig. TD-Treppe ' + (c.X * c.res) + ' × ' + (c.Y * c.res) + ' mm, bis 10,4 mm hoch, etwa ' + Math.round(c.volume / 1000 * 1.24) +
+            ' g PLA. Oben links 0,1, zeilenweise aufsteigend bis 10,0 unten rechts. ' + tris.toLocaleString('de-DE') + ' Dreiecke.';
+        } else {
+          msg.textContent = 'Fertig. Filament-Slots: ' + list.map(function (p, i) { return (i + 1) + ' = ' + p.fil.name; }).join(', ') + '. ' +
+            tris.toLocaleString('de-DE') + ' Dreiecke.' + (skipped.length ? ' Für dieses Bild nicht benötigt: ' + skipped.join(', ') + '.' : '');
+        }
       } catch (e) {
         msg.textContent = 'Export fehlgeschlagen: ' + e.message;
       }

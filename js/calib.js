@@ -1,42 +1,60 @@
-/* CrydLitho – Kalibrierkarte
+/* CrydLitho – TD-Treppe
  *
- * Eine kleine Platte mit Testfeldern, um Vorschau und echten Druck zu vergleichen.
+ * Eine Stufenplatte aus EINEM Filament, um dessen TD-Wert (Transmission Distance) abzulesen.
+ * 100 Stufen, jede so dick wie der TD-Wert, den sie anzeigt: 0,1 mm bis 10,0 mm in 0,1-mm-Schritten.
+ * Von hinten beleuchtet: Die dünnste Stufe, durch die kein Licht mehr kommt, ist der TD-Wert.
  *
- *   Reihen (von oben):   je Farbfilament eine Reihe, darunter eine Reihe nur mit Träger
- *   Spalten (von links): Farbreihen: 1, 2, ... `zone` Schichten des Filaments, Relief minimal
- *                        Trägerreihe: Reliefdicke von minimal bis maximal in gleichen Schritten
- *
- * Zwischen den Feldern liegt ein dunkler Steg (dickstes Relief). Das helle Quadrat in der
- * Ecke oben links zeigt, wie herum die Karte liegt.
+ * Aufbau: 10 Reihen x 10 Spalten, oben links 0,1, zeilenweise aufsteigend, unten rechts 10,0.
+ * Jede Stufe hat oben ein glattes Messfeld und darunter ihren Wert als erhabene Zahl.
  */
 (function (root) {
   'use strict';
   const CL = (root.CL = root.CL || {});
 
+  // 3x5-Punktschrift, Zeilen von oben; '.' ist eine Spalte breit
+  const FONT = {
+    '0': ['111', '101', '101', '101', '111'], '1': ['010', '110', '010', '010', '111'],
+    '2': ['111', '001', '111', '100', '111'], '3': ['111', '001', '111', '001', '111'],
+    '4': ['101', '101', '111', '001', '001'], '5': ['111', '100', '111', '001', '111'],
+    '6': ['111', '100', '111', '101', '111'], '7': ['111', '001', '010', '010', '010'],
+    '8': ['111', '101', '111', '101', '111'], '9': ['111', '101', '111', '001', '111'],
+    '.': ['0', '0', '0', '0', '1'],
+  };
+
   /**
-   * o: { nb, zone, tmin, tmax }   nb = Anzahl Farbfilamente, zone = Schichten der Farbzone
-   * Rückgabe: { sol, X, Y, F, res, cols, rows, patch, gap }  – sol passt zu CL.buildMeshes
+   * Rückgabe: { sol, X, Y, F, res, cols, rows, values, volume }
+   *   sol passt zu CL.buildMeshes (ohne Farbzone, Basis 0), volume in mm³
    */
-  CL.calibCard = function (o) {
-    const res = 0.5, P = 20, G = 4, F = 4; // Feld 10 mm, Steg 2 mm, Rahmen 2 mm
-    const cols = o.zone, rows = o.nb + 1;
-    const w = cols * P + (cols + 1) * G, h = rows * P + (rows + 1) * G;
-    const counts = [], lo = [], hi = [];
-    for (let b = 0; b < o.nb; b++) { counts.push(new Uint8Array(w * h)); lo.push(new Uint8Array(w * h)); hi.push(new Uint8Array(w * h)); }
-    const relief = new Float32Array(w * h).fill(o.tmax);
+  CL.tdStairs = function () {
+    const res = 0.25, CW = 30, CH = 32, PATCH = 20; // Stufe 7,5 x 8 mm, davon 5 mm Messfeld
+    const cols = 10, rows = 10, S = 2, EMBOSS = 0.4; // Schrift: 2 Pixel je Punkt, 0,4 mm erhaben
+    const X = cols * CW, Y = rows * CH;
+    const relief = new Float32Array(X * Y), values = [];
+    let volume = 0;
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const x0 = G + c * (P + G), y0 = G + r * (P + G);
-      const t = r < o.nb ? o.tmin : o.tmin + (cols > 1 ? c / (cols - 1) : 0) * (o.tmax - o.tmin);
-      for (let j = y0; j < y0 + P; j++) for (let i = x0; i < x0 + P; i++) {
-        const q = j * w + i;
-        relief[q] = t;
-        if (r < o.nb) { counts[r][q] = c + 1; hi[r][q] = c + 1; }
+      const value = (r * cols + c + 1) / 10, x0 = c * CW, y0 = r * CH;
+      values.push(value);
+      for (let j = y0; j < y0 + CH; j++) for (let i = x0; i < x0 + CW; i++) relief[j * X + i] = value;
+      // Beschriftung mittig im Streifen unter dem Messfeld
+      const text = value.toFixed(1);
+      let tw = -1;
+      for (const ch of text) tw += FONT[ch][0].length + 1;
+      let px = x0 + Math.round((CW - tw * S) / 2);
+      const py = y0 + PATCH + Math.round((CH - PATCH - 5 * S) / 2);
+      for (const ch of text) {
+        const g = FONT[ch];
+        for (let fy = 0; fy < 5; fy++) for (let fx = 0; fx < g[0].length; fx++) {
+          if (g[fy][fx] !== '1') continue;
+          for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) relief[(py + fy * S + dy) * X + px + fx * S + dx] = value + EMBOSS;
+        }
+        px += (g[0].length + 1) * S;
       }
     }
-    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) relief[j * w + i] = o.tmin; // Markierung oben links
+    for (let q = 0; q < relief.length; q++) volume += relief[q] * res * res;
     return {
-      sol: { w: w, h: h, bx: w, by: h, m: 1, counts: counts, lo: lo, hi: hi, zoneLayers: o.zone, relief: relief },
-      X: w + 2 * F, Y: h + 2 * F, F: F, res: res, cols: cols, rows: rows, patch: P * res, gap: G * res,
+      sol: { w: X, h: Y, bx: 1, by: 1, m: Math.max(X, Y), counts: [], lo: [], hi: [], zoneLayers: 0, relief: relief },
+      X: X, Y: Y, F: 0, res: res, cols: cols, rows: rows, values: values, volume: volume,
+      cell: [CW, CH], patch: PATCH,
     };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

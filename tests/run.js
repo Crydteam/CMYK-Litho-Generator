@@ -145,19 +145,27 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Farbzone kann neutral abdunk
   ok(roles.every(r => CL.FILAMENTS.some(e => e.role === r)), 'Filament-Datenbank: jede Rolle hat mindestens einen Eintrag');
 }
 
-// Kalibrierkarte: Aufbau und geschlossene Netze
+// TD-Treppe: 100 Stufen, Dicke = angezeigter Wert, ein geschlossenes Netz
 {
-  const card = CL.calibCard({ nb: 3, zone: 5, tmin: 0.2, tmax: 1.8 });
-  ok(card.cols === 5 && card.rows === 4 && card.X === 132 && card.Y === 108, 'Kalibrierkarte: 5 x 4 Felder, ' + card.X * card.res + ' x ' + card.Y * card.res + ' mm');
-  const s = card.sol, at = (c, r) => (4 + r * 24 + 10) * s.w + 4 + c * 24 + 10;
-  ok(s.counts[0][at(0, 0)] === 1 && s.counts[0][at(4, 0)] === 5 && s.counts[2][at(2, 2)] === 3 && s.counts[0][at(2, 2)] === 0, 'Kalibrierkarte: Schichtzahl steigt je Spalte, eine Farbe je Reihe');
-  ok(Math.abs(s.relief[at(0, 3)] - 0.2) < 1e-6 && Math.abs(s.relief[at(4, 3)] - 1.8) < 1e-6 && s.counts.every(c => c[at(2, 3)] === 0), 'Kalibrierkarte: Trägerreihe von dünn nach dick, ohne Farbe');
-  const cm = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: card.F, sol: s, h: 0.1, base: 0.2, tmax: 1.8 });
-  check('Kalibrierkarte Träger', cm.carrier);
-  cm.bands.forEach((t, i) => {
-    const vol = check('Kalibrierkarte Farbe ' + (i + 1), t);
-    ok(Math.abs(vol - 15 * 0.1 * 100) < 1e-3, 'Kalibrierkarte Farbe ' + (i + 1) + ': Volumen ' + vol.toFixed(2) + ' mm³ (erwartet 150.00)');
-  });
+  const card = CL.tdStairs(), s = card.sol, [CW, CH] = card.cell;
+  const at = (c, r, dy) => (r * CH + dy) * s.w + c * CW + 3;
+  ok(card.values.length === 100 && card.values[0] === 0.1 && card.values[99] === 10 && card.values.every((v, i) => Math.abs(v - (i + 1) / 10) < 1e-9), 'TD-Treppe: 100 Werte von 0,1 bis 10,0 in 0,1-Schritten');
+  let fine = true;
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) if (Math.abs(s.relief[at(c, r, 5)] - (r * 10 + c + 1) / 10) > 1e-6) fine = false;
+  ok(fine, 'TD-Treppe: Messfeld jeder Stufe ist so dick wie ihr Wert');
+  let labelled = 0;
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
+    let raised = 0, clean = true;
+    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
+      const v = s.relief[(r * CH + j) * s.w + c * CW + i] - (r * 10 + c + 1) / 10;
+      if (v > 1e-6) { raised++; if (j < card.patch) clean = false; }
+    }
+    if (raised > 20 && clean) labelled++;
+  }
+  ok(labelled === 100, 'TD-Treppe: jede Stufe beschriftet, Messfelder ohne Schrift (' + labelled + '/100)');
+  const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: s, h: 0.1, base: 0, tmax: 0 });
+  const vol = check('TD-Treppe', m.carrier);
+  ok(m.bands.length === 0 && Math.abs(vol - card.volume) < 0.01 * card.volume, 'TD-Treppe: ein Teil, Volumen ' + (vol / 1000).toFixed(1) + ' cm³ (Raster ' + (card.volume / 1000).toFixed(1) + ' cm³)');
 }
 
 const stl = CL.stl(meshes.cyan);
