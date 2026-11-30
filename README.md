@@ -18,7 +18,10 @@ Dann http://localhost:8137 öffnen.
 1. Bild hineinziehen (oder einfügen mit Strg+V).
 2. Key-Filamente anhaken (Weiß, Grau, Schwarz – eins oder mehrere) und Farbe und TD aller
    verwendeten Filamente eintragen.
-3. Größe und Schichten einstellen – die Vorschau zeigt das durchleuchtete Ergebnis.
+3. Breite und Düse wählen – die Vorschau zeigt das durchleuchtete Ergebnis. Schichthöhe,
+   Farbzelle und Reliefdicke werden automatisch aus Düse und TD-Werten bestimmt (Relief nur so
+   dick, wie für einen Helligkeitsumfang von etwa 1 : 12 nötig). Der **Profi-Modus** oben rechts
+   blendet alle Einstellungen zum Selbsteinstellen ein, ausgehend von den Automatik-Werten.
 4. 3MF herunterladen und in OrcaSlicer laden. Sie lädt als **ein Objekt mit einem Teil pro
    Filament**; die Teile sind bereits den Filament-Slots 1, 2, 3 … zugeordnet (Reihenfolge:
    Träger, Cyan, Magenta, Gelb, weitere Keys – steht nach dem Export im Tool). Im Slicer nur noch

@@ -10,26 +10,27 @@
 <header>
   <h1>CrydLitho</h1>
   <span class="sub">CMYK-Lithophane mit TD-basierter Farbmischung – läuft komplett lokal im Browser</span>
+  <label class="mode"><input type="checkbox" data-p="pro"> Profi-Modus</label>
 </header>
 
 <main>
   <aside id="panel">
 
     <section>
-      <h2><span class="step">1</span> Bild</h2>
+      <h2><span class="step"></span> Bild</h2>
       <label id="drop" for="file">
         <input type="file" id="file" accept="image/*">
         <strong>Bild hierher ziehen</strong> oder klicken
         <small id="fileName">Aktuell: Testbild</small>
       </label>
-      <label class="check"><input type="checkbox" data-p="mirror"> Spiegeln <small>(wenn die glatte Seite zum Betrachter zeigt)</small></label>
-      <div class="row"><label for="ev">Helligkeit</label><input type="range" id="ev" data-p="ev" min="-1.5" max="1.5" step="0.05"><output></output></div>
-      <div class="row"><label for="contrast">Kontrast</label><input type="range" id="contrast" data-p="contrast" min="0.5" max="1.6" step="0.05"><output></output></div>
-      <div class="row"><label for="sat">Sättigung</label><input type="range" id="sat" data-p="sat" min="0" max="2" step="0.05"><output></output></div>
+      <label class="check pro-only"><input type="checkbox" data-p="mirror"> Spiegeln <small>(wenn die glatte Seite zum Betrachter zeigt)</small></label>
+      <div class="row pro-only"><label for="ev">Helligkeit</label><input type="range" id="ev" data-p="ev" min="-1.5" max="1.5" step="0.05"><output></output></div>
+      <div class="row pro-only"><label for="contrast">Kontrast</label><input type="range" id="contrast" data-p="contrast" min="0.5" max="1.6" step="0.05"><output></output></div>
+      <div class="row pro-only"><label for="sat">Sättigung</label><input type="range" id="sat" data-p="sat" min="0" max="2" step="0.05"><output></output></div>
     </section>
 
     <section>
-      <h2><span class="step">2</span> Filamente</h2>
+      <h2><span class="step"></span> Filamente</h2>
       <p class="hint">Farbe und TD (Transmission Distance, mm) deiner Filamente eintragen – z.&nbsp;B. aus HueForge oder selbst gemessen. Daraus wird die Mischung berechnet.</p>
       <h3>Key-Filamente (Helligkeit)</h3>
       <div class="fil head"><span></span><span></span><span>Name</span><span>TD mm</span></div>
@@ -41,7 +42,7 @@
       <div class="fil"><span></span><input type="color" data-p="cyan_hex" aria-label="Farbe Cyan"><input type="text" data-p="cyan_name" aria-label="Name Cyan"><input type="number" data-p="cyan_td" min="0.1" max="100" step="0.1" aria-label="TD Cyan"></div>
       <div class="fil"><span></span><input type="color" data-p="magenta_hex" aria-label="Farbe Magenta"><input type="text" data-p="magenta_name" aria-label="Name Magenta"><input type="number" data-p="magenta_td" min="0.1" max="100" step="0.1" aria-label="TD Magenta"></div>
       <div class="fil"><span></span><input type="color" data-p="yellow_hex" aria-label="Farbe Gelb"><input type="text" data-p="yellow_name" aria-label="Name Gelb"><input type="number" data-p="yellow_td" min="0.1" max="100" step="0.1" aria-label="TD Gelb"></div>
-      <details>
+      <details class="pro-only">
         <summary>Erweitert</summary>
         <div class="row"><label for="tau">Resttransmission bei TD</label><input type="number" id="tau" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
         <div class="row"><label for="power">Farbkraft</label><input type="number" id="power" data-p="power" min="0.5" max="8" step="0.25"><span class="unit">×</span></div>
@@ -50,16 +51,18 @@
     </section>
 
     <section>
-      <h2><span class="step">3</span> Größe</h2>
+      <h2><span class="step"></span> Größe</h2>
       <div class="row"><label for="width">Breite</label><input type="number" id="width" data-p="width" min="20" max="400" step="1"><span class="unit">mm</span></div>
-      <div class="row"><label for="frame">Rahmen</label><input type="number" id="frame" data-p="frame" min="0.8" max="30" step="0.2"><span class="unit">mm</span></div>
-      <div class="row"><label for="res">Auflösung Relief</label><input type="number" id="res" data-p="res" min="0.1" max="1" step="0.05"><span class="unit">mm/px</span></div>
-      <div class="row"><label for="cell">Farbzelle</label><input type="number" id="cell" data-p="cell" min="0.2" max="4" step="0.1"><span class="unit">mm</span></div>
-      <p class="hint">Farbzelle: 2–3× Linienbreite ist ein guter Wert. Die Helligkeit wird feiner aufgelöst als die Farbe.</p>
+      <div class="row"><label for="nozzle">Düse</label><select id="nozzle" data-p="nozzle"><option value="0.2">0,2</option><option value="0.4">0,4</option><option value="0.6">0,6</option><option value="0.8">0,8</option></select><span class="unit">mm</span></div>
+      <p class="hint simple-only">Schichten, Relief und Farbzellen werden automatisch aus Düse und TD-Werten bestimmt. Die Werte stehen unter der Vorschau.</p>
+      <div class="row pro-only"><label for="frame">Rahmen</label><input type="number" id="frame" data-p="frame" min="0.8" max="30" step="0.2"><span class="unit">mm</span></div>
+      <div class="row pro-only"><label for="res">Auflösung Relief</label><input type="number" id="res" data-p="res" min="0.1" max="1" step="0.05"><span class="unit">mm/px</span></div>
+      <div class="row pro-only"><label for="cell">Farbzelle</label><input type="number" id="cell" data-p="cell" min="0.2" max="4" step="0.1"><span class="unit">mm</span></div>
+      <p class="hint pro-only">Farbzelle: 2–3× Linienbreite ist ein guter Wert. Die Helligkeit wird feiner aufgelöst als die Farbe.</p>
     </section>
 
-    <section>
-      <h2><span class="step">4</span> Schichten</h2>
+    <section class="pro-only">
+      <h2><span class="step"></span> Schichten</h2>
       <div class="row"><label for="layer">Schichthöhe</label><input type="number" id="layer" data-p="layer" min="0.04" max="0.3" step="0.01"><span class="unit">mm</span></div>
       <div class="row"><label for="first">Erste Schicht</label><input type="number" id="first" data-p="first" min="0.04" max="0.4" step="0.01"><span class="unit">mm</span></div>
       <div class="row"><label for="baseLayers">Basis</label><input type="number" id="baseLayers" data-p="baseLayers" min="1" max="10" step="1"><span class="unit">Schichten</span></div>
@@ -71,9 +74,9 @@
     </section>
 
     <section>
-      <h2><span class="step">5</span> Export</h2>
+      <h2><span class="step"></span> Export</h2>
       <button id="export3mf" class="primary">3MF herunterladen</button>
-      <button id="exportZip" class="wide">Einzelne STL-Dateien (.zip)</button>
+      <button id="exportZip" class="wide pro-only">Einzelne STL-Dateien (.zip)</button>
       <p class="hint">Die 3MF lädt in OrcaSlicer als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den Filament-Slots zugeordnet – die Reihenfolge steht nach dem Export hier und unter der Vorschau.</p>
       <p id="exportMsg" class="hint" role="status"></p>
       <button id="reset" class="link">Einstellungen zurücksetzen</button>

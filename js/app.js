@@ -8,6 +8,7 @@
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
   const DEFAULTS = {
+    pro: false, nozzle: 0.4,
     mirror: false, ev: 0, contrast: 1, sat: 1,
     white_on: true, white_hex: '#ffffff', white_name: 'Weiß', white_td: 4.0,
     grey_on: false, grey_hex: '#8c8c8c', grey_name: 'Grau', grey_td: 2.0,
@@ -47,11 +48,11 @@
     inputs.forEach(function (el) {
       const k = el.dataset.p;
       if (el.type === 'checkbox') v[k] = el.checked;
-      else if (el.type === 'number' || el.type === 'range') {
+      else if (el.type === 'number' || el.type === 'range' || el.tagName === 'SELECT') {
         let n = parseFloat(el.value);
         if (!isFinite(n)) n = DEFAULTS[k];
-        if (el.min !== '') n = Math.max(parseFloat(el.min), n);
-        if (el.max !== '') n = Math.min(parseFloat(el.max), n);
+        if (el.min) n = Math.max(parseFloat(el.min), n);
+        if (el.max) n = Math.min(parseFloat(el.max), n);
         v[k] = n;
       } else v[k] = el.value;
     });
@@ -87,6 +88,30 @@
     img.onload = function () { URL.revokeObjectURL(url); source = img; $('fileName').textContent = 'Aktuell: ' + f.name; compute(); };
     img.onerror = function () { URL.revokeObjectURL(url); $('fileName').textContent = 'Dieses Bild konnte nicht gelesen werden.'; };
     img.src = url;
+  }
+
+  // ---------- Automatik (Einfach-Modus) ----------
+  function fil(v, n) { return { id: n, hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || LABEL[n] }; }
+  // Key-Filamente nach Lichtdurchlässigkeit sortiert: das erste ist der Träger
+  function keyList(v) {
+    let k = ['white', 'grey', 'black'].filter(function (n) { return v[n + '_on']; }).map(function (n) { return fil(v, n); });
+    if (!k.length) k = [fil(v, 'white')];
+    return k.sort(function (a, b) { return b.td - a.td; });
+  }
+  /** Leitet alle Detail-Einstellungen aus Düse und TD-Werten ab. */
+  function autoSettings(v) {
+    const h = 0.1, NK = 3, target = 12; // angestrebter Helligkeitsumfang 1 : 12
+    const keys = keyList(v), lum = function (a) { return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
+    const aW = lum(CL.absorb(keys[0].hex, keys[0].td, v.tau / 100, v.power));
+    let keyAbs = 0; // was zusätzliche Key-Bänder (Grau/Schwarz) schon abdunkeln
+    keys.slice(1).forEach(function (k) { keyAbs += Math.max(0, NK * h * (lum(CL.absorb(k.hex, k.td, v.tau / 100, v.power)) - aW)); });
+    // Relief nur so dick wie nötig, aber mindestens 1 mm Spielraum für feine Helligkeitsstufen
+    let range = (Math.log(target) - keyAbs) / Math.max(aW, 1e-6);
+    range = Math.round(Math.min(3, Math.max(1, range)) / h) * h;
+    return {
+      mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.25, cell: Math.round(v.nozzle * 20) / 10,
+      layer: h, first: 0.2, baseLayers: 1, N: 5, NK: NK, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: true,
+    };
   }
 
   // ---------- Berechnung ----------
@@ -141,7 +166,10 @@
 
   function compute() {
     if (!source) return;
-    const v = read(), g = geometry(v);
+    const v = read();
+    document.body.classList.toggle('pro', v.pro);
+    if (!v.pro) { const a = autoSettings(v); Object.assign(v, a); apply(a); }
+    const g = geometry(v);
     const data = readPixels(g, v);
     const mk = function (n) { return { id: n, hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || LABEL[n] }; };
     // Key-Filamente: das lichtdurchlässigste trägt Basis, Füllung und Relief, die übrigen werden Bänder
@@ -209,7 +237,8 @@
     const g = state.g, sol = state.sol, zFlat = state.zFlat;
     let html = '<span>Größe <b>' + (g.X * g.res).toFixed(1) + ' × ' + (g.Y * g.res).toFixed(1) + ' mm</b></span>' +
       '<span>Dicke <b>' + (zFlat + g.tmin).toFixed(2) + ' – ' + (zFlat + g.tmax).toFixed(2) + ' mm</b></span>' +
-      '<span>Relief <b>' + g.X + ' × ' + g.Y + ' px</b></span>' +
+      '<span>Schichthöhe <b>' + g.h + ' mm</b>, erste <b>' + state.v.first + ' mm</b></span>' +
+      '<span>Relief <b>' + g.tmin.toFixed(1) + ' – ' + g.tmax.toFixed(1) + ' mm</b>, ' + g.X + ' × ' + g.Y + ' px</span>' +
       '<span>Farbzellen <b>' + sol.bx + ' × ' + sol.by + '</b> à ' + (sol.m * g.res).toFixed(2) + ' mm</span>' +
       '<span>Helligkeitsumfang <b>1 : ' + (sol.contrast < 100 ? sol.contrast.toFixed(1) : Math.round(sol.contrast).toLocaleString('de-DE')) + '</b></span>';
     html += '<span class="layers">Schichten:';
@@ -309,6 +338,7 @@
   });
   $('export3mf').addEventListener('click', function () { runExport('3mf'); });
   $('exportZip').addEventListener('click', function () { runExport('zip'); });
+  $('nozzle').addEventListener('input', function () { if (document.body.classList.contains('pro')) apply({ cell: Math.round(parseFloat($('nozzle').value) * 20) / 10 }); });
   $('reset').addEventListener('click', function () { apply(DEFAULTS); compute(); });
   window.addEventListener('resize', function () { if (state) render(); });
 
