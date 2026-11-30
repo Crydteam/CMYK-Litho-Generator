@@ -22,6 +22,7 @@
   CL.FILAMENT_KITS = {
     'generic': 'Generisch (Startwerte)',
     'esun-pla-plus-cmyk': 'eSUN PLA+ CMYK',
+    'sunlu-pla-plus-cmyk': 'SUNLU PLA+ CMYK Lithophan',
   };
 
   CL.FILAMENTS = [
@@ -39,5 +40,12 @@
     { id: 'esun-pla-plus-cmyk-cyan', brand: 'eSUN', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3ff', td: 1.4, note: 'PLA+', kit: 'esun-pla-plus-cmyk' },
     { id: 'esun-pla-plus-cmyk-magenta', brand: 'eSUN', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#ff37af', td: 2.5, note: 'PLA+', kit: 'esun-pla-plus-cmyk' },
     { id: 'esun-pla-plus-cmyk-yellow', brand: 'eSUN', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff014', td: 4.3, note: 'PLA+', kit: 'esun-pla-plus-cmyk' },
+
+    // SUNLU CMYK Lithophan PLA+ (amazon.de/dp/B0F439NBX4). TD-Werte vom Projektinhaber angegeben.
+    // Die Farben sind die Standard-CMY-Töne des Tools, nicht gemessen.
+    { id: 'sunlu-pla-plus-cmyk-white', brand: 'SUNLU', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 2.5, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-cyan', brand: 'SUNLU', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#0086d6', td: 0.1, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-magenta', brand: 'SUNLU', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#ec008c', td: 3.2, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-yellow', brand: 'SUNLU', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#f4ee2a', td: 3.9, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
   ];
 })(typeof window !== 'undefined' ? window : globalThis);
