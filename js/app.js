@@ -8,7 +8,7 @@
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
   const DEFAULTS = {
-    pro: false, nozzle: 0.4, stack: 1, zone: 5, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
+    pro: false, nozzle: 0.4, zone: 5, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
     mirror: false, ev: 0, contrast: 1, sat: 1,
     white_on: true, white_hex: '#ffffff', white_name: 'Weiß', white_td: 4.0,
     grey_on: false, grey_hex: '#8c8c8c', grey_name: 'Grau', grey_td: 2.0,
@@ -18,7 +18,7 @@
     yellow_hex: '#f4ee2a', yellow_name: 'Gelb', yellow_td: 6.2,
     tau: 1, power: 3,
     width: 100, frame: 2, res: 0.25, cell: 0.8,
-    layer: 0.1, first: 0.2, baseLayers: 1, N: 5, NK: 3, tmin: 0.2, tmax: 1.8, dither: false,
+    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, dither: false,
   };
 
   const inputs = Array.prototype.slice.call(document.querySelectorAll('[data-p]'));
@@ -98,18 +98,18 @@
     if (!k.length) k = [fil(v, 'white')];
     return k.sort(function (a, b) { return b.td - a.td; });
   }
-  /** Träger und Farbfilamente für den gewählten Farbaufbau (zone = 0: getrennte Bänder). */
-  function filaments(v, N, NK, zone) {
+  /** Träger und Farbfilamente. Alle Farben teilen sich die `zone` Schichten der Farbzone. */
+  function filaments(v, zone) {
     const keys = keyList(v);
-    const bands = ['cyan', 'magenta', 'yellow'].map(function (n) { return Object.assign(fil(v, n), { n: zone || N }); })
-      .concat(keys.slice(1).map(function (k) { return Object.assign(k, { n: zone || NK, key: true }); }));
+    const bands = ['cyan', 'magenta', 'yellow'].map(function (n) { return Object.assign(fil(v, n), { n: zone }); })
+      .concat(keys.slice(1).map(function (k) { return Object.assign(k, { n: zone, key: true }); }));
     return { carrier: keys[0], bands: bands, keys: keys };
   }
   /** Leitet alle Detail-Einstellungen aus Düse, Farbaufbau und TD-Werten ab. */
   function autoSettings(v) {
-    const h = 0.1, N = 5, NK = 3, zone = 5, target = 8; // angestrebter Helligkeitsumfang 1 : 8
-    const z = v.stack ? zone : 0, f = filaments(v, N, NK, z);
-    const P = { carrier: f.carrier, bands: f.bands, zone: z, tau: v.tau / 100, k: v.power, h: h };
+    const h = 0.1, zone = 5, target = 8; // angestrebter Helligkeitsumfang 1 : 8
+    const f = filaments(v, zone);
+    const P = { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: h };
     const a = CL.absorb(f.carrier.hex, f.carrier.td, P.tau, P.k), aW = 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
     // Relief nur so dick wie nötig: was die Farbzone schon abdunkelt, muss das Relief nicht leisten.
     // Mindestens 1,4 mm Spielraum: jede Schicht ist eine Helligkeitsstufe, darunter wird das Bild stufig.
@@ -117,7 +117,7 @@
     range = Math.round(Math.min(3, Math.max(1.4, range)) / h) * h;
     return {
       mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.25, cell: Math.round(v.nozzle * 20) / 10,
-      layer: h, first: 0.2, baseLayers: 1, N: N, NK: NK, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: false,
+      layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: false,
     };
   }
   /** Filamentwechsel in der Farbzone: pro Schicht (Anzahl Filamente - 1), Träger ist immer dabei. */
@@ -149,12 +149,12 @@
     const Yt = Math.max(8, Math.round(v.height / res));
     const F = Math.max(1, Math.min(Math.round(v.frame / res), Math.floor((Math.min(X, Yt) - 2) / 2)));
     const iw = X - 2 * F, ih = Yt - 2 * F;
-    const h = v.layer, N = Math.round(v.N);
+    const h = v.layer;
     const tmin = Math.max(1, Math.round(v.tmin / h)) * h;
     const tmax = Math.max(tmin + h, Math.round(v.tmax / h) * h);
     return {
       X: X, Y: ih + 2 * F, F: F, iw: iw, ih: ih, res: res, warn: warn,
-      m: Math.max(1, Math.round(v.cell / res)), h: h, N: N, NK: Math.round(v.NK), zone: Math.max(1, Math.round(v.zone)),
+      m: Math.max(1, Math.round(v.cell / res)), h: h, zone: Math.max(1, Math.round(v.zone)),
       base: v.first + (Math.round(v.baseLayers) - 1) * h, baseLayers: Math.round(v.baseLayers),
       tmin: tmin, tmax: tmax,
     };
@@ -203,8 +203,8 @@
     if (!v.pro) { const a = autoSettings(v); Object.assign(v, a); apply(a); }
     const g = geometry(v);
     const data = readPixels(g, v);
-    const zone = v.stack ? g.zone : 0;
-    const f = filaments(v, g.N, g.NK, zone), carrier = f.carrier, bands = f.bands, keys = f.keys;
+    const zone = g.zone;
+    const f = filaments(v, zone), carrier = f.carrier, bands = f.bands, keys = f.keys;
     const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, {
       carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.h, tmin: g.tmin, tmax: g.tmax, m: g.m, dither: v.dither,
     });
@@ -253,10 +253,8 @@
     const g = state.g, c = state.carrier;
     let z = g.baseLayers;
     const rows = [[c, 1, z, 'Basis']];
-    if (state.zone) {
-      const all = { hex: 'linear-gradient(90deg,' + state.bands.map(function (b) { return b.hex; }).join(',') + ')', name: state.bands.map(function (b) { return b.name; }).join(' / ') };
-      rows.push([all, z + 1, z + state.zone, '+ ' + c.name + ' (Farbzone)']); z += state.zone;
-    } else state.bands.forEach(function (b) { rows.push([b, z + 1, z + b.n, '+ ' + c.name]); z += b.n; });
+    const all = { hex: 'linear-gradient(90deg,' + state.bands.map(function (b) { return b.hex; }).join(',') + ')', name: state.bands.map(function (b) { return b.name; }).join(' / ') };
+    rows.push([all, z + 1, z + state.zone, '+ ' + c.name + ' (Farbzone)']); z += state.zone;
     rows.push([c, z + 1, z + Math.round(g.tmax / g.h), 'Relief']);
     return rows;
   }
@@ -355,7 +353,7 @@
   function fitToImage() {
     const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
     const w = numOf('width') > 0 ? numOf('width') : DEFAULTS.width;
-    apply({ height: Math.round(w * sh / sw * 10) / 10, stack: 1, zone: 5, zoom: 1, rot: 0, offX: 0, offY: 0 });
+    apply({ height: Math.round(w * sh / sw * 10) / 10, zoom: 1, rot: 0, offX: 0, offY: 0 });
     syncAspect();
   }
   $('width').addEventListener('input', function () {
