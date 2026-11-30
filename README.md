@@ -3,17 +3,33 @@
 Browserbasierter, komplett lokaler CMYK-Lithophan-Generator. Die Farbmischung wird aus den
 TD-Werten (Transmission Distance) der Filamente berechnet. Es werden keine Daten hochgeladen.
 
-## Starten
+## Schnellstart
 
-`index.html` per Doppelklick im Browser öffnen. Alternativ mit lokalem Server:
+Es muss nichts installiert werden. Du brauchst nur einen aktuellen Browser (Chrome, Edge oder
+Firefox) und für den Druck einen Mehrfarbdrucker mit Slicer (getestet mit OrcaSlicer).
 
-```
-node tools/serve.js
-```
+1. **Herunterladen:** Oben auf der GitHub-Seite auf **Code → Download ZIP** klicken und die
+   ZIP-Datei entpacken. (Oder: `git clone` des Repos.)
+2. **Starten:** Im entpackten Ordner die Datei `index.html` doppelklicken. Das Tool öffnet sich im
+   Browser und läuft komplett offline.
+3. **Bild laden:** Ein Foto in das Fenster ziehen. Den Ausschnitt in der Vorschau mit der Maus
+   verschieben, mit dem Mausrad zoomen.
+4. **Filamente eintragen:** Farbe und TD-Wert deiner Filamente (Weiß, Cyan, Magenta, Gelb)
+   eintragen. Die TD-Werte findest du z. B. in HueForge oder beim Hersteller.
+5. **Größe wählen:** Breite, Düse und Farbaufbau einstellen. Alles Weitere bestimmt das Tool
+   automatisch.
+6. **Exportieren:** Auf **3MF herunterladen** klicken.
+7. **Drucken:** Die 3MF in OrcaSlicer öffnen. Die Teile sind schon den Filament-Slots zugeordnet;
+   welche Farbe in welchen Slot gehört, zeigt das Tool nach dem Export. Im Slicer Schichthöhe
+   0,1 mm, erste Schicht 0,2 mm und 100 % Füllung einstellen und flach auf dem Druckbett drucken.
 
-Dann http://localhost:8137 öffnen.
+Die Farbvorhersage ist noch nicht an echten Drucken kalibriert. Mach zuerst einen kleinen
+Probedruck (siehe Abschnitt „Farbmodell“).
 
-## Ablauf
+Wer lieber einen lokalen Server nutzt (optional, braucht Node.js): `node tools/serve.js` und dann
+http://localhost:8137 öffnen.
+
+## Ablauf im Detail
 
 1. Bild hineinziehen (oder einfügen mit Strg+V).
 2. Key-Filamente anhaken (Weiß, Grau, Schwarz – eins oder mehrere) und Farbe und TD aller
