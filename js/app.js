@@ -112,9 +112,9 @@
     const P = { carrier: f.carrier, bands: f.bands, zone: z, tau: v.tau / 100, k: v.power, h: h };
     const a = CL.absorb(f.carrier.hex, f.carrier.td, P.tau, P.k), aW = 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
     // Relief nur so dick wie nötig: was die Farbzone schon abdunkelt, muss das Relief nicht leisten.
-    // Mindestens 1 mm Spielraum für feine Helligkeitsstufen.
+    // Mindestens 1,4 mm Spielraum: jede Schicht ist eine Helligkeitsstufe, darunter wird das Bild stufig.
     let range = Math.log(target * CL.neutralMin(P)) / Math.max(aW, 1e-6);
-    range = Math.round(Math.min(3, Math.max(1, range)) / h) * h;
+    range = Math.round(Math.min(3, Math.max(1.4, range)) / h) * h;
     return {
       mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.25, cell: Math.round(v.nozzle * 20) / 10,
       layer: h, first: 0.2, baseLayers: 1, N: N, NK: NK, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: false,

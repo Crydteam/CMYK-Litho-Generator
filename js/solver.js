@@ -58,9 +58,10 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  lineares RGB 0..1
-   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, dither }
+   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, dither, soft }
    *      h = Schichthöhe, tmin/tmax = Reliefdicke über der Farbzone (mm),
-   *      m = Kantenlänge einer Farbzelle in Pixeln, n = max. Schichten des Filaments
+   *      m = Kantenlänge einer Farbzelle in Pixeln, n = max. Schichten des Filaments,
+   *      soft = Glättungsradius des Helligkeitsausgleichs in Zellen (Standard 3, 0 = aus)
    */
   CL.solve = function (img, p) {
     const w = img.w, H = img.h, data = img.data;
@@ -174,6 +175,27 @@
       offset += p.bands[b].n;
     }
 
+    // Helligkeit der Farbzone je Zelle, weich geglättet (zweimal Mittelwert über ±soft Zellen).
+    // Das Relief gleicht nur diese geglättete Helligkeit aus. Sonst würde sich jede Grenze
+    // zwischen zwei Farbkombinationen als Stufe im Zellraster ins Relief drücken.
+    const soft = p.soft >= 0 ? Math.round(p.soft) : 3;
+    let zoneY = new Float32Array(bx * by);
+    for (let c = 0; c < bx * by; c++) zoneY[c] = Math.log(candY[choice[c]]);
+    for (let pass = 0; pass < 2 && soft > 0; pass++) {
+      const tmp = new Float32Array(bx * by), out = new Float32Array(bx * by);
+      for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
+        let s = 0, n = 0;
+        for (let d = -soft; d <= soft; d++) { const x = i + d; if (x >= 0 && x < bx) { s += zoneY[j * bx + x]; n++; } }
+        tmp[j * bx + i] = s / n;
+      }
+      for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
+        let s = 0, n = 0;
+        for (let d = -soft; d <= soft; d++) { const y = j + d; if (y >= 0 && y < by) { s += tmp[y * bx + i]; n++; } }
+        out[j * bx + i] = s / n;
+      }
+      zoneY = out;
+    }
+
     // Relief und Simulation pro Pixel
     const relief = new Float32Array(w * H), sim = new Float32Array(w * H * 3);
     for (let j = 0; j < H; j++) {
@@ -181,8 +203,7 @@
       for (let i = 0; i < w; i++) {
         const q = j * w + i;
         // Das Relief über der Farbzone streut das Licht, die Kanten der Farbzellen verschwimmen.
-        // Deshalb wird die Farbe der Zone zwischen den Zellmitten interpoliert – für die Vorschau
-        // UND für die Reliefdicke. So bekommt das Relief keine Stufen an den Zellgrenzen.
+        // Für die Vorschau wird die Farbe der Zone deshalb zwischen den Zellmitten interpoliert.
         let fx = (i + 0.5) / mB - 0.5, fy = (j + 0.5) / mB - 0.5;
         if (fx < 0) fx = 0; if (fy < 0) fy = 0;
         let x0 = fx | 0, y0 = fy | 0;
@@ -194,7 +215,8 @@
         const cr = cand[k00] * w00 + cand[k10] * w10 + cand[k01] * w01 + cand[k11] * w11;
         const cg = cand[k00 + 1] * w00 + cand[k10 + 1] * w10 + cand[k01 + 1] * w01 + cand[k11 + 1] * w11;
         const cbl = cand[k00 + 2] * w00 + cand[k10 + 2] * w10 + cand[k01 + 2] * w01 + cand[k11 + 2] * w11;
-        let e = Math.log((LR * cr + LG * cg + LB * cbl) / Math.max(1e-5, pixY[q])) * invA;
+        const zy = zoneY[y0 * bx + x0] * w00 + zoneY[y0 * bx + x1] * w10 + zoneY[y1 * bx + x0] * w01 + zoneY[y1 * bx + x1] * w11;
+        let e = (zy - Math.log(Math.max(1e-5, pixY[q]))) * invA;
         if (!(e > 0)) e = 0; else if (e > E) e = E;
         relief[q] = p.tmin + e;
         sim[q * 3] = cr * Math.exp(-aW[0] * e);
