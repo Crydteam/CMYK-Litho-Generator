@@ -8,7 +8,7 @@
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
   const DEFAULTS = {
-    pro: false, nozzle: 0.4, zone: 5, td_from: 0.1, td_to: 10, td_step: 0.1, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
+    pro: false, nozzle: 0.4, zone: 5, td_from: 0.2, td_to: 10, td_step: 0.1, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
     mirror: false, ev: 0, contrast: 1, sat: 1,
     white_db: 'generic-white', grey_db: 'generic-grey', black_db: 'generic-black', cyan_db: 'generic-cyan', magenta_db: 'generic-magenta', yellow_db: 'generic-yellow',
     white_on: true, white_hex: '#ffffff', white_name: 'Weiß', white_td: 4.0,
@@ -34,7 +34,11 @@
       // alter Standardwert 5 % war zu durchlässig angesetzt
       if (!cur && saved.tau === 5) saved.tau = DEFAULTS.tau;
     } catch (e) { /* ohne Speicher weiter */ }
-    apply(checkDb(Object.assign({}, DEFAULTS, saved)));
+    const all = checkDb(Object.assign({}, DEFAULTS, saved));
+    // Grenzen der TD-Treppe auch für ältere gespeicherte Werte einhalten
+    all.td_from = Math.max(CL.TD_STAIRS_MIN, Math.min(CL.TD_STAIRS_TOP, parseFloat(all.td_from) || CL.TD_STAIRS_MIN));
+    all.td_to = Math.max(CL.TD_STAIRS_MIN, Math.min(CL.TD_STAIRS_TOP, parseFloat(all.td_to) || CL.TD_STAIRS_TOP));
+    apply(all);
   }
   function apply(v) {
     inputs.forEach(function (el) {
@@ -399,7 +403,7 @@
   function runExport(kind) {
     if (!state) return;
     const cal = kind === 'cal';
-    const msg = $('exportMsg'), btns = document.querySelectorAll('#export3mf, #exportZip, #exportCal');
+    const msg = $(cal ? 'tdMsg' : 'exportMsg'), btns = document.querySelectorAll('#export3mf, #exportZip, #exportCal');
     btns.forEach(function (b) { b.disabled = true; });
     msg.textContent = 'Netze werden berechnet …';
     setTimeout(async function () {

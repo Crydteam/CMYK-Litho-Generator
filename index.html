@@ -50,6 +50,15 @@
       <div class="fil"><span></span><input type="color" data-p="magenta_hex" data-role="magenta" aria-label="Farbe Magenta"><select data-p="magenta_db" data-str="1" data-role="magenta" aria-label="Filament Magenta"></select><input type="number" data-p="magenta_td" data-role="magenta" min="0.1" max="100" step="0.1" aria-label="TD Magenta"><input type="text" class="filname pro-only" data-p="magenta_name" data-role="magenta" aria-label="Name Magenta in der 3MF"></div>
       <div class="fil"><span></span><input type="color" data-p="yellow_hex" data-role="yellow" aria-label="Farbe Gelb"><select data-p="yellow_db" data-str="1" data-role="yellow" aria-label="Filament Gelb"></select><input type="number" data-p="yellow_td" data-role="yellow" min="0.1" max="100" step="0.1" aria-label="TD Gelb"><input type="text" class="filname pro-only" data-p="yellow_name" data-role="yellow" aria-label="Name Gelb in der 3MF"></div>
       <p class="hint">Die Liste kommt aus <code>data/filaments.js</code>. Neue Filamente bitte per Pull Request ergänzen.</p>
+      <details class="tdbox">
+        <summary>TD-Wert nicht bekannt? TD-Treppe drucken</summary>
+        <p class="hint">Stufenplatte zum Ablesen des TD-Werts: Jede Stufe ist so dick wie die Zahl, die auf ihr steht (in mm). In dem Filament drucken, das du messen willst, und von hinten beleuchten. Die dünnste Stufe, durch die kein Licht mehr kommt, ist der TD-Wert.</p>
+        <div class="row3"><label>Von<input type="number" id="td_from" data-p="td_from" min="0.2" max="10" step="0.1" aria-label="TD-Treppe von, mm"></label><label>Bis<input type="number" id="td_to" data-p="td_to" min="0.2" max="10" step="0.1" aria-label="TD-Treppe bis, mm"></label><label>Schritt<input type="number" id="td_step" data-p="td_step" min="0.1" max="5" step="0.1" aria-label="TD-Treppe Schrittweite, mm"></label></div>
+        <p class="hint" id="tdInfo"></p>
+        <button id="exportCal" class="wide" type="button">TD-Treppe herunterladen (3MF)</button>
+        <p class="hint"><strong>Druckeinstellungen:</strong> Schichthöhe 0,1 mm, erste Schicht 0,2 mm, 100 % Füllung. Wegen der ersten Schicht ist 0,2 mm die dünnste Stufe, 10 mm die dickste.</p>
+        <p id="tdMsg" class="hint" role="status"></p>
+      </details>
       <details class="pro-only">
         <summary>Erweitert</summary>
         <div class="row"><label for="tau">Resttransmission bei TD</label><input type="number" id="tau" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
@@ -87,11 +96,6 @@
       <button id="export3mf" class="primary">3MF herunterladen</button>
       <button id="exportZip" class="wide pro-only">Einzelne STL-Dateien (.zip)</button>
       <p class="hint">Die 3MF lädt in OrcaSlicer als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den Filament-Slots zugeordnet – die Reihenfolge steht nach dem Export hier und unter der Vorschau.</p>
-      <h3>TD-Treppe</h3>
-      <div class="row3"><label>Von<input type="number" id="td_from" data-p="td_from" min="0.1" max="99.9" step="0.1" aria-label="TD-Treppe von, mm"></label><label>Bis<input type="number" id="td_to" data-p="td_to" min="0.1" max="99.9" step="0.1" aria-label="TD-Treppe bis, mm"></label><label>Schritt<input type="number" id="td_step" data-p="td_step" min="0.1" max="10" step="0.1" aria-label="TD-Treppe Schrittweite, mm"></label></div>
-      <p class="hint" id="tdInfo"></p>
-      <button id="exportCal" class="wide">TD-Treppe herunterladen (3MF)</button>
-      <p class="hint">Stufenplatte zum Ablesen des TD-Werts: Jede Stufe ist so dick wie die Zahl, die auf ihr steht (in mm). In einem einzigen Filament drucken, mit 0,1 mm Schichthöhe auch in der ersten Schicht. Von hinten beleuchten: Die dünnste Stufe, durch die kein Licht mehr kommt, ist der TD-Wert.</p>
       <p id="exportMsg" class="hint" role="status"></p>
       <button id="reset" class="link">Einstellungen zurücksetzen</button>
     </section>
