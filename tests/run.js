@@ -147,22 +147,23 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Farbzone kann neutral abdunk
 
 // TD-Treppe: 100 Stufen, Dicke = angezeigter Wert, ein geschlossenes Netz
 {
-  const card = CL.tdStairs(), s = card.sol, [CW, CH] = card.cell;
+  const card = CL.tdStairs(), s = card.sol, [CW, CH] = card.cell, N = card.values.length;
   const at = (c, r, dy) => (r * CH + dy) * s.w + c * CW + 3;
-  ok(card.values.length === 100 && card.values[0] === 0.1 && card.values[99] === 10 && card.values.every((v, i) => Math.abs(v - (i + 1) / 10) < 1e-9), 'TD-Treppe: 100 Werte von 0,1 bis 10,0 in 0,1-Schritten');
+  ok(N === 99 && card.values[0] === 0.2 && card.values[98] === 10 && card.values.every((v, i) => Math.abs(v - (i + 2) / 10) < 1e-9), 'TD-Treppe: 99 Werte von 0,2 bis 10,0 in 0,1-Schritten');
   let fine = true;
-  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) if (Math.abs(s.relief[at(c, r, 5)] - (r * 10 + c + 1) / 10) > 1e-6) fine = false;
+  for (let n = 0; n < N; n++) if (Math.abs(s.relief[at(n % 10, (n / 10) | 0, 5)] - card.values[n]) > 1e-6) fine = false;
   ok(fine, 'TD-Treppe: Messfeld jeder Stufe ist so dick wie ihr Wert');
   let labelled = 0;
-  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
+  for (let n = 0; n < N; n++) {
+    const r = (n / 10) | 0, c = n % 10;
     let raised = 0, clean = true;
     for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
-      const v = s.relief[(r * CH + j) * s.w + c * CW + i] - (r * 10 + c + 1) / 10;
+      const v = s.relief[(r * CH + j) * s.w + c * CW + i] - card.values[n];
       if (v > 1e-6) { raised++; if (j < card.patch) clean = false; }
     }
     if (raised > 20 && clean) labelled++;
   }
-  ok(labelled === 100, 'TD-Treppe: jede Stufe beschriftet, Messfelder ohne Schrift (' + labelled + '/100)');
+  ok(labelled === N, 'TD-Treppe: jede Stufe beschriftet, Messfelder ohne Schrift (' + labelled + '/' + N + ')');
   const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: s, h: 0.1, base: 0, tmax: 0 });
   const vol = check('TD-Treppe', m.carrier);
   ok(m.bands.length === 0 && Math.abs(vol - card.volume) < 0.01 * card.volume, 'TD-Treppe: ein Teil, Volumen ' + (vol / 1000).toFixed(1) + ' cm³ (Raster ' + (card.volume / 1000).toFixed(1) + ' cm³)');
@@ -170,7 +171,7 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Farbzone kann neutral abdunk
   const eq = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
   ok(eq(CL.tdValues(2, 4, 0.5), [2, 2.5, 3, 3.5, 4]), 'TD-Treppe: 2 bis 4 in 0,5-Schritten');
   ok(eq(CL.tdValues(1.5, 0.5, 0.3), [0.5, 0.8, 1.1, 1.4]), 'TD-Treppe: vertauschte Grenzen, Bereich nicht durch Schritt teilbar');
-  ok(CL.tdValues(0.1, 99.9, 0.1).length === CL.TD_STAIRS_MAX && CL.tdValues(NaN, NaN, NaN).length === 100 && eq(CL.tdValues(3, 3, 1), [3]), 'TD-Treppe: Obergrenze der Stufenzahl, leere Felder ergeben den Standard, einzelne Stufe');
+  ok(eq(CL.tdValues(0.05, 50, 5), [0.2, 5.2]) && CL.tdValues(NaN, NaN, NaN).length === 99 && eq(CL.tdValues(3, 3, 1), [3]), 'TD-Treppe: Grenzen 0,2 und 10, leere Felder ergeben den Standard, einzelne Stufe');
   const small = CL.tdStairs({ from: 0.5, to: 6.5, step: 0.5 });
   ok(small.values.length === 13 && small.cols === 10 && small.rows === 2 && small.X === 300 && small.Y === 64, 'TD-Treppe: 13 Stufen ergeben 2 Reihen (75 x 16 mm)');
   const sm = CL.buildMeshes({ X: small.X, Y: small.Y, res: small.res, F: 0, sol: small.sol, h: 0.1, base: 0, tmax: 0 });

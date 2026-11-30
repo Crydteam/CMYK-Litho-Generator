@@ -2,7 +2,9 @@
  *
  * Eine Stufenplatte aus EINEM Filament, um dessen TD-Wert (Transmission Distance) abzulesen.
  * Jede Stufe ist so dick wie der TD-Wert, den sie anzeigt. Bereich und Schrittweite sind frei wählbar
- * (Standard 0,1 mm bis 10,0 mm in 0,1-mm-Schritten = 100 Stufen).
+ * zwischen 0,2 mm und 10,0 mm (Standard: der ganze Bereich in 0,1-mm-Schritten = 99 Stufen).
+ * Gedruckt wird mit 0,1 mm Schichthöhe, 0,2 mm erster Schicht und 100 % Füllung. Wegen der
+ * ersten Schicht ist 0,2 mm die dünnste mögliche Stufe.
  * Von hinten beleuchtet: Die dünnste Stufe, durch die kein Licht mehr kommt, ist der TD-Wert.
  *
  * Aufbau: bis zu 10 Spalten, oben links der kleinste Wert, zeilenweise aufsteigend.
@@ -22,12 +24,15 @@
     '.': ['0', '0', '0', '0', '1'],
   };
 
+  CL.TD_STAIRS_MIN = 0.2; // dünnste Stufe = erste Schicht
+  CL.TD_STAIRS_TOP = 10;  // dickste Stufe
   CL.TD_STAIRS_MAX = 200; // mehr Stufen werden nicht erzeugt
 
   /** Werte von `from` bis `to` in Schritten von `step` (auf 0,1 gerundet, höchstens TD_STAIRS_MAX). */
   CL.tdValues = function (from, to, step) {
     const r = function (v) { return Math.round(v * 10) / 10; };
-    let a = r(Math.max(0.1, Math.min(99.9, from || 0.1))), b = r(Math.max(0.1, Math.min(99.9, to || 10)));
+    const lim = function (v, d) { return r(Math.max(CL.TD_STAIRS_MIN, Math.min(CL.TD_STAIRS_TOP, v > 0 ? v : d))); };
+    let a = lim(from, CL.TD_STAIRS_MIN), b = lim(to, CL.TD_STAIRS_TOP);
     if (b < a) { const t = a; a = b; b = t; }
     const s = Math.max(0.1, r(step || 0.1)), out = [];
     for (let i = 0; out.length < CL.TD_STAIRS_MAX; i++) { const v = r(a + i * s); if (v > b + 1e-9) break; out.push(v); }
