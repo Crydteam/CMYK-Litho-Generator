@@ -50,6 +50,9 @@
       const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
       if (A * A + B * B < 0.03 * 0.03 && candY[k] < neutralMin) neutralMin = candY[k];
     }
+    // Die Farbzone darf den Tonwertumfang höchstens vervierfachen. Sehr dichte Filamente
+    // (winziger TD) würden sonst das ganze Bild auf einen Umfang strecken, den nur sie erreichen.
+    neutralMin = Math.max(neutralMin, 0.25);
     return { aW: aW, nb: nb, nc: nc, digits: digits, cand: cand, candY: candY, neutralMin: neutralMin, zone: zone };
   }
 
