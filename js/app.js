@@ -78,7 +78,7 @@
     const add = function (value, text) { const o = document.createElement('option'); o.value = value; o.textContent = text; sel.appendChild(o); };
     add('', 'Eigene Werte');
     DB.filter(function (e) { return e.role === sel.dataset.role; }).forEach(function (e) {
-      add(e.id, dbName(e) + (e.tested ? '' : ' (ungeprüft)'));
+      add(e.id, dbName(e));
     });
     // Auswahl aus der Liste übernimmt Farbe, TD und Name
     sel.addEventListener('input', function () {

@@ -137,7 +137,6 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Farbzone kann neutral abdunk
     if (!roles.includes(e.role)) bad.push(where + 'role ungültig');
     if (!/^#[0-9a-f]{6}$/i.test(e.hex || '')) bad.push(where + 'hex ungültig');
     if (!(typeof e.td === 'number' && e.td >= 0.1 && e.td <= 100)) bad.push(where + 'td außerhalb 0,1–100');
-    if (typeof e.tested !== 'boolean') bad.push(where + 'tested muss true oder false sein');
     if (e.kit !== undefined && !(e.kit in CL.FILAMENT_KITS)) bad.push(where + 'kit nicht in FILAMENT_KITS');
     if (e.kit && CL.FILAMENTS.some(o => o !== e && o.kit === e.kit && o.role === e.role)) bad.push(where + 'Rolle im Set doppelt');
   });
