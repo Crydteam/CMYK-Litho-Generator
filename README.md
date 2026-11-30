@@ -14,7 +14,9 @@ Du brauchst einen aktuellen Browser (geprüft mit Chrome) und einen Mehrfarbdruc
    Format wie 100 × 100 mm „Seitenverhältnis halten“ abschalten und Breite und Höhe eintragen.
 5. Deine Filamente aus der Liste wählen oder Farbe und TD-Wert selbst eintragen. TD-Werte stehen
    zum Beispiel in HueForge.
-6. Breite und Düse wählen.
+6. Breite und Düse wählen. Ein Klick auf „Beste Einstellungen für dieses Bild finden“ probiert
+   30 Varianten durch und übernimmt die beste für das gewählte Ziel (ausgewogen, dünn oder
+   farbtreu).
 7. Auf **3MF herunterladen** klicken und die Datei im Slicer öffnen.
 
 Im Slicer lädt die 3MF als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den
@@ -22,7 +24,7 @@ Filament-Slots 1, 2, 3 … zugeordnet. Welche Farbe in welchen Slot gehört, zei
 Export an. Stell 0,1 mm Schichthöhe und 100 % Füllung ein und druck das Teil flach auf dem Bett.
 
 Geprüft ist das Laden in OrcaSlicer. Creality Print hat die Datei ebenfalls mit allen vier Farben
-geslict. Andere Slicer sind nicht ausprobiert; für die gibt es im Profi-Modus zusätzlich einzelne
+geslict. Andere Slicer sind nicht ausprobiert; für die gibt es im Profi-Modus (Schalter oben in der Seitenleiste) zusätzlich einzelne
 STL-Dateien.
 
 Die Farbvorhersage ist noch an keinem echten Druck kalibriert. Mach zuerst einen kleinen

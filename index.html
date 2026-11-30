@@ -10,11 +10,15 @@
 <header>
   <h1>CrydLitho</h1>
   <span class="sub">CMYK-Lithophane mit TD-basierter Farbmischung – läuft komplett lokal im Browser</span>
-  <label class="mode"><input type="checkbox" autocomplete="off" data-p="pro"> Profi-Modus</label>
 </header>
 
 <main>
   <aside id="panel">
+    <label class="modebar" title="Im Profi-Modus sind alle Einstellungen sichtbar">
+      <span class="m-simple">Anfänger</span>
+      <input type="checkbox" class="switch" role="switch" autocomplete="off" data-p="pro" aria-label="Profi-Modus">
+      <span class="m-pro">Profi</span>
+    </label>
 
     <section>
       <h2><span class="step"></span> Bild</h2>
@@ -74,6 +78,11 @@
       <label class="check"><input type="checkbox" id="lock" autocomplete="off" data-p="lock"> Seitenverhältnis halten <small>(aus = Bild wird zugeschnitten)</small></label>
       <div class="row"><label for="nozzle">Düse</label><select id="nozzle" autocomplete="off" data-p="nozzle"><option value="0.2">0,2</option><option value="0.4">0,4</option><option value="0.6">0,6</option><option value="0.8">0,8</option></select><span class="unit">mm</span></div>
       <p class="hint simple-only">Schichten, Relief und Farbzellen werden automatisch aus Düse und TD-Werten bestimmt. Die Werte stehen unter der Vorschau.</p>
+      <h3>Automatisch optimieren</h3>
+      <div class="row"><label for="goal">Ziel</label><select id="goal" class="span2" autocomplete="off" data-p="goal"><option value="0">Ausgewogen</option><option value="1">Möglichst dünn und schnell</option><option value="2">Möglichst farbtreu</option></select></div>
+      <button id="optimise" class="wide" type="button">Beste Einstellungen für dieses Bild finden</button>
+      <p class="hint" id="optMsg" role="status">Rechnet für dieses Bild 30 Varianten durch (Schichten der Farbzone und Reliefdicke) und übernimmt die beste.</p>
+      <input type="number" class="hidden" id="auto_zone" autocomplete="off" data-p="auto_zone" min="0" max="10" step="1" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="auto_range" autocomplete="off" data-p="auto_range" min="0" max="6" step="any" aria-hidden="true" tabindex="-1">
       <div class="row pro-only"><label for="frame">Rahmen</label><input type="number" id="frame" autocomplete="off" data-p="frame" min="0.8" max="30" step="0.2"><span class="unit">mm</span></div>
       <div class="row pro-only"><label for="res">Auflösung Relief</label><input type="number" id="res" autocomplete="off" data-p="res" min="0.1" max="1" step="0.05"><span class="unit">mm/px</span></div>
       <div class="row pro-only"><label for="cell">Farbzelle</label><input type="number" id="cell" autocomplete="off" data-p="cell" min="0.2" max="4" step="0.1"><span class="unit">mm</span></div>
