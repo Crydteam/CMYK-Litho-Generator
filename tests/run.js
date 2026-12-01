@@ -235,6 +235,11 @@ ok(cfg.includes('<object id="4">') && cfg.includes('<part id="3" subtype="normal
   ok(bad === 0 && e.size > 0, '3MF: indexed mesh closed');
 }
 ok(CL.files3mf(xml, cfg).length === 4, '3MF: package files');
+{
+  const withSet = CL.config3mf([{ name: 'A' }], 'x', { layer_height: 0.1, sparse_infill_density: '100%' });
+  ok(withSet.includes('<metadata key="layer_height" value="0.1"/>') && withSet.includes('<metadata key="sparse_infill_density" value="100%"/>') && withSet.indexOf('layer_height') < withSet.indexOf('<part '), '3MF: layer height and infill stored on the object');
+  ok(!cfg.includes('layer_height'), '3MF: no print settings unless given');
+}
 // Fine color zone: height range as a separate file in the package
 const rng = CL.ranges3mf([{ min: 0.2, max: 0.7, layer: 0.05 }]);
 ok(rng.includes('<object id="1">') && rng.includes('<range min_z="0.2" max_z="0.7">') && rng.includes('<option opt_key="layer_height">0.05</option>'), '3MF: height range of the fine color zone');

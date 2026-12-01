@@ -21,7 +21,7 @@ const sol = CL.solve({ w, h, data }, { carrier: fils[0], bands, zone: 5, tau: 0.
 const F = 4, m = CL.buildMeshes({ X: w + 2 * F, Y: h + 2 * F, res: 0.25, F, sol, h: 0.1, base: 0.2, tmax: 1.6 });
 const parts = [{ name: fils[0].name, hex: fils[0].hex, tris: m.carrier }]
   .concat(bands.map((b, i) => ({ name: b.name, hex: b.hex, tris: m.bands[i] }))).filter(p => p.tris.length);
-const files = CL.files3mf(CL.model3mf(parts, 'crydlitho_test'), CL.config3mf(parts, 'crydlitho_test'));
+const files = CL.files3mf(CL.model3mf(parts, 'crydlitho_test'), CL.config3mf(parts, 'crydlitho_test', { layer_height: 0.1, sparse_infill_density: '100%' }));
 files.forEach(f => { f.comp = new Uint8Array(zlib.deflateRawSync(f.data)); });
 const out = process.argv[2] || path.join(__dirname, 'test.3mf');
 fs.writeFileSync(out, Buffer.concat(CL.zipParts(files).map(p => Buffer.from(p.buffer, p.byteOffset, p.byteLength))));

@@ -499,7 +499,9 @@
           const pl = list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris }; });
           // Fine color zone: pass along the height range with half the layer height for OrcaSlicer / Bambu Studio
           const fine = !cal && g.hz < g.h ? CL.ranges3mf([{ min: g.base, max: state.zFlat, layer: g.hz }]) : null;
-          const files = CL.files3mf(CL.model3mf(pl, stem), CL.config3mf(pl, stem), fine);
+          // Layer height and 100 % infill travel with the object, so the slicer does not need to be set by hand
+          const settings = { layer_height: Math.round(g.h * 1000) / 1000, sparse_infill_density: '100%' };
+          const files = CL.files3mf(CL.model3mf(pl, stem), CL.config3mf(pl, stem, settings), fine);
           msg.textContent = t('exp.pack');
           for (const f of files) { const c = await deflate(f.data); if (c) f.comp = c; }
           download(CL.zipParts(files), stem + '.3mf', 'model/3mf');
@@ -545,7 +547,11 @@
   const GOALS = [0, 1, 2], goalName = function (i) { return t('goal.' + i); };
   // Weights in units of the color error: per mm of thickness, per filament change
   const GOAL_W = [[0.012, 0.0008], [0.08, 0.004], [0.003, 0.0002]];
-  const REF_CONTRAST = 12, FLAT = 4; // FLAT: threshold of the warning “The image will look flat” in info()
+  // Brightness range each goal aims for. The color error is measured against the image compressed to this
+  // range, so a variant is only penalized for missing contrast up to here. With 1 : 12 for every goal the
+  // relief had to be about 2 mm thick no matter what; “balanced” and “thin” now settle for less contrast.
+  const GOAL_REF = [8, 5, 12];
+  const FLAT = 4; // FLAT: threshold of the warning “The image will look flat” in info()
   let optRun = null; // running optimization, for canceling
   let optDone = null, autoTimer = 0; // optDone: signature of the inputs the last run was started for
   // Everything the result depends on in beginner mode: image, crop, size, nozzle, filaments and goal
@@ -618,7 +624,8 @@
       if (m.img) { img = m.img; return; }
       try {
         const sol = self.CL.solve(img, m.p);
-        self.postMessage({ id: m.id, err: self.CL.rate(img, sol, m.ref), changes: self.CL.countChanges(sol).changes, contrast: sol.contrast });
+        // one color error per goal, because each goal has its own reference brightness range
+        self.postMessage({ id: m.id, err: m.ref.map(function (r) { return self.CL.rate(img, sol, r); }), changes: self.CL.countChanges(sol).changes, contrast: sol.contrast });
       } catch (e) {
         self.postMessage({ id: m.id, error: String((e && e.message) || e) });
       }
@@ -647,7 +654,7 @@
           if (w.job || !queue.length) return;
           const j = queue.shift();
           w.job = j; pending.set(j.id, j);
-          w.worker.postMessage({ id: j.id, p: j.p, ref: REF_CONTRAST });
+          w.worker.postMessage({ id: j.id, p: j.p, ref: GOAL_REF });
         });
       };
       for (let i = 0; i < n; i++) {
@@ -686,9 +693,9 @@
   }
 
   /** Suggestion to leave out key filaments: its own line above the goals, one click unticks them and applies. */
-  function showKeyAdvice(sub, ref, pro, tmin) {
+  function showKeyAdvice(sub, ref, pro, tmin, goal) {
     const names = sub.off.map(label).join(' ' + t('and') + ' ');
-    const pct = function (e) { return (e.err * 100).toFixed(1).replace('.', DEC()); };
+    const pct = function (e) { return (e.err[goal] * 100).toFixed(1).replace('.', DEC()); };
     const row = document.createElement('div'), text = document.createElement('div'), name = document.createElement('strong'), nums = document.createElement('span'), b = document.createElement('button');
     row.className = 'alt alt-key';
     name.textContent = t('key.better', { names: names });
@@ -759,7 +766,7 @@
         for (let i = 0; i < list.length; i++) {
           if (!out[i]) {
             const sol = CL.solve(img, params(g, list[i][0], list[i][1], vv));
-            out[i] = variant(g, list[i][0], list[i][1], { err: CL.rate(img, sol, REF_CONTRAST), changes: countChanges(sol).changes, contrast: sol.contrast });
+            out[i] = variant(g, list[i][0], list[i][1], { err: GOAL_REF.map(function (r) { return CL.rate(img, sol, r); }), changes: countChanges(sol).changes, contrast: sol.contrast });
           }
           msg.textContent = label(i + 1, list.length, 1);
           await pause();
@@ -768,7 +775,7 @@
         return out;
       };
       const cancelled = function () { if (!run.silent) msg.textContent = t('opt.cancelled'); };
-      const score = function (e, goal) { return e.err + GOAL_W[goal][0] * e.thick + GOAL_W[goal][1] * e.changes; };
+      const score = function (e, goal) { return e.err[goal] + GOAL_W[goal][0] * e.thick + GOAL_W[goal][1] * e.changes; };
       // A variant below 1 : 4 wins only if no other one is above it
       const better = function (a, b, goal) { return (a.contrast >= FLAT) !== (b.contrast >= FLAT) ? a.contrast >= FLAT : score(a, goal) < score(b, goal); };
 
@@ -805,7 +812,7 @@
       if (!better(best, before, goal)) best = before; // do not make anything worse
 
       applyVariant(best, v.pro, gF.tmin);
-      const pct = function (e) { return (e.err * 100).toFixed(1).replace('.', DEC()); };
+      const pct = function (e) { return (e.err[goal] * 100).toFixed(1).replace('.', DEC()); };
       msg.textContent = t(best === before ? 'opt.best' : 'opt.took') + variantLine(best, gF.tmin) +
         t('opt.tail', { e: pct(best), prev: best === before ? '' : t('opt.prev', { e: pct(before) }), n: total });
 
@@ -832,7 +839,7 @@
         if (stopped) msg.textContent = done + t('opt.keys.stopped');
         else if (bestSub && better(bestSub.e, ref, goal) && score(ref, goal) - score(bestSub.e, goal) > 0.02 * score(ref, goal)) {
           msg.textContent = done;
-          showKeyAdvice(bestSub, ref, v.pro, gF.tmin);
+          showKeyAdvice(bestSub, ref, v.pro, gF.tmin, goal);
         } else msg.textContent = done + t('opt.keys.none');
       }
     } catch (e) {

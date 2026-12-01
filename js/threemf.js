@@ -52,9 +52,16 @@
   };
 
   /** Part assignment for OrcaSlicer / Bambu Studio: part i → filament slot i+1 */
-  CL.config3mf = function (parts, title) {
+  // `settings`: print settings stored as overrides on the object, e.g. { layer_height: 0.1,
+  // sparse_infill_density: '100%' }. OrcaSlicer, Bambu Studio and Creality Print apply them to this
+  // object when the file is opened. Only settings that exist per object work here; the first layer
+  // height is a global setting in these slicers and cannot be carried this way.
+  CL.config3mf = function (parts, title, settings) {
     const out = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="' + (parts.length + 2) + '">\n',
       '    <metadata key="name" value="' + esc(title || 'CrydLitho') + '"/>\n    <metadata key="extruder" value="1"/>\n'];
+    Object.keys(settings || {}).forEach(function (k) {
+      out.push('    <metadata key="' + esc(k) + '" value="' + esc(settings[k]) + '"/>\n');
+    });
     parts.forEach(function (p, pi) {
       out.push('    <part id="' + (pi + 2) + '" subtype="normal_part">\n      <metadata key="name" value="' + esc(p.name) + '"/>\n',
         '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n      <metadata key="extruder" value="' + (pi + 1) + '"/>\n    </part>\n');
