@@ -196,21 +196,7 @@
       layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: false, fine: false, cover: 0.6,
     };
   }
-  /** Filamentwechsel in der Farbzone: pro Schicht (Anzahl Filamente - 1), Träger ist immer dabei. */
-  function countChanges(sol) {
-    const Lz = sol.zoneLayers, used = new Uint8Array(Lz * sol.counts.length);
-    sol.counts.forEach(function (_, b) {
-      const lo = sol.lo[b], hi = sol.hi[b];
-      for (let c = 0; c < lo.length; c++) for (let k = lo[c]; k < hi[c]; k++) used[b * Lz + k] = 1;
-    });
-    let changes = 0, layers = 0, most = 1;
-    for (let k = 0; k < Lz; k++) {
-      let n = 0;
-      for (let b = 0; b < sol.counts.length; b++) n += used[b * Lz + k];
-      changes += n; if (n) layers++; if (n + 1 > most) most = n + 1;
-    }
-    return { changes: changes, layers: layers, most: most };
-  }
+  function countChanges(sol) { return CL.countChanges(sol); }
 
   // ---------- Berechnung ----------
   function geometry(v) {
@@ -552,14 +538,15 @@
       const row = document.createElement('div'), text = document.createElement('div'), name = document.createElement('strong'), nums = document.createElement('span');
       row.className = 'alt';
       name.textContent = GOALS[i];
+      // Ergibt ein anderes Ziel dieselbe Einstellung wie das übernommene, ist es damit auch schon übernommen
       const twin = i !== goal && same(e, picks[goal]);
-      nums.textContent = twin ? 'Gleiche Einstellung wie „' + GOALS[goal] + '“: Für dieses Bild findet das Rechenmodell hier keine andere, die besser passt.' : variantLine(e, tmin);
+      nums.textContent = variantLine(e, tmin) + (twin ? ' · gleiche Einstellung wie „' + GOALS[goal] + '“' : '');
       text.appendChild(name); text.appendChild(nums); row.appendChild(text);
-      if (i === goal) {
+      if (i === goal || twin) {
         const on = document.createElement('span');
         on.className = 'alt-on'; on.textContent = 'übernommen';
         row.appendChild(on);
-      } else if (!twin) {
+      } else {
         const b = document.createElement('button');
         b.type = 'button'; b.textContent = 'Übernehmen';
         b.setAttribute('aria-label', GOALS[i] + ' übernehmen');
@@ -574,11 +561,108 @@
     });
   }
 
+  /** Läuft in jedem Rechen-Worker: Bild merken, dann Varianten lösen und bewerten. */
+  function workerMain() {
+    let img = null;
+    self.onmessage = function (ev) {
+      const m = ev.data;
+      if (m.img) { img = m.img; return; }
+      try {
+        const sol = self.CL.solve(img, m.p);
+        self.postMessage({ id: m.id, err: self.CL.rate(img, sol, m.ref), changes: self.CL.countChanges(sol).changes, contrast: sol.contrast });
+      } catch (e) {
+        self.postMessage({ id: m.id, error: String((e && e.message) || e) });
+      }
+    };
+  }
+  /**
+   * Rechen-Worker für die Optimierung: verteilen die Varianten auf mehrere Prozessorkerne und laufen auch
+   * weiter, wenn das Fenster im Hintergrund liegt. Der Code kommt als Blob aus den geladenen Modulen, damit
+   * es auch mit einer lokal geöffneten index.html geht. Rückgabe null, wenn der Browser das nicht kann.
+   */
+  function makePool() {
+    try {
+      if (typeof Worker === 'undefined' || !CL.SOURCES || !CL.SOURCES.color || !CL.SOURCES.solver) return null;
+      const src = '(' + CL.SOURCES.color + ')(self);(' + CL.SOURCES.solver + ')(self);(' + workerMain + ')();';
+      const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+      const n = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+      const workers = [], queue = [], pending = new Map();
+      let seq = 0, closed = false;
+      const fail = function (why) {
+        pending.forEach(function (j) { j.reject(new Error(why)); });
+        pending.clear();
+        queue.splice(0).forEach(function (j) { j.reject(new Error(why)); });
+      };
+      const pump = function () {
+        workers.forEach(function (w) {
+          if (w.job || !queue.length) return;
+          const j = queue.shift();
+          w.job = j; pending.set(j.id, j);
+          w.worker.postMessage({ id: j.id, p: j.p, ref: REF_CONTRAST });
+        });
+      };
+      for (let i = 0; i < n; i++) {
+        const w = { worker: new Worker(url), job: null };
+        w.worker.onmessage = function (ev) {
+          const j = pending.get(ev.data.id);
+          if (!j) return;
+          pending.delete(ev.data.id); w.job = null;
+          if (ev.data.error) j.reject(new Error(ev.data.error)); else j.resolve(ev.data);
+          pump();
+        };
+        w.worker.onerror = function (ev) { if (ev.preventDefault) ev.preventDefault(); fail('Rechen-Worker nicht nutzbar'); };
+        workers.push(w);
+      }
+      return {
+        size: n,
+        image: function (img) { workers.forEach(function (w) { w.worker.postMessage({ img: img }); }); },
+        run: function (p) {
+          return new Promise(function (resolve, reject) {
+            if (closed) { reject(new Error('geschlossen')); return; }
+            queue.push({ id: ++seq, p: p, resolve: resolve, reject: reject });
+            pump();
+          });
+        },
+        close: function () {
+          if (closed) return;
+          closed = true;
+          workers.forEach(function (w) { w.worker.terminate(); });
+          URL.revokeObjectURL(url);
+          fail('abgebrochen');
+        },
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** Vorschlag, Key-Filamente wegzulassen: eigene Zeile über den Zielen, ein Klick hakt sie ab und übernimmt. */
+  function showKeyAdvice(sub, ref, pro, tmin) {
+    const names = sub.off.map(function (n) { return LABEL[n]; }).join(' und ');
+    const pct = function (e) { return (e.err * 100).toFixed(1).replace('.', ','); };
+    const row = document.createElement('div'), text = document.createElement('div'), name = document.createElement('strong'), nums = document.createElement('span'), b = document.createElement('button');
+    row.className = 'alt alt-key';
+    name.textContent = 'Besser ohne ' + names;
+    nums.textContent = variantLine(sub.e, tmin) + ' · Farbabweichung ' + pct(sub.e) + ' statt ' + pct(ref) + ', ' + sub.e.changes + ' statt ' + ref.changes + ' Wechsel';
+    b.type = 'button'; b.textContent = names + ' abwählen';
+    b.setAttribute('aria-label', names + ' abwählen und diese Einstellung übernehmen');
+    b.addEventListener('click', function () {
+      const a = {};
+      sub.off.forEach(function (n) { a[n + '_on'] = false; });
+      apply(a);
+      applyVariant(sub.e, pro, tmin);
+      clearAlt();
+      $('optMsg').textContent = 'Übernommen ohne ' + names + ': ' + variantLine(sub.e, tmin) + '. Für die Vorschläge zu den anderen Zielen die Optimierung noch einmal starten.';
+    });
+    text.appendChild(name); text.appendChild(nums); row.appendChild(text); row.appendChild(b);
+    $('optAlt').insertBefore(row, $('optAlt').firstChild);
+  }
+
   async function optimise() {
     if (!state) return;
     const btn = $('optimise'), msg = $('optMsg');
-    if (optRun) { optRun.cancel = true; return; }
-    const run = optRun = { cancel: false };
+    if (optRun) { optRun.cancel = true; if (optRun.pool) optRun.pool.close(); return; }
+    const run = optRun = { cancel: false, pool: makePool() };
     btn.textContent = 'Abbrechen';
     clearAlt();
     try {
@@ -588,48 +672,86 @@
       // erst grob: reicht zum Vergleichen und ist viel schneller
       const coarse = Object.assign({}, base, { res: Math.max(base.res, 0.5) });
       const gC = geometry(coarse), dataC = readPixels(gC, coarse);
-      const evaluate = function (g, data, zone, range) {
-        const f = filaments(v, zone);
-        const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, {
-          carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, dither: base.dither,
-        });
-        return { zone: zone, range: range, err: CL.rate({ w: g.iw, h: g.ih, data: data }, sol, REF_CONTRAST), changes: countChanges(sol).changes,
-          thick: g.base + zone * g.hz + g.tmin + range, contrast: sol.contrast, tmaxField: Math.round((g.tmin - g.coverRelief + range) * 100) / 100 };
+      const params = function (g, zone, range, vv) {
+        const f = filaments(vv || v, zone);
+        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, dither: base.dither };
       };
+      const variant = function (g, zone, range, r) {
+        return { zone: zone, range: range, err: r.err, changes: r.changes, contrast: r.contrast,
+          thick: g.base + zone * g.hz + g.tmin + range, tmaxField: Math.round((g.tmin - g.coverRelief + range) * 100) / 100 };
+      };
+      const pause = function () { return new Promise(function (res) { setTimeout(res, 0); }); };
+      /**
+       * Rechnet eine Liste von Varianten [Farbzone, Relief]: verteilt auf die Worker, sonst nacheinander hier.
+       * Rückgabe in der Reihenfolge der Liste, oder null nach Abbruch.
+       */
+      const runList = async function (g, data, list, label, vv) {
+        const img = { w: g.iw, h: g.ih, data: data }, out = new Array(list.length);
+        let done = 0;
+        if (run.pool) {
+          try {
+            run.pool.image(img);
+            msg.textContent = label(0, list.length, run.pool.size);
+            // die aufwendigen Varianten (viele Schichten) zuerst, die leichten füllen am Ende die Lücken
+            const order = list.map(function (_, i) { return i; }).sort(function (a, b) { return list[b][0] - list[a][0]; });
+            await Promise.all(order.map(function (i) {
+              return run.pool.run(params(g, list[i][0], list[i][1], vv)).then(function (r) {
+                out[i] = variant(g, list[i][0], list[i][1], r);
+                msg.textContent = label(++done, list.length, run.pool.size);
+              });
+            }));
+            return run.cancel ? null : out;
+          } catch (e) {
+            if (run.cancel) return null;
+            run.pool.close(); run.pool = null; // Worker nicht nutzbar: ohne sie weiterrechnen
+          }
+        }
+        for (let i = 0; i < list.length; i++) {
+          if (!out[i]) {
+            const sol = CL.solve(img, params(g, list[i][0], list[i][1], vv));
+            out[i] = variant(g, list[i][0], list[i][1], { err: CL.rate(img, sol, REF_CONTRAST), changes: countChanges(sol).changes, contrast: sol.contrast });
+          }
+          msg.textContent = label(i + 1, list.length, 1);
+          await pause();
+          if (run.cancel) return null;
+        }
+        return out;
+      };
+      const cancelled = function () { msg.textContent = 'Abgebrochen. Die Einstellungen sind unverändert.'; };
       const score = function (e, goal) { return e.err + GOAL_W[goal][0] * e.thick + GOAL_W[goal][1] * e.changes; };
       // Eine Variante unter 1 : 4 gewinnt nur, wenn keine andere darüber liegt
       const better = function (a, b, goal) { return (a.contrast >= FLAT) !== (b.contrast >= FLAT) ? a.contrast >= FLAT : score(a, goal) < score(b, goal); };
 
       // Raster. Gründlich: alle Schichtzahlen der Farbzone, Relief in 0,2-mm-Schritten zwischen 0,8 und 3 mm.
       // Schnell: jede zweite Schichtzahl, Relief in 0,4-mm-Schritten ab 1 mm – etwa ein Viertel der Varianten.
-      const quick = v.search === 0, zones = [];
-      for (let z = base.fine ? 4 : 2; z <= (base.fine ? ZONE_MAX_FINE : ZONE_MAX); z += (base.fine ? 2 : 1) * (quick ? 2 : 1)) zones.push(z);
-      const ranges = [];
-      for (let r = quick ? 1.0 : 0.8; r <= 3.0001; r += quick ? 0.4 : 0.2) { const q = Math.round(Math.round(r / gC.h) * gC.h * 1000) / 1000; if (q > 0 && ranges.indexOf(q) < 0) ranges.push(q); }
-      const total = zones.length * ranges.length, table = [];
-      // Relief außen, Schichtzahl innen: so wechseln schnelle und langsame Varianten ab und der Fortschritt läuft gleichmäßig
-      for (const r of ranges) for (const z of zones) {
-        table.push(evaluate(gC, dataC, z, r));
-        msg.textContent = 'Rechne Variante ' + table.length + ' von ' + total + ' …';
-        await new Promise(function (res) { setTimeout(res, 0); });
-        if (run.cancel) { msg.textContent = 'Abgebrochen. Die Einstellungen sind unverändert.'; return; }
-      }
+      const makeGrid = function (quick) {
+        const zones = [], ranges = [], grid = [];
+        for (let z = base.fine ? 4 : 2; z <= (base.fine ? ZONE_MAX_FINE : ZONE_MAX); z += (base.fine ? 2 : 1) * (quick ? 2 : 1)) zones.push(z);
+        for (let r = quick ? 1.0 : 0.8; r <= 3.0001; r += quick ? 0.4 : 0.2) { const q = Math.round(Math.round(r / gC.h) * gC.h * 1000) / 1000; if (q > 0 && ranges.indexOf(q) < 0) ranges.push(q); }
+        // Relief außen, Schichtzahl innen: ohne Worker wechseln so schnelle und langsame Varianten ab
+        for (const r of ranges) for (const z of zones) grid.push([z, r]);
+        return grid;
+      };
+      const grid = makeGrid(v.search === 0);
+      const total = grid.length;
+      const table = await runList(gC, dataC, grid, function (n, of, cores) {
+        return 'Rechne Variante ' + n + ' von ' + of + (cores > 1 ? ' auf ' + cores + ' Prozessorkernen' : '') + ' …';
+      });
+      if (!table) { cancelled(); return; }
       const pickFor = function (goal) { return table.reduce(function (a, b) { return better(b, a, goal) ? b : a; }); };
 
       // Die drei besten für das gewählte Ziel in voller Auflösung nachrechnen, dazu die aktuellen Einstellungen
       const goal = GOAL_W[v.goal] ? v.goal : 0;
       const top = table.slice().sort(function (a, b) { return better(a, b, goal) ? -1 : better(b, a, goal) ? 1 : 0; }).slice(0, 3);
       msg.textContent = 'Prüfe die besten Varianten in voller Auflösung …';
-      await new Promise(function (res) { setTimeout(res, 0); });
+      await pause();
       const gF = geometry(base), dataF = readPixels(gF, base);
-      const before = evaluate(gF, dataF, Math.max(2, Math.round(base.zone)), Math.max(gF.h, Math.round((gF.tmax - gF.tmin) * 1000) / 1000));
+      const check = [[Math.max(2, Math.round(base.zone)), Math.max(gF.h, Math.round((gF.tmax - gF.tmin) * 1000) / 1000)]].concat(top.map(function (c) { return [c.zone, c.range]; }));
+      const full = await runList(gF, dataF, check, function () { return 'Prüfe die besten Varianten in voller Auflösung …'; });
+      if (!full) { cancelled(); return; }
+      const before = full[0];
       let best = null;
-      for (const c of top) {
-        const e = evaluate(gF, dataF, c.zone, c.range);
-        if (!best || better(e, best, goal)) best = e;
-        await new Promise(function (res) { setTimeout(res, 0); });
-        if (run.cancel) { msg.textContent = 'Abgebrochen. Die Einstellungen sind unverändert.'; return; }
-      }
+      full.slice(1).forEach(function (e) { if (!best || better(e, best, goal)) best = e; });
       if (!better(best, before, goal)) best = before; // nichts verschlechtern
 
       applyVariant(best, v.pro, gF.tmin);
@@ -639,9 +761,34 @@
         ' Varianten gerechnet. Die Abweichung ist ein Rechenwert des Farbmodells (kleiner = näher am Bild), kein Messwert.';
       const picks = GOALS.map(function (_, i) { return i === goal ? best : pickFor(i); });
       showAlternatives(picks, goal, v.pro, gF.tmin);
+
+      // Key-Filamente: Wird das Bild besser, wenn eines der zusätzlichen wegbleibt? Der Träger (das
+      // lichtdurchlässigste angehakte) bleibt immer, sonst würde das ganze Bild dunkler, und das misst die
+      // Wertung nicht. Jede kleinere Auswahl bekommt das grobe Raster; verglichen wird mit dem besten Ergebnis der aktuellen Auswahl bei
+      // gleicher Auflösung. Vorgeschlagen wird nur, was die Wertung um mehr als 2 % verbessert.
+      const keysOn = ['white', 'grey', 'black'].filter(function (n) { return v[n + '_on']; });
+      if (keysOn.length > 1) {
+        const done = msg.textContent, ref = pickFor(goal), small = makeGrid(true);
+        let bestSub = null, stopped = false;
+        const extra = keysOn.slice().sort(function (a, b) { return v[b + '_td'] - v[a + '_td']; }).slice(1);
+        for (let mask = 0; mask < (1 << extra.length) - 1 && !stopped; mask++) {
+          const vv = Object.assign({}, v), off = [];
+          extra.forEach(function (n, i) { if (!(mask & (1 << i))) { vv[n + '_on'] = false; off.push(n); } });
+          const t = await runList(gC, dataC, small, function (n, of) { return 'Prüfe Key-Filamente (ohne ' + off.map(function (x) { return LABEL[x]; }).join(' und ') + '): Variante ' + n + ' von ' + of + ' …'; }, vv);
+          if (!t) { stopped = true; break; }
+          const e = t.reduce(function (a, b) { return better(b, a, goal) ? b : a; });
+          if (!bestSub || better(e, bestSub.e, goal)) bestSub = { e: e, off: off };
+        }
+        if (stopped) msg.textContent = done + ' Die Prüfung der Key-Filamente wurde abgebrochen.';
+        else if (bestSub && better(bestSub.e, ref, goal) && score(ref, goal) - score(bestSub.e, goal) > 0.02 * score(ref, goal)) {
+          msg.textContent = done;
+          showKeyAdvice(bestSub, ref, v.pro, gF.tmin);
+        } else msg.textContent = done + ' Key-Filamente geprüft: Mit weniger davon wird dieses Bild nicht besser.';
+      }
     } catch (e) {
       msg.textContent = 'Optimierung fehlgeschlagen: ' + e.message;
     } finally {
+      if (run.pool) run.pool.close();
       optRun = null;
       btn.textContent = 'Beste Einstellungen finden';
     }

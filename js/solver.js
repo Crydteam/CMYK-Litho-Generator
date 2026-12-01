@@ -10,9 +10,10 @@
  *     liegen sie direkt übereinander, zusammen höchstens `zone` Schichten, darüber Träger.
  *   getrennt (zone = 0): jedes Filament hat ein eigenes Band mit n Schichten.
  */
-(function (root) {
+(function crydSolver(root) {
   'use strict';
   const CL = (root.CL = root.CL || {});
+  (CL.SOURCES = CL.SOURCES || {}).solver = crydSolver;
   const LR = CL.LUM[0], LG = CL.LUM[1], LB = CL.LUM[2];
 
   /** Alle erlaubten Schichtkombinationen und ihre Farbe relativ zum reinen Träger-Stapel. */
@@ -304,6 +305,22 @@
       relief: relief, sim: sim, contrast: 1 / K,
       frameSim: [Math.exp(-aW[0] * E), Math.exp(-aW[1] * E), Math.exp(-aW[2] * E)],
     };
+  };
+
+  /** Filamentwechsel in der Farbzone: pro Schicht (Anzahl Filamente - 1), Träger ist immer dabei. */
+  CL.countChanges = function (sol) {
+    const Lz = sol.zoneLayers, used = new Uint8Array(Lz * sol.counts.length);
+    sol.counts.forEach(function (_, b) {
+      const lo = sol.lo[b], hi = sol.hi[b];
+      for (let c = 0; c < lo.length; c++) for (let k = lo[c]; k < hi[c]; k++) used[b * Lz + k] = 1;
+    });
+    let changes = 0, layers = 0, most = 1;
+    for (let k = 0; k < Lz; k++) {
+      let n = 0;
+      for (let b = 0; b < sol.counts.length; b++) n += used[b * Lz + k];
+      changes += n; if (n) layers++; if (n + 1 > most) most = n + 1;
+    }
+    return { changes: changes, layers: layers, most: most };
   };
 
   /**

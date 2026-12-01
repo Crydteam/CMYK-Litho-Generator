@@ -43,6 +43,7 @@ h2 .q, h3 .q { margin-left: 2px; }
 .alt span { color: var(--dim); font-variant-numeric: tabular-nums; }
 .alt button { padding: 4px 8px; font-size: 12px; }
 .alt .alt-on { color: var(--accent); }
+.alt-key strong { color: var(--warn); }
 .tdbox { margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 .tdbox summary { color: var(--text); }
 .tdbox[open] summary { margin-bottom: 6px; }
