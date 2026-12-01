@@ -31,9 +31,10 @@ nicht, also mach zuerst einen kleinen Probedruck.
    halten“ abschalten und Breite und Höhe eintragen. Für LED-Hintergrundplatten aus 48 × 145 mm
    großen Streifen gibt es unter „Format“ fertige Maße (2, 3 oder 4 Platten).
 5. **Filamente:** Dein Set aus der Liste wählen oder Farbe und TD-Wert selbst eintragen.
-6. **Schichten:** Wer mag, klickt auf „Beste Einstellungen finden“. Das Tool rechnet 30 Varianten
-   für dein Bild durch und übernimmt die beste. Ob dir dünn, farbtreu oder ein Mittelweg wichtiger
-   ist, stellst du darüber ein.
+6. **Schichten:** Wer mag, klickt auf „Beste Einstellungen finden“. Das Tool rechnet rund 100
+   Varianten für dein Bild durch und übernimmt die beste; das dauert 10 bis 30 Sekunden. Ob dir
+   dünn, farbtreu oder ein Mittelweg wichtiger ist, stellst du darüber ein. Die Vorschläge für die
+   beiden anderen Ziele stehen danach unter dem Knopf und lassen sich mit einem Klick übernehmen.
 7. **Export:** Auf **3MF herunterladen** klicken und die Datei im Slicer öffnen.
 
 Mit den Startwerten ist das 100 mm breite Testbild 2,6 mm dick und hat 25 Schichten.

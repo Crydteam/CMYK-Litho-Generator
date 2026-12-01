@@ -117,10 +117,11 @@
       <p class="hint tip" id="h_dither" hidden>Mischt Zwischentöne, indem benachbarte Zellen abwechseln. Die Farben stufen feiner ab, die Oberfläche wird dafür unruhiger.</p>
       </div>
       <h3>Automatisch optimieren <button type="button" class="q" aria-expanded="false" aria-controls="h_opt" aria-label="Erklärung: Automatisch optimieren">?</button></h3>
-      <p class="hint tip" id="h_opt" hidden>Rechnet für dieses Bild 30 Varianten durch (Schichten der Farbzone und Reliefdicke) und übernimmt die beste für das gewählte Ziel. Bewertet werden Farbabweichung, Helligkeitsumfang, Dicke und Filamentwechsel. Bei einem neuen Bild oder anderen Filamenten wird das Ergebnis zurückgesetzt.<span class="pro-only"> Im Profi-Modus überschreibt die Optimierung die Felder „Farbzone“ und „Relief max.“ direkt hierüber.</span></p>
+      <p class="hint tip" id="h_opt" hidden>Rechnet für dieses Bild rund 100 Varianten durch (Schichten der Farbzone und Reliefdicke) und übernimmt die beste für das gewählte Ziel. Das dauert je nach Bild 10 bis 30 Sekunden; ein zweiter Klick bricht ab. Bewertet werden die Farbabweichung gegenüber dem Bild bei einem Helligkeitsumfang von 1 : 12, die Dicke und die Filamentwechsel. Danach stehen unter dem Knopf auch die Vorschläge für die beiden anderen Ziele, mit einem Klick zum Übernehmen. Bei einem neuen Bild oder anderen Filamenten wird das Ergebnis zurückgesetzt.<span class="pro-only"> Im Profi-Modus überschreibt die Optimierung die Felder „Farbzone“ und „Relief max.“ direkt hierüber.</span></p>
       <div class="row"><span class="lab"><label for="goal">Ziel</label></span><select id="goal" class="span2" autocomplete="off" data-p="goal"><option value="0">Ausgewogen</option><option value="1">Möglichst dünn und schnell</option><option value="2">Möglichst farbtreu</option></select></div>
       <button id="optimise" class="wide" type="button">Beste Einstellungen finden</button>
       <p class="hint" id="optMsg" role="status"></p>
+      <div id="optAlt"></div>
       <input type="number" class="hidden" id="auto_zone" autocomplete="off" data-p="auto_zone" min="0" max="10" step="1" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="auto_range" autocomplete="off" data-p="auto_range" min="0" max="6" step="any" aria-hidden="true" tabindex="-1">
     </section>
     <section id="exportBox">

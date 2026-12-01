@@ -37,6 +37,12 @@ h2 .q, h3 .q { margin-left: 2px; }
 #exportBox h2 { margin-bottom: 8px; }
 #exportMsg:empty { display: none; }
 .panelfoot { padding: 8px 16px 12px; border-top: 1px solid var(--line); }
+/* Vorschläge der Optimierung: je Ziel eine Zeile mit Kennzahlen und Knopf */
+.alt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.alt strong { display: block; color: var(--text); font-weight: 600; }
+.alt span { color: var(--dim); font-variant-numeric: tabular-nums; }
+.alt button { padding: 4px 8px; font-size: 12px; }
+.alt .alt-on { color: var(--accent); }
 .tdbox { margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 .tdbox summary { color: var(--text); }
 .tdbox[open] summary { margin-bottom: 6px; }
