@@ -29,6 +29,8 @@
     'snapmaker-snapspeed-pla-cmyk': 'Snapmaker SnapSpeed PLA CMYK',
     'bavaria-pla-cmyk-lithophane': 'Bavaria Filaments PLA CMYK Lithophane',
     'bambu-pla-basic-cmyk': 'Bambu Lab PLA Basic CMYK',
+    'bambu-pla-palette': 'Bambu Lab PLA Palette (CMYKW)',
+    'extrudr-pla-litho': 'Extrudr PLA Litho',
   };
 
   CL.FILAMENTS = [
@@ -74,5 +76,20 @@
     { id: 'bambu-pla-basic-cyan', brand: 'Bambu Lab', name: 'PLA Basic Cyan', role: 'cyan', hex: '#0086d6', td: 8.0, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
     { id: 'bambu-pla-basic-magenta', brand: 'Bambu Lab', name: 'PLA Basic Magenta', role: 'magenta', hex: '#ec008c', td: 5.48, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
     { id: 'bambu-pla-basic-yellow', brand: 'Bambu Lab', name: 'PLA Basic Yellow', role: 'yellow', hex: '#f4ee2a', td: 6.0, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
+
+    // Bambu Lab PLA Palette (CMYKW), product codes 18100 to 18600. Colors from a filament database listing,
+    // TD values provided by the project owner. The key (black) is translucent in this set.
+    { id: 'bambu-pla-palette-white', brand: 'Bambu Lab', name: 'PLA Palette White', role: 'white', hex: '#ffffff', td: 4.1, note: 'PLA, 18100', kit: 'bambu-pla-palette' },
+    { id: 'bambu-pla-palette-cyan', brand: 'Bambu Lab', name: 'PLA Palette Cyan', role: 'cyan', hex: '#0090da', td: 1.7, note: 'PLA, 18600', kit: 'bambu-pla-palette' },
+    { id: 'bambu-pla-palette-magenta', brand: 'Bambu Lab', name: 'PLA Palette Magenta', role: 'magenta', hex: '#e24585', td: 2.5, note: 'PLA, 18200', kit: 'bambu-pla-palette' },
+    { id: 'bambu-pla-palette-yellow', brand: 'Bambu Lab', name: 'PLA Palette Yellow', role: 'yellow', hex: '#fce300', td: 3.5, note: 'PLA, 18400', kit: 'bambu-pla-palette' },
+    { id: 'bambu-pla-palette-key', brand: 'Bambu Lab', name: 'PLA Palette Key', role: 'black', hex: '#000000', td: 2.3, note: 'PLA, 18101', kit: 'bambu-pla-palette' },
+
+    // Extrudr PLA Basic litho colors. Colors and TD values from a filament database listing
+    // provided by the project owner.
+    { id: 'extrudr-pla-lithowhite', brand: 'Extrudr', name: 'PLA Lithowhite', role: 'white', hex: '#f4f4f4', td: 6.2, note: 'PLA', kit: 'extrudr-pla-litho' },
+    { id: 'extrudr-pla-lithocyan', brand: 'Extrudr', name: 'PLA Lithocyan', role: 'cyan', hex: '#77b5fe', td: 1.8, note: 'PLA', kit: 'extrudr-pla-litho' },
+    { id: 'extrudr-pla-lithomagenta', brand: 'Extrudr', name: 'PLA Lithomagenta', role: 'magenta', hex: '#c51975', td: 4.2, note: 'PLA', kit: 'extrudr-pla-litho' },
+    { id: 'extrudr-pla-lithoyellow', brand: 'Extrudr', name: 'PLA Lithoyellow', role: 'yellow', hex: '#b19245', td: 6.0, note: 'PLA', kit: 'extrudr-pla-litho' },
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

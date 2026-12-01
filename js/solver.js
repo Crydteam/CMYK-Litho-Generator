@@ -66,7 +66,7 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, dither, soft }
+   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, soft }
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
    *      m = edge length of a color cell in pixels, n = max. layers of the filament,
    *      soft = smoothing radius of the brightness compensation in cells (default 3, 0 = off)
@@ -100,18 +100,13 @@
     }
 
     const choice = new Uint32Array(bx * by);
-    const err = new Float32Array(bx * by * 3);
     const cb = Math.cbrt;
-    const clamp = function (v) { return v > 0.25 ? 0.25 : v < -0.25 ? -0.25 : v; };
-    // Nearest combination to a target color. ref >= 0: density (log candY) of the neighboring cells; combinations
-    // with a different density cost extra, because the relief only compensates the smoothed brightness of the zone
-    // and single denser or thinner cells would otherwise remain as bright or dark dots.
-    let pr = 0, pg = 0, pb = 0, bestD = 0;
     // Carrier color-neutral (all channels attenuated equally)? Then the fast path in nearest() applies.
     // p.exact forces the general path (for the comparison test).
     const neutral = !p.exact && Math.abs(aW[0] - aW[1]) <= 1e-6 * aWY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aWY;
     const sMin = Math.exp(-aWY * E), candLab = new Float64Array(nc * 3), pre = new Float64Array(nc);
-    const nearest = function (tr, tg, tb, ref) {
+    /** Nearest combination to a target color. */
+    const nearest = function (tr, tg, tb) {
       const Yt = LR * tr + LG * tg + LB * tb;
       let l = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb);
       let m = cb(0.2119034982 * tr + 0.6806995451 * tg + 0.1073969566 * tb);
@@ -135,7 +130,6 @@
           const dL = c * candLab[k * 3] - tL, dA = c * candLab[k * 3 + 1] - tA, dB = c * candLab[k * 3 + 2] - tB;
           let cost = dL * dL + dA * dA + dB * dB;
           if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
-          if (ref === ref) { const dl = (candLog[k] - ref) * DENSITY; cost += dl * dl; }
           pre[k] = cost;
           if (cost < min) min = cost;
         }
@@ -158,27 +152,16 @@
         const d = dL * dL + dA * dA + dB * dB;
         let cost = d;
         if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
-        if (ref === ref) { const dl = (candLog[k] - ref) * DENSITY; cost += dl * dl; }
-        if (cost < bestCost) { bestCost = cost; bestD = d; best = k; pr = r; pg = g; pb = bl; }
+        if (cost < bestCost) { bestCost = cost; best = k; }
       }
       return best;
     };
-    // Dithering (Floyd–Steinberg error diffusion across the color cells), with four safeguards against dot patterns:
-    //  - Threshold: if the nearest combination already almost hits the cell (DEAD0), nothing is mixed at all.
-    //    Otherwise the dithering chases invisible deviations with clearly visible single cells.
-    //  - The color error is passed on relative to the brightness, not absolutely: an error from a
-    //    bright cell would otherwise completely recolor a dark neighboring cell.
-    //  - Nothing is passed on across edges in the image.
-    //  - Rows run alternately to the right and to the left, which avoids directional streaks.
-    const DEAD0 = 0.005, DEAD1 = 0.012, DENSITY = 0.06, EDGE0 = 0.08, EDGE1 = 0.25;
     // Key filaments (gray, black) darken in large steps, and a neutral tone can be reached in several ways:
     // more key layers with less relief, or the other way round. Without a preference the choice between
     // such equal matches is arbitrary and jumps from cell to cell. KEYPREF prefers the combination that
     // darkens least with key filaments: the relief does the work, key layers only add what it cannot reach.
     // The weight is far below a visible color difference, so it only decides between equal matches.
     const KEYPREF = 0.002, candKey = C.candKey, hasKey = C.hasKey;
-    const candLog = new Float32Array(nc);
-    for (let k = 0; k < nc; k++) candLog[k] = Math.log(candY[k]);
     for (let k = 0; k < nc; k++) {
       const r = cand[k * 3], g = cand[k * 3 + 1], bl = cand[k * 3 + 2];
       const l = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
@@ -188,49 +171,13 @@
       candLab[k * 3 + 1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
       candLab[k * 3 + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
     }
-    for (let bj = 0; bj < by; bj++) {
-      const dir = p.dither && (bj & 1) ? -1 : 1;
-      for (let step = 0; step < bx; step++) {
-        const bi = dir > 0 ? step : bx - 1 - step, b = bj * bx + bi;
-        const r0 = Math.max(1e-4, tgt[b * 3]), g0 = Math.max(1e-4, tgt[b * 3 + 1]), b0 = Math.max(1e-4, tgt[b * 3 + 2]);
-        let best = nearest(r0, g0, b0, NaN);
-        if (p.dither) {
-          const gate = Math.min(1, Math.max(0, (Math.sqrt(bestD) - DEAD0) / (DEAD1 - DEAD0)));
-          if (gate > 0) {
-            const Y0 = LR * r0 + LG * g0 + LB * b0;
-            const tr = Math.max(1e-4, r0 + gate * err[b * 3] * Y0);
-            const tg = Math.max(1e-4, g0 + gate * err[b * 3 + 1] * Y0);
-            const tb = Math.max(1e-4, b0 + gate * err[b * 3 + 2] * Y0);
-            // Density of the neighbors already chosen (previous cell of the row, cell above)
-            let ref = 0, nref = 0;
-            if (step > 0) { ref += candLog[choice[b - dir]]; nref++; }
-            if (bj > 0) { ref += candLog[choice[b - bx]]; nref++; }
-            best = nearest(tr, tg, tb, nref ? ref / nref : NaN);
-            // pass on only the color error – the relief handles the brightness per pixel
-            let er = tr - pr, eg = tg - pg, eb = tb - pb;
-            const eY = LR * er + LG * eg + LB * eb;
-            er = clamp((er - eY) / Y0) * gate; eg = clamp((eg - eY) / Y0) * gate; eb = clamp((eb - eY) / Y0) * gate;
-            const spread = function (x, y, f) {
-              if (x < 0 || x >= bx || y >= by) return;
-              const o = (y * bx + x) * 3;
-              const Y1 = Math.max(1e-4, LR * tgt[o] + LG * tgt[o + 1] + LB * tgt[o + 2]);
-              // Similarity of the two target colors: hue (brightness-adjusted) and brightness
-              const d = Math.max(Math.abs(tgt[o] / Y1 - r0 / Y0), Math.abs(tgt[o + 1] / Y1 - g0 / Y0), Math.abs(tgt[o + 2] / Y1 - b0 / Y0)) + 0.3 * Math.abs(Math.log(Y1 / Y0));
-              const k = d <= EDGE0 ? 1 : d >= EDGE1 ? 0 : (EDGE1 - d) / (EDGE1 - EDGE0);
-              if (k <= 0) return;
-              err[o] += er * f * k; err[o + 1] += eg * f * k; err[o + 2] += eb * f * k;
-            };
-            spread(bi + dir, bj, 7 / 16); spread(bi - dir, bj + 1, 3 / 16);
-            spread(bi, bj + 1, 5 / 16); spread(bi + dir, bj + 1, 1 / 16);
-          }
-        }
-        choice[b] = best;
-      }
+    for (let b = 0; b < bx * by; b++) {
+      choice[b] = nearest(Math.max(1e-4, tgt[b * 3]), Math.max(1e-4, tgt[b * 3 + 1]), Math.max(1e-4, tgt[b * 3 + 2]));
     }
 
-    // Without dithering: match single outlier cells to their neighbors. Every deviating
-    // cell otherwise creates a bump in the relief, because the relief compensates its brightness.
-    if (!p.dither) {
+    // Match single outlier cells to their neighbors. Every deviating cell otherwise creates a
+    // bump in the relief, because the relief compensates its brightness.
+    {
       const src = choice.slice();
       for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
         const c = bj * bx + bi, me = src[c], nb4 = [];

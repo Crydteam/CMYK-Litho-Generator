@@ -56,6 +56,7 @@
   // sparse_infill_density: '100%' }. OrcaSlicer, Bambu Studio and Creality Print apply them to this
   // object when the file is opened. Only settings that exist per object work here; the first layer
   // height is a global setting in these slicers and cannot be carried this way.
+  // A part may carry its own slot number (p.slot); without one the parts are numbered in order.
   CL.config3mf = function (parts, title, settings) {
     const out = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="' + (parts.length + 2) + '">\n',
       '    <metadata key="name" value="' + esc(title || 'CrydLitho') + '"/>\n    <metadata key="extruder" value="1"/>\n'];
@@ -64,7 +65,7 @@
     });
     parts.forEach(function (p, pi) {
       out.push('    <part id="' + (pi + 2) + '" subtype="normal_part">\n      <metadata key="name" value="' + esc(p.name) + '"/>\n',
-        '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n      <metadata key="extruder" value="' + (pi + 1) + '"/>\n    </part>\n');
+        '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n      <metadata key="extruder" value="' + (p.slot || pi + 1) + '"/>\n    </part>\n');
     });
     out.push('  </object>\n</config>\n');
     return out.join('');
