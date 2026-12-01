@@ -32,7 +32,8 @@ nicht, also mach zuerst einen kleinen Probedruck.
    großen Streifen gibt es unter „Format“ fertige Maße (2, 3 oder 4 Platten).
 5. **Filamente:** Dein Set aus der Liste wählen oder Farbe und TD-Wert selbst eintragen.
 6. **Schichten:** Wer mag, klickt auf „Beste Einstellungen finden“. Das Tool rechnet rund 100
-   Varianten für dein Bild durch und übernimmt die beste; das dauert 10 bis 30 Sekunden. Ob dir
+   Varianten für dein Bild durch und übernimmt die beste. Unter „Suche“ gibt es dafür auch eine
+   schnelle Fassung mit rund 30 Varianten in gröberen Schritten. Ob dir
    dünn, farbtreu oder ein Mittelweg wichtiger ist, stellst du darüber ein. Die Vorschläge für die
    beiden anderen Ziele stehen danach unter dem Knopf und lassen sich mit einem Klick übernehmen.
 7. **Export:** Auf **3MF herunterladen** klicken und die Datei im Slicer öffnen.

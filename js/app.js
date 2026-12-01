@@ -10,7 +10,7 @@
 
   // Startwerte – TD bitte durch die Werte der eigenen Filamente ersetzen
   const DEFAULTS = {
-    pro: false, nozzle: 0.4, zone: 5, goal: 0, auto_zone: 0, auto_range: 0, td_from: 0.2, td_to: 10, td_step: 0.1, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
+    pro: false, nozzle: 0.4, zone: 5, goal: 0, search: 1, auto_zone: 0, auto_range: 0, td_from: 0.2, td_to: 10, td_step: 0.1, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
     mirror: false, ev: 0, contrast: 1, sat: 1,
     white_db: 'generic-white', grey_db: 'generic-grey', black_db: 'generic-black', cyan_db: 'generic-cyan', magenta_db: 'generic-magenta', yellow_db: 'generic-yellow',
     white_on: true, white_hex: '#ffffff', white_name: 'Weiß', white_td: 4.0,
@@ -600,11 +600,12 @@
       // Eine Variante unter 1 : 4 gewinnt nur, wenn keine andere darüber liegt
       const better = function (a, b, goal) { return (a.contrast >= FLAT) !== (b.contrast >= FLAT) ? a.contrast >= FLAT : score(a, goal) < score(b, goal); };
 
-      // Raster: alle Schichtzahlen der Farbzone, Relief in ganzen Schichten zwischen 0,8 und 3 mm
-      const zones = [];
-      for (let z = base.fine ? 4 : 2; z <= (base.fine ? ZONE_MAX_FINE : ZONE_MAX); z += base.fine ? 2 : 1) zones.push(z);
+      // Raster. Gründlich: alle Schichtzahlen der Farbzone, Relief in 0,2-mm-Schritten zwischen 0,8 und 3 mm.
+      // Schnell: jede zweite Schichtzahl, Relief in 0,4-mm-Schritten ab 1 mm – etwa ein Viertel der Varianten.
+      const quick = v.search === 0, zones = [];
+      for (let z = base.fine ? 4 : 2; z <= (base.fine ? ZONE_MAX_FINE : ZONE_MAX); z += (base.fine ? 2 : 1) * (quick ? 2 : 1)) zones.push(z);
       const ranges = [];
-      for (let r = 0.8; r <= 3.0001; r += 0.2) { const q = Math.round(Math.round(r / gC.h) * gC.h * 1000) / 1000; if (q > 0 && ranges.indexOf(q) < 0) ranges.push(q); }
+      for (let r = quick ? 1.0 : 0.8; r <= 3.0001; r += quick ? 0.4 : 0.2) { const q = Math.round(Math.round(r / gC.h) * gC.h * 1000) / 1000; if (q > 0 && ranges.indexOf(q) < 0) ranges.push(q); }
       const total = zones.length * ranges.length, table = [];
       // Relief außen, Schichtzahl innen: so wechseln schnelle und langsame Varianten ab und der Fortschritt läuft gleichmäßig
       for (const r of ranges) for (const z of zones) {
