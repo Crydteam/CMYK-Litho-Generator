@@ -23,6 +23,13 @@ const band = (f, n) => Object.assign({ n }, f);
 const P = { carrier: fil.white, bands: [band(fil.cyan, 4), band(fil.magenta, 4), band(fil.yellow, 4)], tau: 0.01, k: 3, h: 0.1, tmin: 0.2, tmax: 2.0, m: 4, dither: true };
 const sol = CL.solve({ w, h, data }, P);
 
+// Bewertung für die Optimierung: endlich, und ein flaues Relief schneidet schlechter ab als ein ausreichendes
+{
+  const flat = CL.solve({ w, h, data }, Object.assign({}, P, { tmax: 0.6, dither: false })), deep = CL.solve({ w, h, data }, Object.assign({}, P, { tmax: 2.4, dither: false }));
+  const rf = CL.rate({ w, h, data }, flat, 12), rd = CL.rate({ w, h, data }, deep, 12);
+  ok(isFinite(rf) && isFinite(rd) && rf > 0 && rd > 0, 'Bewertung: endliche Werte (' + rf.toFixed(3) + ', ' + rd.toFixed(3) + ')');
+  ok(rf > rd, 'Bewertung: flaues Relief weicht stärker ab als ausreichendes');
+}
 ok(sol.bx === 10 && sol.by === 6, 'Farbzellen-Raster ' + sol.bx + 'x' + sol.by);
 ok(sol.relief.every(v => v >= P.tmin - 1e-6 && v <= P.tmax + 1e-6), 'Relief innerhalb min/max');
 ok(sol.counts.every(c => c.every(v => v <= 4)), 'Farbschichten <= N');

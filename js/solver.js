@@ -271,4 +271,30 @@
       frameSim: [Math.exp(-aW[0] * E), Math.exp(-aW[1] * E), Math.exp(-aW[2] * E)],
     };
   };
+
+  /**
+   * Farbabweichung einer Lösung gegen das Bild: mittlerer Oklab-Abstand zwischen der Simulation und dem
+   * Bild, gestaucht auf den Helligkeitsumfang 1 : ref. Varianten mit weniger Umfang werden trotzdem gegen
+   * dieses Ziel gemessen (ein flaues Bild weicht also ab), Varianten mit mehr Umfang gegen ihren eigenen
+   * (mehr als 1 : ref bringt nichts ein und kostet nichts).
+   * img: { w, h, data } wie bei CL.solve, sol: Ergebnis von CL.solve
+   */
+  CL.rate = function (img, sol, ref) {
+    const data = img.data, n = img.w * img.h, sim = sol.sim, cb = Math.cbrt;
+    const K = Math.min(1 / sol.contrast, 1 / (ref || 12));
+    let sum = 0;
+    for (let q = 0; q < n; q++) {
+      const o = q * 3;
+      const tr = K + (1 - K) * data[o], tg = K + (1 - K) * data[o + 1], tb = K + (1 - K) * data[o + 2];
+      const sr = sim[o] > 0 ? sim[o] : 0, sg = sim[o + 1] > 0 ? sim[o + 1] : 0, sb = sim[o + 2] > 0 ? sim[o + 2] : 0;
+      const l = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb) - cb(0.4122214708 * sr + 0.5363325363 * sg + 0.0514459929 * sb);
+      const m = cb(0.2119034982 * tr + 0.6806995451 * tg + 0.1073969566 * tb) - cb(0.2119034982 * sr + 0.6806995451 * sg + 0.1073969566 * sb);
+      const s = cb(0.0883024619 * tr + 0.2817188376 * tg + 0.6299787005 * tb) - cb(0.0883024619 * sr + 0.2817188376 * sg + 0.6299787005 * sb);
+      const dL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+      const dA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+      const dB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+      sum += Math.sqrt(dL * dL + dA * dA + dB * dB);
+    }
+    return sum / n;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

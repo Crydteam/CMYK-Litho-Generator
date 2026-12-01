@@ -496,83 +496,138 @@
   function clearOpt() {
     if (!(parseFloat($('auto_zone').value) > 0)) return;
     apply({ auto_zone: 0, auto_range: 0 });
+    clearAlt();
     $('optMsg').textContent = 'Bild oder Filamente wurden geändert, die Optimierung ist zurückgesetzt.';
   }
   /**
    * Probiert Schichtzahl der Farbzone und Reliefdicke durch und übernimmt die beste Kombination.
-   * Bewertet werden vier Dinge, je nach Ziel unterschiedlich gewichtet:
-   *   - Farbabweichung zwischen Vorschau und dem Bild im druckbaren Tonwertumfang (Oklab)
-   *   - fehlender Helligkeitsumfang unterhalb von 1 : 12 (unter 1 : 4 scheidet eine Variante aus, solange es andere gibt)
-   *   - Dicke
-   *   - Filamentwechsel
-   * Die Farbabweichung wird bewusst NICHT gegen das unveränderte Original gerechnet: Dort gewinnt
-   * immer das dickste Relief, weil nur das Schwarz dunkler wird.
+   *
+   * Bewertung je Variante: Farbabweichung (CL.rate) + Gewicht × Dicke + Gewicht × Filamentwechsel.
+   * Die Farbabweichung misst jede Variante gegen dasselbe Zielbild, nämlich das Bild bei einem
+   * Helligkeitsumfang von 1 : 12. Ein flaues Bild kostet damit von selbst, in denselben Einheiten wie ein
+   * Farbfehler, und mehr Umfang als 1 : 12 bringt nichts mehr ein. Gegen das unveränderte Original zu
+   * messen ginge nicht: Dort gewinnt immer das dickste Relief, weil nur das Schwarz dunkler wird.
+   *
+   * Ablauf: erst das ganze Raster in grober Auflösung, dann die drei besten in voller Auflösung.
+   * Aus demselben Raster fallen die Vorschläge für die beiden anderen Ziele ab.
    */
+  const GOALS = ['Ausgewogen', 'Möglichst dünn und schnell', 'Möglichst farbtreu'];
+  // Gewichte in Einheiten der Farbabweichung: je mm Dicke, je Filamentwechsel
+  const GOAL_W = [[0.012, 0.0008], [0.08, 0.004], [0.003, 0.0002]];
+  const REF_CONTRAST = 12, FLAT = 4; // FLAT: Schwelle der Warnung „Das Bild wird flau“ in info()
+  let optRun = null; // laufende Optimierung, zum Abbrechen
+
+  function clearAlt() { $('optAlt').textContent = ''; }
+  /** Variante übernehmen: im Profi-Modus in die Felder, sonst als Vorgabe für die Automatik. */
+  function applyVariant(e, pro, tmin) {
+    apply(pro ? { zone: e.zone, tmax: Math.round((tmin + e.range) * 100) / 100 } : { auto_zone: e.zone, auto_range: e.range });
+    compute();
+  }
+  const variantLine = function (e, tmin) {
+    return e.zone + ' Schichten Farbzone, Relief bis ' + com(tmin + e.range) + ' mm · ' + de(e.thick) + ' mm dick · ca. ' + e.changes + ' Wechsel · 1 : ' + de(e.contrast);
+  };
+  /** Vorschläge für alle drei Ziele unter dem Knopf; ein Klick übernimmt den jeweiligen. */
+  function showAlternatives(picks, active, pro, tmin) {
+    const box = $('optAlt');
+    clearAlt();
+    // Kommen mehrere Ziele auf dieselbe Einstellung, stehen sie gemeinsam in einer Zeile
+    const same = function (a, b) { return a.zone === b.zone && Math.abs(a.range - b.range) < 1e-6; };
+    picks.forEach(function (e, goal) {
+      if (picks.findIndex(function (p) { return same(p, e); }) !== goal) return;
+      const names = GOALS.filter(function (_, i) { return same(picks[i], e); });
+      const row = document.createElement('div'), text = document.createElement('div'), name = document.createElement('strong'), nums = document.createElement('span');
+      row.className = 'alt';
+      name.textContent = names.join(' · ') + (names.length > 1 ? ' (gleiche Einstellung)' : '');
+      nums.textContent = variantLine(e, tmin);
+      text.appendChild(name); text.appendChild(nums); row.appendChild(text);
+      if (same(e, active)) {
+        const on = document.createElement('span');
+        on.className = 'alt-on'; on.textContent = 'übernommen';
+        row.appendChild(on);
+      } else {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = 'Übernehmen';
+        b.setAttribute('aria-label', names.join(' und ') + ' übernehmen');
+        b.addEventListener('click', function () {
+          applyVariant(e, pro, tmin);
+          showAlternatives(picks, e, pro, tmin);
+          $('optMsg').textContent = 'Übernommen: ' + variantLine(e, tmin) + '.';
+        });
+        row.appendChild(b);
+      }
+      box.appendChild(row);
+    });
+  }
+
   async function optimise() {
     if (!state) return;
     const btn = $('optimise'), msg = $('optMsg');
-    btn.disabled = true;
+    if (optRun) { optRun.cancel = true; return; }
+    const run = optRun = { cancel: false };
+    btn.textContent = 'Abbrechen';
+    clearAlt();
     try {
       const v = read();
-      // Gewichte in Einheiten der Farbabweichung: je mm Dicke, je Filamentwechsel, je Faktor e an fehlendem Helligkeitsumfang
-      const W = [[0.012, 0.0008, 0.04], [0.03, 0.002, 0.015], [0.004, 0.0002, 0.06]][v.goal] || [0.012, 0.0008, 0.04];
       const plain = Object.assign({}, v, { auto_zone: 0, auto_range: 0 });
       const base = v.pro ? v : Object.assign({}, v, autoSettings(plain));
-      // gröberes Raster reicht zum Vergleichen und ist viel schneller
+      // erst grob: reicht zum Vergleichen und ist viel schneller
       const coarse = Object.assign({}, base, { res: Math.max(base.res, 0.5) });
-      const g = geometry(coarse), data = readPixels(g, coarse), n = g.iw * g.ih;
-      const lab = function (r, gr, b, out, o) {
-        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * gr + 0.0514459929 * b);
-        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * gr + 0.1073969566 * b);
-        const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * gr + 0.6299787005 * b);
-        out[o] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
-        out[o + 1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
-        out[o + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
-      };
-      const want = new Float32Array(3), got = new Float32Array(3);
-      const evaluate = function (zone, range) {
+      const gC = geometry(coarse), dataC = readPixels(gC, coarse);
+      const evaluate = function (g, data, zone, range) {
         const f = filaments(v, zone);
         const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, {
           carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, dither: base.dither,
         });
-        // Ziel = Bild, auf den Tonwertumfang dieser Variante gestaucht (wie im Solver)
-        const K = 1 / sol.contrast;
-        let err = 0;
-        for (let q = 0; q < n; q++) {
-          lab(K + (1 - K) * data[q * 3], K + (1 - K) * data[q * 3 + 1], K + (1 - K) * data[q * 3 + 2], want, 0);
-          lab(Math.max(0, sol.sim[q * 3]), Math.max(0, sol.sim[q * 3 + 1]), Math.max(0, sol.sim[q * 3 + 2]), got, 0);
-          err += Math.hypot(got[0] - want[0], got[1] - want[1], got[2] - want[2]);
-        }
-        err /= n;
-        const lack = Math.max(0, Math.log(12) - Math.log(sol.contrast));
-        const changes = countChanges(sol).changes, thick = g.base + zone * g.hz + g.tmin + range;
-        return { zone: zone, range: range, err: err, changes: changes, thick: thick, contrast: sol.contrast, score: err + W[0] * thick + W[1] * changes + W[2] * lack };
+        return { zone: zone, range: range, err: CL.rate({ w: g.iw, h: g.ih, data: data }, sol, REF_CONTRAST), changes: countChanges(sol).changes,
+          thick: g.base + zone * g.hz + g.tmin + range, contrast: sol.contrast };
       };
-      const before = evaluate(Math.max(2, Math.round(base.zone)), Math.max(0.1, Math.round((base.tmax - g.tmin) * 10) / 10));
-      const zones = [3, 4, 5, 6, 7].map(function (z) { return base.fine ? z * 2 : z; }), ranges = [1.0, 1.4, 1.8, 2.2, 2.6, 3.0];
-      // Untergrenze wie die Warnung „Das Bild wird flau“ in info(): Eine Variante unter 1 : 4 gewinnt nur,
-      // wenn keine andere darüber liegt. Ohne sie siegt das flachste Relief, weil die Farbabweichung
-      // mit dem Helligkeitsumfang wächst.
-      const FLAT = 4, better = function (a, b) { return (a.contrast >= FLAT) !== (b.contrast >= FLAT) ? a.contrast >= FLAT : a.score < b.score; };
-      let best = null, done = 0;
+      const score = function (e, goal) { return e.err + GOAL_W[goal][0] * e.thick + GOAL_W[goal][1] * e.changes; };
+      // Eine Variante unter 1 : 4 gewinnt nur, wenn keine andere darüber liegt
+      const better = function (a, b, goal) { return (a.contrast >= FLAT) !== (b.contrast >= FLAT) ? a.contrast >= FLAT : score(a, goal) < score(b, goal); };
+
+      // Raster: alle Schichtzahlen der Farbzone, Relief in ganzen Schichten zwischen 0,8 und 3 mm
+      const zones = [];
+      for (let z = base.fine ? 4 : 2; z <= (base.fine ? ZONE_MAX_FINE : ZONE_MAX); z += base.fine ? 2 : 1) zones.push(z);
+      const ranges = [];
+      for (let r = 0.8; r <= 3.0001; r += 0.2) { const q = Math.round(Math.round(r / gC.h) * gC.h * 1000) / 1000; if (q > 0 && ranges.indexOf(q) < 0) ranges.push(q); }
+      const total = zones.length * ranges.length, table = [];
       for (const z of zones) for (const r of ranges) {
-        const e = evaluate(z, r);
-        if (!best || better(e, best)) best = e;
-        msg.textContent = 'Rechne Variante ' + (++done) + ' von ' + zones.length * ranges.length + ' …';
+        table.push(evaluate(gC, dataC, z, r));
+        msg.textContent = 'Rechne Variante ' + table.length + ' von ' + total + ' …';
         await new Promise(function (res) { setTimeout(res, 0); });
+        if (run.cancel) { msg.textContent = 'Abgebrochen. Die Einstellungen sind unverändert.'; return; }
       }
-      if (!better(best, before)) best = before; // nichts verschlechtern
-      const tmax = Math.round((g.tmin + best.range) * 10) / 10;
-      apply(v.pro ? { zone: best.zone, tmax: tmax } : { auto_zone: best.zone, auto_range: best.range });
-      compute();
+      const pickFor = function (goal) { return table.reduce(function (a, b) { return better(b, a, goal) ? b : a; }); };
+
+      // Die drei besten für das gewählte Ziel in voller Auflösung nachrechnen, dazu die aktuellen Einstellungen
+      const goal = GOAL_W[v.goal] ? v.goal : 0;
+      const top = table.slice().sort(function (a, b) { return better(a, b, goal) ? -1 : better(b, a, goal) ? 1 : 0; }).slice(0, 3);
+      msg.textContent = 'Prüfe die besten Varianten in voller Auflösung …';
+      await new Promise(function (res) { setTimeout(res, 0); });
+      const gF = geometry(base), dataF = readPixels(gF, base);
+      const before = evaluate(gF, dataF, Math.max(2, Math.round(base.zone)), Math.max(gF.h, Math.round((gF.tmax - gF.tmin) * 1000) / 1000));
+      let best = null;
+      for (const c of top) {
+        const e = evaluate(gF, dataF, c.zone, c.range);
+        if (!best || better(e, best, goal)) best = e;
+        await new Promise(function (res) { setTimeout(res, 0); });
+        if (run.cancel) { msg.textContent = 'Abgebrochen. Die Einstellungen sind unverändert.'; return; }
+      }
+      if (!better(best, before, goal)) best = before; // nichts verschlechtern
+
+      applyVariant(best, v.pro, gF.tmin);
       const pct = function (e) { return (e.err * 100).toFixed(1).replace('.', ','); };
-      const line = function (e) { return e.zone + ' Schichten Farbzone, Relief bis ' + de(g.tmin + e.range) + ' mm: Dicke ' + de(e.thick) + ' mm, ca. ' + e.changes + ' Wechsel, Helligkeitsumfang 1 : ' + de(e.contrast) + ', Farbabweichung ' + pct(e); };
-      msg.textContent = (best === before ? 'Die aktuellen Einstellungen sind schon die besten. ' : 'Übernommen. Vorher: ' + line(before) + '. Jetzt: ') +
-        line(best) + '. Die Abweichung ist ein Rechenwert des Farbmodells (kleiner = näher am Bild), kein Messwert.';
+      msg.textContent = (best === before ? 'Die aktuellen Einstellungen sind für dieses Ziel schon die besten: ' : 'Übernommen: ') + variantLine(best, gF.tmin) +
+        ', Farbabweichung ' + pct(best) + (best === before ? '' : ' (vorher ' + pct(before) + ')') + '. ' + total +
+        ' Varianten gerechnet. Die Abweichung ist ein Rechenwert des Farbmodells (kleiner = näher am Bild), kein Messwert.';
+      const picks = GOALS.map(function (_, i) { return i === goal ? best : pickFor(i); });
+      showAlternatives(picks, best, v.pro, gF.tmin);
     } catch (e) {
       msg.textContent = 'Optimierung fehlgeschlagen: ' + e.message;
+    } finally {
+      optRun = null;
+      btn.textContent = 'Beste Einstellungen finden';
     }
-    btn.disabled = false;
   }
   $('optimise').addEventListener('click', optimise);
 
@@ -681,7 +736,7 @@
   $('exportCal').addEventListener('click', function () { runExport('cal'); });
   ['td_from', 'td_to', 'td_step'].forEach(function (id) { $(id).addEventListener('input', tdInfo); });
   $('nozzle').addEventListener('input', function () { if (document.body.classList.contains('pro')) apply({ cell: Math.round(parseFloat($('nozzle').value) * 20) / 10 }); });
-  $('reset').addEventListener('click', function () { apply(DEFAULTS); syncKit(); tdInfo(); fitToImage(); compute(); });
+  $('reset').addEventListener('click', function () { clearAlt(); $('optMsg').textContent = ''; apply(DEFAULTS); syncKit(); tdInfo(); fitToImage(); compute(); });
   window.addEventListener('resize', function () { if (state) render(); });
 
   load();
