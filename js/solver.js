@@ -102,6 +102,10 @@
     // mit anderer Dichte kosten extra, weil das Relief nur die geglättete Helligkeit der Zone ausgleicht
     // und einzelne dichtere oder dünnere Zellen sonst als helle oder dunkle Punkte stehen bleiben.
     let pr = 0, pg = 0, pb = 0, bestD = 0;
+    // Träger farbneutral (alle Kanäle gleich stark gedämpft)? Dann gilt der schnelle Weg in nearest().
+    // p.exact erzwingt den allgemeinen Weg (für den Vergleichstest).
+    const neutral = !p.exact && Math.abs(aW[0] - aW[1]) <= 1e-6 * aWY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aWY;
+    const sMin = Math.exp(-aWY * E), candLab = new Float64Array(nc * 3), pre = new Float64Array(nc);
     const nearest = function (tr, tg, tb, ref) {
       const Yt = LR * tr + LG * tg + LB * tb;
       let l = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb);
@@ -111,7 +115,28 @@
       const tA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
       const tB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
       let best = 0, bestCost = Infinity;
+      let lim = Infinity;
+      if (neutral) {
+        // Vorauswahl für einen farbneutralen Träger: Das Relief dunkelt alle Kanäle gleich ab, die Farbe
+        // einer Kombination wird also nur mit s skaliert. In Oklab heißt das: mal Kubikwurzel von s.
+        // Das spart exp und zwei von drei Kubikwurzeln je Kombination. Genau nachgerechnet werden unten
+        // nur die Kombinationen, die praktisch gleichauf mit der besten liegen; so bleibt das Ergebnis
+        // dasselbe wie ohne Vorauswahl, auch bei Gleichstand.
+        let min = Infinity;
+        for (let k = 0; k < nc; k++) {
+          let sc = invA ? Yt / candY[k] : 1;
+          if (sc > 1) sc = 1; else if (sc < sMin) sc = sMin;
+          const c = cb(sc);
+          const dL = c * candLab[k * 3] - tL, dA = c * candLab[k * 3 + 1] - tA, dB = c * candLab[k * 3 + 2] - tB;
+          let cost = dL * dL + dA * dA + dB * dB;
+          if (ref === ref) { const dl = (candLog[k] - ref) * DENSITY; cost += dl * dl; }
+          pre[k] = cost;
+          if (cost < min) min = cost;
+        }
+        lim = min + 1e-10;
+      }
       for (let k = 0; k < nc; k++) {
+        if (pre[k] > lim) continue;
         // Reliefdicke so wählen, dass die Helligkeit stimmt
         let e = Math.log(candY[k] / Yt) * invA;
         if (!(e > 0)) e = 0; else if (e > E) e = E;
@@ -141,6 +166,15 @@
     const DEAD0 = 0.005, DEAD1 = 0.012, DENSITY = 0.06, EDGE0 = 0.08, EDGE1 = 0.25;
     const candLog = new Float32Array(nc);
     for (let k = 0; k < nc; k++) candLog[k] = Math.log(candY[k]);
+    for (let k = 0; k < nc; k++) {
+      const r = cand[k * 3], g = cand[k * 3 + 1], bl = cand[k * 3 + 2];
+      const l = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
+      const m = cb(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl);
+      const s = cb(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
+      candLab[k * 3] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+      candLab[k * 3 + 1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+      candLab[k * 3 + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    }
     for (let bj = 0; bj < by; bj++) {
       const dir = p.dither && (bj & 1) ? -1 : 1;
       for (let step = 0; step < bx; step++) {

@@ -48,6 +48,14 @@ Stell die Werte ein, die unter der Vorschau bei „Im Slicer einstellen“ stehe
 sind das 0,1 mm Schichthöhe, 0,2 mm erste Schicht und 100 % Füllung. Druck das Teil flach auf dem
 Bett.
 
+## Farben ohne Licht verdecken
+
+Scheinen bei deinem Druck die Farben auch ohne Licht durch, schalte unter „Schichten“ die Option
+„Farben ohne Licht verdecken“ ein. Sie legt eine zusätzliche Schicht aus dem Träger-Filament
+zwischen Farbzone und Betrachter (Startwert 0,6 mm, im Profi-Modus einstellbar). Durchleuchtet
+bleiben Farben und Helligkeitsumfang gleich, das ganze Bild wird aber dunkler; wie viel, steht
+unter der Vorschau. Wie dick die Schicht für dein Filament sein muss, zeigt nur ein Probedruck.
+
 ## Profi-Modus
 
 Der Schalter oben in der Seitenleiste blendet alle Einstellungen ein: Helligkeit, Kontrast und
