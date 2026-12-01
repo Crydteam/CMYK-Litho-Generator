@@ -492,7 +492,7 @@
    * Probiert Schichtzahl der Farbzone und Reliefdicke durch und übernimmt die beste Kombination.
    * Bewertet werden vier Dinge, je nach Ziel unterschiedlich gewichtet:
    *   - Farbabweichung zwischen Vorschau und dem Bild im druckbaren Tonwertumfang (Oklab)
-   *   - fehlender Helligkeitsumfang unterhalb von 1 : 12
+   *   - fehlender Helligkeitsumfang unterhalb von 1 : 12 (unter 1 : 4 scheidet eine Variante aus, solange es andere gibt)
    *   - Dicke
    *   - Filamentwechsel
    * Die Farbabweichung wird bewusst NICHT gegen das unveränderte Original gerechnet: Dort gewinnt
@@ -505,7 +505,7 @@
     try {
       const v = read();
       // Gewichte in Einheiten der Farbabweichung: je mm Dicke, je Filamentwechsel, je Faktor e an fehlendem Helligkeitsumfang
-      const W = [[0.012, 0.0008, 0.03], [0.03, 0.002, 0.015], [0.004, 0.0002, 0.06]][v.goal] || [0.012, 0.0008, 0.03];
+      const W = [[0.012, 0.0008, 0.04], [0.03, 0.002, 0.015], [0.004, 0.0002, 0.06]][v.goal] || [0.012, 0.0008, 0.04];
       const plain = Object.assign({}, v, { auto_zone: 0, auto_range: 0 });
       const base = v.pro ? v : Object.assign({}, v, autoSettings(plain));
       // gröberes Raster reicht zum Vergleichen und ist viel schneller
@@ -540,14 +540,18 @@
       };
       const before = evaluate(Math.max(2, Math.round(base.zone)), Math.max(0.1, Math.round((base.tmax - g.tmin) * 10) / 10));
       const zones = [3, 4, 5, 6, 7], ranges = [1.0, 1.4, 1.8, 2.2, 2.6, 3.0];
+      // Untergrenze wie die Warnung „Das Bild wird flau“ in info(): Eine Variante unter 1 : 4 gewinnt nur,
+      // wenn keine andere darüber liegt. Ohne sie siegt das flachste Relief, weil die Farbabweichung
+      // mit dem Helligkeitsumfang wächst.
+      const FLAT = 4, better = function (a, b) { return (a.contrast >= FLAT) !== (b.contrast >= FLAT) ? a.contrast >= FLAT : a.score < b.score; };
       let best = null, done = 0;
       for (const z of zones) for (const r of ranges) {
         const e = evaluate(z, r);
-        if (!best || e.score < best.score) best = e;
+        if (!best || better(e, best)) best = e;
         msg.textContent = 'Rechne Variante ' + (++done) + ' von ' + zones.length * ranges.length + ' …';
         await new Promise(function (res) { setTimeout(res, 0); });
       }
-      if (before.score <= best.score) best = before; // nichts verschlechtern
+      if (!better(best, before)) best = before; // nichts verschlechtern
       const tmax = Math.round((g.tmin + best.range) * 10) / 10;
       apply(v.pro ? { zone: best.zone, tmax: tmax } : { auto_zone: best.zone, auto_range: best.range });
       compute();
