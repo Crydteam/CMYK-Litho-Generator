@@ -113,6 +113,9 @@ body.noimage #empty { display: block; flex: 1; min-height: 0; overflow-y: auto; 
 #empty button.primary { width: auto; padding: 10px 22px; }
 #empty ol { margin: 30px 0 18px; padding: 16px 0 0 20px; border-top: 1px solid var(--line); display: grid; gap: 8px; color: var(--dim); font-size: 13px; }
 #empty ol b { color: var(--text); font-weight: 600; }
+#empty .why { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+#empty .why h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text); }
+#empty .why p { margin: 0; }
 #empty.over h2 { color: var(--accent); }
 body.noimage #export3mf, body.noimage #exportZip, body.noimage #optimise { cursor: not-allowed; }
 #views { display: flex; gap: 2px 18px; padding: 8px 18px 0; flex-wrap: wrap; }

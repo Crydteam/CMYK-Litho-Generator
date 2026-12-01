@@ -5,7 +5,7 @@ cyan, magenta and yellow filament that shows its image as soon as light shines t
 behind. The tool runs as a single HTML page in the browser, with no installation and no server;
 your image never leaves your computer.
 
-![CrydLitho with a color chart loaded: settings on the left, the backlit preview on the right, and below it size, filament changes, filaments and the cross-section through the print](docs/crydlitho.jpg)
+![CrydLitho right after opening: settings on the left, and on the right the start screen with the “Choose a photo” button, the five steps and a note on why the preview can look milky](docs/crydlitho.jpg)
 
 The preview shows what the calculation model expects. It has not been matched against a real print
 yet, so start with a small test print.
