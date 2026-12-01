@@ -23,9 +23,11 @@
     // Schichtzahlen, die Snapmakers eigenes Lithophan-Tool für sein CMYK-Set verwendet.
     tau: 1, power: 0.8,
     width: 100, frame: 2, res: 0.25, cell: 0.8,
-    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, dither: false,
+    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, dither: false, fine: false,
   };
 
+  // Feine Farbzone: halbe Schichthöhe, dafür mehr Schichten erlaubt
+  const ZONE_MAX = 10, ZONE_MAX_FINE = 14;
   const inputs = Array.prototype.slice.call(document.querySelectorAll('[data-p]'));
   let source = null, view = 'sim', state = null, timer = 0;
 
@@ -49,6 +51,7 @@
       if (!(k in v)) return;
       if (el.type === 'checkbox') el.checked = !!v[k]; else el.value = v[k];
     });
+    $('zone').max = $('fine').checked ? ZONE_MAX_FINE : ZONE_MAX;
     showRanges();
   }
   function read() {
@@ -190,7 +193,7 @@
     if (v.auto_range > 0) range = v.auto_range;
     return {
       mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.25, cell: Math.round(v.nozzle * 20) / 10,
-      layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: false,
+      layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: false, fine: false,
     };
   }
   /** Filamentwechsel in der Farbzone: pro Schicht (Anzahl Filamente - 1), Träger ist immer dabei. */
@@ -227,7 +230,7 @@
     const tmax = Math.max(tmin + h, Math.round(v.tmax / h) * h);
     return {
       X: X, Y: ih + 2 * F, F: F, iw: iw, ih: ih, res: res, warn: warn,
-      m: Math.max(1, Math.round(v.cell / res)), h: h, zone: Math.max(1, Math.round(v.zone)),
+      m: Math.max(1, Math.round(v.cell / res)), h: h, hz: v.fine ? h / 2 : h, zone: Math.max(1, Math.round(v.zone)),
       base: v.first + (Math.round(v.baseLayers) - 1) * h, baseLayers: Math.round(v.baseLayers),
       tmin: tmin, tmax: tmax,
     };
@@ -279,9 +282,9 @@
     const zone = g.zone;
     const f = filaments(v, zone), carrier = f.carrier, bands = f.bands, keys = f.keys;
     const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, {
-      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.h, tmin: g.tmin, tmax: g.tmax, m: g.m, dither: v.dither,
+      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmax, m: g.m, dither: v.dither,
     });
-    const zFlat = g.base + sol.zoneLayers * g.h;
+    const zFlat = g.base + sol.zoneLayers * g.hz;
     state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, zone: zone, changes: countChanges(sol), noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
     $('keyHint').textContent = (state.noKey ? 'Kein Key gewählt, es wird Weiß verwendet. ' : '') + 'Träger: ' + carrier.name +
       (keys.length > 1 ? ' · dunkelt zusätzlich ab: ' + keys.slice(1).map(function (k) { return k.name; }).join(', ') : '');
@@ -349,7 +352,7 @@
         let run = 1;   // gleiche Nachbarzellen zu einem Rechteck zusammenfassen
         while (ci + run < sol.bx && lo[c + run] === lo[c] && hi[c + run] === hi[c]) run++;
         const x0 = ci * sol.m, x1 = Math.min(W, (ci + run) * sol.m);
-        if (x1 > x0) s += '<rect fill="' + esc(band.hex) + '" x="' + x0 + '" y="' + n(g.base + lo[c] * g.h) + '" width="' + (x1 - x0) + '" height="' + n((hi[c] - lo[c]) * g.h) + '"/>';
+        if (x1 > x0) s += '<rect fill="' + esc(band.hex) + '" x="' + x0 + '" y="' + n(g.base + lo[c] * g.hz) + '" width="' + (x1 - x0) + '" height="' + n((hi[c] - lo[c]) * g.hz) + '"/>';
         ci += run - 1;
       }
     });
@@ -360,12 +363,15 @@
   function info() {
     const g = state.g, sol = state.sol, zFlat = state.zFlat;
     const mm = function (n) { return String(Math.round(n * 10) / 10).replace('.', ','); };
+    // Schichthöhen auf 0,01 mm genau: mit einer Nachkommastelle würde 0,05 als 0,1 angezeigt
+    const mm2 = function (n) { return String(Math.round(n * 100) / 100).replace('.', ','); };
     const fact = function (label, value, cls) { return '<span class="fact' + (cls ? ' ' + cls : '') + '"><small>' + label + '</small><b>' + value + '</b></span>'; };
     const layers = g.baseLayers + sol.zoneLayers + Math.round(g.tmax / g.h);
     const used = [state.carrier].concat(state.bands);
     let html = fact('Größe', mm(g.X * g.res) + ' × ' + mm(g.Y * g.res) + ' mm, bis ' + mm(zFlat + g.tmax) + ' mm dick') +
       fact('Druck', layers + ' Schichten, etwa ' + state.changes.changes + ' Filamentwechsel') +
-      fact('Im Slicer einstellen', 'Schichthöhe ' + mm(g.h) + ' mm · erste Schicht ' + mm(state.v.first) + ' mm · 100 % Füllung') +
+      fact('Im Slicer einstellen', 'Schichthöhe ' + mm2(g.h) + ' mm · erste Schicht ' + mm2(state.v.first) + ' mm · 100 % Füllung' +
+        (g.hz < g.h ? ' · Höhenbereich ' + mm2(g.base) + ' bis ' + mm2(zFlat) + ' mm mit ' + mm2(g.hz) + ' mm' : '')) +
       fact('Filamente', used.map(function (f) { return '<span class="chip" style="background:' + esc(f.hex) + '"></span>' + esc(f.name); }).join(' '), 'wide');
     // Details für den Profi-Modus
     html += fact('Relief', mm(g.tmin) + ' bis ' + mm(g.tmax) + ' mm, ' + g.X + ' × ' + g.Y + ' Punkte', 'pro-only') +
@@ -391,7 +397,7 @@
   // ---------- Export ----------
   function parts() {
     const g = state.g;
-    const m = CL.buildMeshes({ X: g.X, Y: g.Y, res: g.res, F: g.F, sol: state.sol, h: g.h, base: g.base, tmax: g.tmax });
+    const m = CL.buildMeshes({ X: g.X, Y: g.Y, res: g.res, F: g.F, sol: state.sol, h: g.hz, base: g.base, tmax: g.tmax });
     const list = [{ fil: state.carrier, tris: m.carrier }];
     state.bands.forEach(function (b, i) { list.push({ fil: b, tris: m.bands[i] }); });
     return list;
@@ -403,6 +409,7 @@
     return { list: [{ fil: { id: 'td-treppe', name: 'TD-Treppe', hex: '#cccccc' }, tris: m.carrier }], card: card };
   }
   const de = function (n) { return n.toFixed(1).replace('.', ','); };
+  const com = function (n) { return String(Math.round(n * 100) / 100).replace('.', ','); };
   function tdSummary(c) {
     const n = c.values.length;
     return n + ' Stufen von ' + de(c.values[0]) + ' bis ' + de(c.values[n - 1]) + ' mm, ' + (c.X * c.res) + ' × ' + (c.Y * c.res) + ' mm, bis ' +
@@ -429,14 +436,15 @@
     return new Uint8Array(await new Response(s).arrayBuffer());
   }
   function printInfo(list) {
-    const g = state.g, v = state.v;
+    const g = state.g, v = state.v, n2 = function (x) { return String(Math.round(x * 100) / 100); };
     const L = ['CrydLitho – Druckinfo', '',
       'Größe: ' + (g.X * g.res).toFixed(1) + ' x ' + (g.Y * g.res).toFixed(1) + ' mm, Dicke bis ' + (state.zFlat + g.tmax).toFixed(2) + ' mm',
       'Schichthöhe: ' + g.h + ' mm, erste Schicht: ' + v.first + ' mm (im Slicer genau so einstellen)',
+    ].concat(g.hz < g.h ? ['Feine Farbzone: von ' + n2(g.base) + ' bis ' + n2(state.zFlat) + ' mm Höhe einen Höhenbereich mit ' + n2(g.hz) + ' mm Schichthöhe anlegen'] : []).concat([
       'Füllung: 100 %, flach auf dem Druckbett drucken',
       'Filamentwechsel: ca. ' + state.changes.changes + ' in ' + state.changes.layers + ' Schichten, bis zu ' + state.changes.most + ' Filamente pro Schicht', '',
       'Alle STL-Dateien zusammen in den Slicer laden und als EIN Objekt mit mehreren Teilen importieren.',
-      'Jedem Teil sein Filament zuweisen:'];
+      'Jedem Teil sein Filament zuweisen:']);
     list.forEach(function (p, i) { L.push('  ' + (i + 1) + '_' + p.fil.id + '.stl -> ' + p.fil.name + ' (TD ' + p.fil.td + ' mm, ' + p.fil.hex + ')'); });
     L.push('', 'Schichtaufbau:');
     layerPlan().forEach(function (r) { L.push('  Schicht ' + r[1] + '-' + r[2] + ': ' + r[0].name + ' ' + r[3]); });
@@ -458,7 +466,9 @@
         list.forEach(function (p) { tris += p.tris.length / 9; });
         if (kind === '3mf' || cal) {
           const pl = list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris }; });
-          const files = CL.files3mf(CL.model3mf(pl, stem), CL.config3mf(pl, stem));
+          // Feine Farbzone: Höhenbereich mit der halben Schichthöhe für OrcaSlicer / Bambu Studio mitgeben
+          const fine = !cal && g.hz < g.h ? CL.ranges3mf([{ min: g.base, max: state.zFlat, layer: g.hz }]) : null;
+          const files = CL.files3mf(CL.model3mf(pl, stem), CL.config3mf(pl, stem), fine);
           msg.textContent = '3MF wird gepackt …';
           for (const f of files) { const c = await deflate(f.data); if (c) f.comp = c; }
           download(CL.zipParts(files), stem + '.3mf', 'model/3mf');
@@ -472,7 +482,7 @@
           msg.textContent = 'Fertig. ' + tdSummary(c) + ' ' + tris.toLocaleString('de-DE') + ' Dreiecke.';
         } else {
           msg.textContent = 'Fertig. Filament-Slots: ' + list.map(function (p, i) { return (i + 1) + ' = ' + p.fil.name; }).join(', ') + '. ' +
-            tris.toLocaleString('de-DE') + ' Dreiecke.' + (skipped.length ? ' Für dieses Bild nicht benötigt: ' + skipped.join(', ') + '.' : '');
+            tris.toLocaleString('de-DE') + ' Dreiecke.' + (g.hz < g.h ? ' Feine Farbzone: Im Slicer prüfen, ob von ' + com(g.base) + ' bis ' + com(state.zFlat) + ' mm ein Höhenbereich mit ' + com(g.hz) + ' mm Schichthöhe angelegt ist, sonst von Hand anlegen.' : '') + (skipped.length ? ' Für dieses Bild nicht benötigt: ' + skipped.join(', ') + '.' : '');
         }
       } catch (e) {
         msg.textContent = 'Export fehlgeschlagen: ' + e.message;
@@ -523,7 +533,7 @@
       const evaluate = function (zone, range) {
         const f = filaments(v, zone);
         const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, {
-          carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.h, tmin: g.tmin, tmax: g.tmin + range, m: g.m, dither: base.dither,
+          carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, dither: base.dither,
         });
         // Ziel = Bild, auf den Tonwertumfang dieser Variante gestaucht (wie im Solver)
         const K = 1 / sol.contrast;
@@ -535,11 +545,11 @@
         }
         err /= n;
         const lack = Math.max(0, Math.log(12) - Math.log(sol.contrast));
-        const changes = countChanges(sol).changes, thick = g.base + zone * g.h + g.tmin + range;
+        const changes = countChanges(sol).changes, thick = g.base + zone * g.hz + g.tmin + range;
         return { zone: zone, range: range, err: err, changes: changes, thick: thick, contrast: sol.contrast, score: err + W[0] * thick + W[1] * changes + W[2] * lack };
       };
       const before = evaluate(Math.max(2, Math.round(base.zone)), Math.max(0.1, Math.round((base.tmax - g.tmin) * 10) / 10));
-      const zones = [3, 4, 5, 6, 7], ranges = [1.0, 1.4, 1.8, 2.2, 2.6, 3.0];
+      const zones = [3, 4, 5, 6, 7].map(function (z) { return base.fine ? z * 2 : z; }), ranges = [1.0, 1.4, 1.8, 2.2, 2.6, 3.0];
       // Untergrenze wie die Warnung „Das Bild wird flau“ in info(): Eine Variante unter 1 : 4 gewinnt nur,
       // wenn keine andere darüber liegt. Ohne sie siegt das flachste Relief, weil die Farbabweichung
       // mit dem Helligkeitsumfang wächst.
@@ -660,6 +670,11 @@
       const r = document.querySelector('input[data-p="' + k + '"]'); if (r) r.focus();
       compute();
     });
+  });
+  // Feine Farbzone an/aus: Schichtzahl mitziehen, damit die Zone etwa gleich dick bleibt
+  $('fine').addEventListener('input', function () {
+    const on = $('fine').checked, z = Math.round(parseFloat($('zone').value)) || DEFAULTS.zone;
+    apply({ zone: on ? Math.min(ZONE_MAX_FINE, z * 2) : Math.max(2, Math.min(ZONE_MAX, Math.round(z / 2))) });
   });
   $('export3mf').addEventListener('click', function () { runExport('3mf'); });
   $('exportZip').addEventListener('click', function () { runExport('zip'); });

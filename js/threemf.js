@@ -63,13 +63,28 @@
     return out.join('');
   };
 
+  /**
+   * Höhenbereiche mit eigener Schichthöhe für OrcaSlicer / Bambu Studio (Metadata/layer_config_ranges.xml).
+   * ranges: [{ min, max, layer }] in mm. Die id ist die laufende Nummer des Objekts im Projekt (hier immer 1),
+   * nicht die Objekt-ID aus dem Modell. extruder 0 = Filament der Teile unverändert lassen.
+   */
+  CL.ranges3mf = function (ranges) {
+    const out = ['<?xml version="1.0" encoding="utf-8"?>\n<objects>\n <object id="1">\n'];
+    ranges.forEach(function (r) {
+      out.push('  <range min_z="' + num(r.min) + '" max_z="' + num(r.max) + '">\n   <option opt_key="extruder">0</option>\n   <option opt_key="layer_height">' + num(r.layer) + '</option>\n  </range>\n');
+    });
+    out.push(' </object>\n</objects>\n');
+    return out.join('');
+  };
+
   /** Dateien eines 3MF-Pakets (wird als ZIP verpackt). */
-  CL.files3mf = function (modelXml, configXml) {
+  CL.files3mf = function (modelXml, configXml, rangesXml) {
     const enc = new TextEncoder();
     return [
-      { name: '[Content_Types].xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="application/xml"/></Types>') },
+      { name: '[Content_Types].xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="application/xml"/><Default Extension="xml" ContentType="application/xml"/></Types>') },
       { name: '_rels/.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>') },
       { name: '3D/3dmodel.model', data: enc.encode(modelXml) },
-    ].concat(configXml ? [{ name: 'Metadata/model_settings.config', data: enc.encode(configXml) }] : []);
+    ].concat(configXml ? [{ name: 'Metadata/model_settings.config', data: enc.encode(configXml) }] : [])
+      .concat(rangesXml ? [{ name: 'Metadata/layer_config_ranges.xml', data: enc.encode(rangesXml) }] : []);
   };
 })(typeof window !== 'undefined' ? window : globalThis);
