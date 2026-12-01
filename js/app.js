@@ -14,7 +14,7 @@
 
   // Starting values – please replace TD with the values of your own filaments
   const DEFAULTS = {
-    pro: false, nozzle: 0.4, zone: 5, goal: 0, search: 1, auto_zone: 0, auto_range: 0, td_from: 0.2, td_to: 10, td_step: 0.1, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
+    pro: false, nozzle: 0.4, zone: 5, goal: 0, auto_zone: 0, auto_range: 0, td_from: 0.2, td_to: 10, td_step: 0.1, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
     mirror: false, ev: 0, contrast: 1, sat: 1,
     white_db: 'generic-white', grey_db: 'generic-grey', black_db: 'generic-black', cyan_db: 'generic-cyan', magenta_db: 'generic-magenta', yellow_db: 'generic-yellow',
     white_on: true, white_hex: '#ffffff', white_name: 'White', white_td: 4.0,
@@ -27,7 +27,7 @@
     // layer counts that Snapmaker's own lithophane tool uses for its CMYK set.
     tau: 1, power: 0.8,
     width: 100, frame: 2, res: 0.25, cell: 0.8,
-    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, dither: false, fine: false, cover_on: false, cover: 0.6,
+    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6,
   };
 
   // Fine color zone: half the layer height, more layers allowed in return
@@ -181,14 +181,14 @@
     });
     return c;
   }
-  let fileName = '', fileError = false;
+  let fileName = '', fileError = false, imageSerial = 0; // imageSerial: counts loaded images
   function showFileName() {
     $('fileName').textContent = fileError ? t('file.err') : fileName ? t('file.cur', { name: fileName }) : t('file.demo');
   }
   function setFile(f) {
     if (!f || !/^image\//.test(f.type)) return;
     const url = URL.createObjectURL(f), img = new Image();
-    img.onload = function () { URL.revokeObjectURL(url); source = img; fileName = f.name; fileError = false; showFileName(); clearOpt(); fitToImage(); compute(); };
+    img.onload = function () { URL.revokeObjectURL(url); source = img; imageSerial++; fileName = f.name; fileError = false; showFileName(); clearOpt(); fitToImage(); compute(); queueAuto(true); };
     img.onerror = function () { URL.revokeObjectURL(url); fileError = true; showFileName(); };
     img.src = url;
   }
@@ -222,7 +222,7 @@
     if (v.auto_range > 0) range = v.auto_range;
     return {
       mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.25, cell: Math.round(v.nozzle * 20) / 10,
-      layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: false, fine: false, cover: 0.6,
+      layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, fine: false, cover: 0.6,
     };
   }
   function countChanges(sol) { return CL.countChanges(sol); }
@@ -304,13 +304,15 @@
     const zone = g.zone;
     const f = filaments(v, zone), carrier = f.carrier, bands = f.bands, keys = f.keys;
     const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, {
-      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmax, m: g.m, dither: v.dither,
+      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmax, m: g.m,
     });
     const zFlat = g.base + sol.zoneLayers * g.hz;
     state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, zone: zone, changes: countChanges(sol), noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
     $('keyHint').textContent = (state.noKey ? t('key.none') : '') + t('key.carrier', { name: carrier.name }) +
       (keys.length > 1 ? t('key.more', { names: keys.slice(1).map(function (k) { return k.name; }).join(', ') }) : '');
     render(); info(); syncFormat();
+    // Beginner mode: optimize by itself whenever something the result depends on has changed
+    if (!v.pro && optSignature(v) !== optDone) queueAuto();
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(compute, ms || 140); }
 
@@ -545,6 +547,24 @@
   const GOAL_W = [[0.012, 0.0008], [0.08, 0.004], [0.003, 0.0002]];
   const REF_CONTRAST = 12, FLAT = 4; // FLAT: threshold of the warning “The image will look flat” in info()
   let optRun = null; // running optimization, for canceling
+  let optDone = null, autoTimer = 0; // optDone: signature of the inputs the last run was started for
+  // Everything the result depends on in beginner mode: image, crop, size, nozzle, filaments and goal
+  const OPT_KEYS = ['zoom', 'rot', 'offX', 'offY', 'width', 'height', 'nozzle', 'goal', 'tau', 'power', 'white_on', 'grey_on', 'black_on']
+    .concat(ROLES.map(function (r) { return r + '_hex'; }), ROLES.map(function (r) { return r + '_td'; }));
+  function optSignature(v) { return imageSerial + '|' + OPT_KEYS.map(function (k) { return v[k]; }).join('|'); }
+  /**
+   * Starts the optimization by itself shortly after the last change; a running one is restarted.
+   * In beginner mode after every change the result depends on; with anyMode also in pro mode
+   * (used after a new image, whose old result no longer applies).
+   */
+  function queueAuto(anyMode) {
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(function () {
+      if (!state || (!anyMode && document.body.classList.contains('pro'))) return;
+      if (optRun) { optRun.cancel = true; optRun.silent = true; if (optRun.pool) optRun.pool.close(); queueAuto(anyMode); return; }
+      optimise();
+    }, 600);
+  }
 
   function clearAlt() { $('optAlt').textContent = ''; }
   /** Apply a variant: in pro mode into the fields, otherwise as a preset for the automatic settings. */
@@ -696,6 +716,7 @@
     clearAlt();
     try {
       const v = read();
+      optDone = v.pro ? null : optSignature(v); // a pro-mode run says nothing about the beginner settings
       const plain = Object.assign({}, v, { auto_zone: 0, auto_range: 0 });
       const base = v.pro ? v : Object.assign({}, v, autoSettings(plain));
       // coarse first: enough for comparing and much faster
@@ -703,7 +724,7 @@
       const gC = geometry(coarse), dataC = readPixels(gC, coarse);
       const params = function (g, zone, range, vv) {
         const f = filaments(vv || v, zone);
-        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, dither: base.dither };
+        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m };
       };
       const variant = function (g, zone, range, r) {
         return { zone: zone, range: range, err: r.err, changes: r.changes, contrast: r.contrast,
@@ -746,13 +767,13 @@
         }
         return out;
       };
-      const cancelled = function () { msg.textContent = t('opt.cancelled'); };
+      const cancelled = function () { if (!run.silent) msg.textContent = t('opt.cancelled'); };
       const score = function (e, goal) { return e.err + GOAL_W[goal][0] * e.thick + GOAL_W[goal][1] * e.changes; };
       // A variant below 1 : 4 wins only if no other one is above it
       const better = function (a, b, goal) { return (a.contrast >= FLAT) !== (b.contrast >= FLAT) ? a.contrast >= FLAT : score(a, goal) < score(b, goal); };
 
-      // Grid. Thorough: all layer counts of the color zone, relief in 0.2 mm steps between 0.8 and 3 mm.
-      // Quick: every second layer count, relief in 0.4 mm steps from 1 mm – about a quarter of the variants.
+      // Grid: every layer count of the color zone, relief in 0.2 mm steps from 0.8 to 3 mm.
+      // The key filament check uses the coarse one: every second layer count, relief in 0.4 mm steps from 1 mm.
       const makeGrid = function (quick) {
         const zones = [], ranges = [], grid = [];
         for (let z = base.fine ? 4 : 2; z <= (base.fine ? ZONE_MAX_FINE : ZONE_MAX); z += (base.fine ? 2 : 1) * (quick ? 2 : 1)) zones.push(z);
@@ -761,7 +782,7 @@
         for (const r of ranges) for (const z of zones) grid.push([z, r]);
         return grid;
       };
-      const grid = makeGrid(v.search === 0);
+      const grid = makeGrid(false);
       const total = grid.length;
       const table = await runList(gC, dataC, grid, function (n, of, cores) {
         return t('opt.progress', { n: n, of: of, cores: cores > 1 ? t('opt.cores', { c: cores }) : '' });
@@ -822,7 +843,7 @@
       btn.textContent = t('opt.run');
     }
   }
-  $('optimise').addEventListener('click', optimise);
+  $('optimise').addEventListener('click', function () { optimise(); });
 
   // ---------- Crop and dimensions ----------
   let aspect = 1;
@@ -945,6 +966,7 @@
     b.addEventListener('click', function () {
       if (b.dataset.lang === CL.LANG) return;
       CL.setLang(b.dataset.lang);
+      optDone = null; // the suggestions were written in the previous language: let beginner mode run again
       refreshLanguage();
       compute();
     });

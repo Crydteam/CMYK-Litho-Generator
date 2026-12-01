@@ -16,7 +16,8 @@ The interface is in English and can be switched to German with the EN / DE butto
 
 - A current browser (tested with Chrome).
 - A multi-color printer with four filaments: white, cyan, magenta and yellow. You can add gray or
-  black if the image should get darker.
+  black as further key filaments; they darken where the relief alone is not enough, so the print
+  can stay thinner.
 - A slicer. Loading has been tested in OrcaSlicer. Creality Print also sliced the file with all
   four colors. I have not tried other slicers; for those, pro mode offers separate STL files.
 - The TD value of your filaments. It is already stored for some CMYK sets (see
@@ -32,22 +33,20 @@ The interface is in English and can be switched to German with the EN / DE butto
    aspect ratio” and enter width and height. For LED backlight panels made of 48 × 145 mm strips,
    “Format” offers ready-made sizes (2, 3 or 4 panels).
 5. **Filaments:** Pick your set from the list or enter color and TD value yourself.
-6. **Layers:** If you like, click “Find best settings”. The tool calculates about 100 variants for
-   your image and applies the best one. “Search” also offers a quick version with about 30
-   variants in coarser steps. Above that you choose whether thin, color-accurate or a middle way
-   matters most to you. The suggestions for the two other goals are then listed below the button
-   and can be applied with one click.
+6. **Layers:** Nothing to do. The tool calculates about 100 variants for your image and applies
+   the best one, again whenever you change the image, the size or the filaments. Under “Goal” you
+   choose whether thin, color-accurate or a middle way matters most to you. The suggestions for
+   the two other goals are listed below and can be applied with one click. If you ticked gray
+   or black, the tool also tells you when the image would be better without one of them.
 7. **Export:** Click **Download 3MF** and open the file in the slicer.
-
-With the starting values, the 100 mm wide test image is 2.6 mm thick and has 25 layers.
 
 ## In the slicer
 
 The 3MF loads as one object with one part per filament. The parts are already assigned to the
 filament slots 1, 2, 3 …. The tool shows which color belongs in which slot after the export.
 
-Set the values listed below the preview under “Set in the slicer”. With the starting values these
-are 0.1 mm layer height, 0.2 mm first layer and 100% infill. Print the part flat on the bed.
+Set the values listed below the preview under “Set in the slicer”. In beginner mode these are
+0.1 mm layer height, 0.2 mm first layer and 100% infill. Print the part flat on the bed.
 
 ## Hiding colors without light
 
@@ -60,17 +59,17 @@ shows how thick the layer has to be for your filament.
 ## Pro mode
 
 The switch at the top of the side panel shows every setting: brightness, contrast and saturation
-of the image, frame, layer heights, relief and the export as separate STL files. Two options make
-color gradients smoother:
+of the image, frame, layer heights, relief and the export as separate STL files.
 
-- **Fine color zone** prints only the color layers at half the layer height; the relief stays
-  normal. Every color step is half as large, and the filament changes in the color zone double in
-  return. The slicer needs a height range with half the layer height for this. The 3MF carries it
-  for OrcaSlicer and Bambu Studio; whether the slicer picks it up has not been checked on a print
-  yet. The values are shown below the preview so you can add the range by hand if needed. Many
-  profiles for 0.4 nozzles allow no less than 0.08 mm layer height.
-- **Color dithering** mixes in-between tones by alternating neighboring color cells. It costs no
-  extra layers, but the surface gets a little less even.
+- **Find best settings** runs the optimization again by hand; in pro mode it otherwise only runs
+  after a new image.
+- **Fine color zone** makes color gradients smoother: it prints only the color layers at half the
+  layer height, the relief stays normal. Every color step is half as large, and the filament
+  changes in the color zone double in return. The slicer needs a height range with half the layer
+  height for this. The 3MF carries it for OrcaSlicer and Bambu Studio; whether the slicer picks it
+  up has not been checked on a print yet. The values are shown below the preview so you can add
+  the range by hand if needed. Many profiles for 0.4 nozzles allow no less than 0.08 mm layer
+  height.
 
 ## Measuring the TD value yourself
 

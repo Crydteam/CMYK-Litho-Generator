@@ -60,7 +60,23 @@ ok(Math.abs(bk[3] - P.tmax) < 1e-6, 'Black -> thickest relief');
 const PK = Object.assign({}, P, { bands: P.bands.concat([Object.assign(band(fil.grey, 2), { key: true }), Object.assign(band(fil.black, 3), { key: true })]), m: 1, dither: false });
 const dark = CL.solve({ w: 1, h: 1, data: new Float32Array([0.002, 0.002, 0.002]) }, PK);
 const light = CL.solve({ w: 1, h: 1, data: new Float32Array([1, 1, 1]) }, PK);
-ok(dark.counts.length === 5 && dark.counts[4][0] === 3, 'dark target -> black band fully used');
+// Key layers only add what the relief cannot reach: none for mid tones, more the darker the target
+const keyLayers = r => r.counts[3][0] + r.counts[4][0];
+const mid = CL.solve({ w: 1, h: 1, data: new Float32Array([0.2, 0.2, 0.2]) }, PK), deep = CL.solve({ w: 1, h: 1, data: new Float32Array([0.05, 0.05, 0.05]) }, PK);
+ok(dark.counts.length === 5 && keyLayers(mid) === 0 && keyLayers(deep) >= 1 && keyLayers(dark) > keyLayers(deep), 'dark target -> key bands used, the darker the more (' + keyLayers(mid) + ', ' + keyLayers(deep) + ', ' + keyLayers(dark) + ' layers)');
+// A hard edge between a mid tone and a very dark tone: the relief compensates the key layers exactly,
+// so both sides hit their target brightness right up to the edge
+{
+  const wE = 12, dataE = new Float32Array(wE * 3);
+  for (let i = 0; i < wE; i++) { const t = i < wE / 2 ? 0.5 : 0.004; dataE[i * 3] = dataE[i * 3 + 1] = dataE[i * 3 + 2] = t; }
+  const e = CL.solve({ w: wE, h: 1, data: dataE }, PK), K = 1 / e.contrast;
+  let worst = 0;
+  for (let i = 0; i < wE; i++) {
+    if (i === wE / 2 - 1 || i === wE / 2) continue; // the two pixels at the edge blend into each other in the preview
+    const want = K + (1 - K) * dataE[i * 3]; worst = Math.max(worst, Math.abs(e.sim[i * 3] / want - 1));
+  }
+  ok(worst < 0.03, 'Key layers are compensated exactly next to an edge (largest brightness error ' + (worst * 100).toFixed(1) + ' %)');
+}
 ok(light.counts.every(c => c[0] === 0), 'light target -> no key band');
 ok(dark.contrast > sol.contrast * 2, 'Key bands extend the brightness range (1:' + dark.contrast.toFixed(0) + ' instead of 1:' + sol.contrast.toFixed(1) + ')');
 ok(CL.absorb('#000000', 0.6, 0.05, 3).every((a, i, arr) => Math.abs(a - arr[0]) < 1e-9), 'Black acts neutral');
