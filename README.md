@@ -1,36 +1,66 @@
 # CrydLitho
 
-CrydLitho macht aus einem Foto ein farbiges Lithophan für Mehrfarbdrucker. Es läuft als einzelne
-HTML-Seite im Browser, ohne Installation und ohne Server; dein Bild verlässt den Rechner nicht.
+CrydLitho macht aus einem Foto ein farbiges Lithophan für Mehrfarbdrucker: eine flache Platte aus
+weißem, cyanfarbenem, magentafarbenem und gelbem Filament, die ihr Bild zeigt, sobald Licht von
+hinten durchscheint. Das Tool läuft als einzelne HTML-Seite im Browser, ohne Installation und ohne
+Server; dein Bild verlässt den Rechner nicht.
 
-## So benutzt du es
-
-Du brauchst einen aktuellen Browser (geprüft mit Chrome) und einen Mehrfarbdrucker mit Slicer.
-
-1. Auf der GitHub-Seite oben auf **Code → Download ZIP** klicken und die ZIP-Datei entpacken.
-2. Im entpackten Ordner `index.html` doppelklicken. Das Tool öffnet sich im Browser.
-3. Ein Foto ins Fenster ziehen oder mit Strg+V einfügen.
-4. Den Ausschnitt festlegen: Vorschau mit der Maus ziehen, mit dem Mausrad zoomen. Für ein festes
-   Format wie 100 × 100 mm „Seitenverhältnis halten“ abschalten und Breite und Höhe eintragen.
-5. Breite und Düse wählen. Für LED-Hintergrundplatten aus 48 × 145 mm großen Streifen gibt es
-   unter „Format“ fertige Maße (2, 3 oder 4 Platten).
-6. Deine Filamente aus der Liste wählen oder Farbe und TD-Wert selbst eintragen. TD-Werte stehen
-   zum Beispiel in HueForge. Wer mag, klickt danach unter „Schichten“ auf „Beste Einstellungen
-   finden“: Das Tool rechnet 30 Varianten für dein Bild durch und übernimmt die beste. Ob dir
-   dünn, farbtreu oder ein Mittelweg wichtiger ist, stellst du darüber ein.
-7. Auf **3MF herunterladen** klicken und die Datei im Slicer öffnen.
-
-Im Slicer lädt die 3MF als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den
-Filament-Slots 1, 2, 3 … zugeordnet. Welche Farbe in welchen Slot gehört, zeigt das Tool nach dem
-Export an. Stell 0,1 mm Schichthöhe, 0,2 mm erste Schicht und 100 % Füllung ein und druck das
-Teil flach auf dem Bett.
-
-Geprüft ist das Laden in OrcaSlicer. Creality Print hat die Datei ebenfalls mit allen vier Farben
-geslict. Andere Slicer habe ich nicht ausprobiert. Für die gibt es im Profi-Modus (Schalter oben
-in der Seitenleiste) einzelne STL-Dateien.
+![CrydLitho mit dem eingebauten Testbild: links die Einstellungen, rechts die durchleuchtete Vorschau, darunter Maße, Schichtzahl und der Querschnitt durch den Druck](docs/crydlitho.jpg)
 
 Die Vorschau zeigt, was das Rechenmodell erwartet. An einem echten Druck abgeglichen ist sie noch
 nicht, also mach zuerst einen kleinen Probedruck.
+
+## Was du brauchst
+
+- Einen aktuellen Browser (geprüft mit Chrome).
+- Einen Mehrfarbdrucker mit vier Filamenten: Weiß, Cyan, Magenta und Gelb. Grau oder Schwarz
+  kannst du zusätzlich nehmen, wenn das Bild dunkler werden soll.
+- Einen Slicer. Geprüft ist das Laden in OrcaSlicer. Creality Print hat die Datei ebenfalls mit
+  allen vier Farben geslict. Andere Slicer habe ich nicht ausprobiert; für die gibt es im
+  Profi-Modus einzelne STL-Dateien.
+- Den TD-Wert deiner Filamente. Für einige CMYK-Sets ist er schon hinterlegt (siehe
+  [Filamente](#filamente)), sonst misst du ihn mit der [TD-Treppe](#td-wert-selbst-messen).
+
+## So benutzt du es
+
+1. Auf der GitHub-Seite oben auf **Code → Download ZIP** klicken und die ZIP-Datei entpacken.
+2. Im entpackten Ordner `index.html` doppelklicken. Das Tool öffnet sich im Browser.
+3. **Bild:** Ein Foto ins Fenster ziehen oder mit Strg+V einfügen. Den Ausschnitt legst du in der
+   Vorschau fest: mit der Maus ziehen, mit dem Mausrad zoomen.
+4. **Größe:** Breite und Düse wählen. Für ein festes Format wie 100 × 100 mm „Seitenverhältnis
+   halten“ abschalten und Breite und Höhe eintragen. Für LED-Hintergrundplatten aus 48 × 145 mm
+   großen Streifen gibt es unter „Format“ fertige Maße (2, 3 oder 4 Platten).
+5. **Filamente:** Dein Set aus der Liste wählen oder Farbe und TD-Wert selbst eintragen.
+6. **Schichten:** Wer mag, klickt auf „Beste Einstellungen finden“. Das Tool rechnet 30 Varianten
+   für dein Bild durch und übernimmt die beste. Ob dir dünn, farbtreu oder ein Mittelweg wichtiger
+   ist, stellst du darüber ein.
+7. **Export:** Auf **3MF herunterladen** klicken und die Datei im Slicer öffnen.
+
+Mit den Startwerten ist das 100 mm breite Testbild 2,6 mm dick und hat 25 Schichten.
+
+## Im Slicer
+
+Die 3MF lädt als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den Filament-Slots
+1, 2, 3 … zugeordnet. Welche Farbe in welchen Slot gehört, zeigt das Tool nach dem Export an.
+
+Stell die Werte ein, die unter der Vorschau bei „Im Slicer einstellen“ stehen. Mit den Startwerten
+sind das 0,1 mm Schichthöhe, 0,2 mm erste Schicht und 100 % Füllung. Druck das Teil flach auf dem
+Bett.
+
+## Profi-Modus
+
+Der Schalter oben in der Seitenleiste blendet alle Einstellungen ein: Helligkeit, Kontrast und
+Sättigung des Bilds, Rahmen, Schichthöhen, Relief und den Export als einzelne STL-Dateien. Zwei
+Optionen machen Farbverläufe weicher:
+
+- **Feine Farbzone** druckt nur die Farbschichten mit halber Schichthöhe, das Relief bleibt normal.
+  Jede Farbstufe wird halb so groß, dafür verdoppeln sich die Filamentwechsel in der Farbzone. Der
+  Slicer braucht dafür einen Höhenbereich mit der halben Schichthöhe. Die 3MF gibt ihn für
+  OrcaSlicer und Bambu Studio mit; ob der Slicer ihn übernimmt, ist noch nicht an einem Druck
+  geprüft. Die Werte stehen unter der Vorschau, damit du ihn notfalls von Hand anlegen kannst.
+  Viele Profile für 0,4er Düsen erlauben nicht weniger als 0,08 mm Schichthöhe.
+- **Farb-Dithering** mischt Zwischentöne, indem benachbarte Farbzellen abwechseln. Das kostet
+  keine zusätzlichen Schichten, die Oberfläche wird aber etwas unruhiger.
 
 ## TD-Wert selbst messen
 
@@ -47,7 +77,8 @@ der TD-Wert.
 ## Filamente
 
 Die Liste im Tool kommt aus `data/filaments.js`. Bisher stehen dort die CMYK-Sets von eSUN, SUNLU,
-Snapmaker, Bavaria Filaments und Bambu Lab. Im Tool selbst lässt sich nichts speichern. Ein weiteres Filament kommt per Pull
+Snapmaker, Bavaria Filaments und Bambu Lab. TD-Werte für andere Filamente findest du zum Beispiel
+in HueForge. Im Tool selbst lässt sich nichts speichern. Ein weiteres Filament kommt per Pull
 Request dazu; wie das geht, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Lizenz
