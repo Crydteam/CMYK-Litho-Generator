@@ -1,2 +1,3 @@
 tests/*.3mf
 .unslop-anything/
+.claude/
