@@ -23,7 +23,7 @@
     // Schichtzahlen, die Snapmakers eigenes Lithophan-Tool für sein CMYK-Set verwendet.
     tau: 1, power: 0.8,
     width: 100, frame: 2, res: 0.25, cell: 0.8,
-    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, dither: false, fine: false,
+    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, dither: false, fine: false, cover_on: false, cover: 0.6,
   };
 
   // Feine Farbzone: halbe Schichthöhe, dafür mehr Schichten erlaubt
@@ -193,7 +193,7 @@
     if (v.auto_range > 0) range = v.auto_range;
     return {
       mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.25, cell: Math.round(v.nozzle * 20) / 10,
-      layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: false, fine: false,
+      layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, dither: false, fine: false, cover: 0.6,
     };
   }
   /** Filamentwechsel in der Farbzone: pro Schicht (Anzahl Filamente - 1), Träger ist immer dabei. */
@@ -226,12 +226,19 @@
     const F = Math.max(1, Math.min(Math.round(v.frame / res), Math.floor((Math.min(X, Yt) - 2) / 2)));
     const iw = X - 2 * F, ih = Yt - 2 * F;
     const h = v.layer;
-    const tmin = Math.max(1, Math.round(v.tmin / h)) * h;
-    const tmax = Math.max(tmin + h, Math.round(v.tmax / h) * h);
+    // Deckschicht: zusätzliches Träger-Filament zwischen Farbzone und Betrachter, damit die Farben ohne
+    // Licht nicht durchscheinen. Betrachter sieht normalerweise die Reliefseite (dann wird das Relief
+    // überall um die Deckschicht dicker), mit „Spiegeln“ die glatte Unterseite (dann die Basis).
+    // Der Helligkeitsumfang (tmax - tmin) bleibt gleich, das Licht muss nur durch mehr Material.
+    const cover = v.cover_on ? Math.max(1, Math.round(v.cover / h)) * h : 0;
+    const coverRelief = v.mirror ? 0 : cover, coverBase = v.mirror ? cover : 0;
+    const tmin = Math.max(1, Math.round(v.tmin / h)) * h + coverRelief;
+    const tmax = Math.max(tmin + h, Math.round(v.tmax / h) * h + coverRelief);
     return {
       X: X, Y: ih + 2 * F, F: F, iw: iw, ih: ih, res: res, warn: warn,
       m: Math.max(1, Math.round(v.cell / res)), h: h, hz: v.fine ? h / 2 : h, zone: Math.max(1, Math.round(v.zone)),
-      base: v.first + (Math.round(v.baseLayers) - 1) * h, baseLayers: Math.round(v.baseLayers),
+      base: v.first + (Math.round(v.baseLayers) - 1) * h + coverBase, baseLayers: Math.round(v.baseLayers) + Math.round(coverBase / h),
+      cover: cover, coverRelief: coverRelief,
       tmin: tmin, tmax: tmax,
     };
   }
@@ -374,6 +381,13 @@
         (g.hz < g.h ? ' · Höhenbereich ' + mm2(g.base) + ' bis ' + mm2(zFlat) + ' mm mit ' + mm2(g.hz) + ' mm' : '')) +
       fact('Filamente', used.map(function (f) { return '<span class="chip" style="background:' + esc(f.hex) + '"></span>' + esc(f.name); }).join(' '), 'wide');
     // Details für den Profi-Modus
+    if (g.cover > 0) {
+      // Helligkeit im Durchlicht laut Rechenmodell: dieselbe Absorption wie im Solver
+      const a = CL.absorb(state.carrier.hex, state.carrier.td, state.v.tau / 100, state.v.power);
+      const keep = Math.exp(-(0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]) * g.cover);
+      html += fact('Deckschicht', mm2(g.cover) + ' mm ' + esc(state.carrier.name) + ' zur ' + (g.coverRelief ? 'Reliefseite' : 'glatten Unterseite') +
+        ' · durchleuchtet noch etwa ' + Math.round(keep * 100) + ' % der Helligkeit (Rechenwert), Farben und Helligkeitsumfang bleiben gleich', 'wide');
+    }
     html += fact('Relief', mm(g.tmin) + ' bis ' + mm(g.tmax) + ' mm, ' + g.X + ' × ' + g.Y + ' Punkte', 'pro-only') +
       fact('Farbzellen', sol.bx + ' × ' + sol.by + ' à ' + String(Math.round(sol.m * g.res * 100) / 100).replace('.', ',') + ' mm', 'pro-only') +
       fact('Helligkeitsumfang', '1 : ' + (sol.contrast < 100 ? mm(sol.contrast) : Math.round(sol.contrast).toLocaleString('de-DE')), 'pro-only') +
@@ -520,37 +534,38 @@
   function clearAlt() { $('optAlt').textContent = ''; }
   /** Variante übernehmen: im Profi-Modus in die Felder, sonst als Vorgabe für die Automatik. */
   function applyVariant(e, pro, tmin) {
-    apply(pro ? { zone: e.zone, tmax: Math.round((tmin + e.range) * 100) / 100 } : { auto_zone: e.zone, auto_range: e.range });
+    apply(pro ? { zone: e.zone, tmax: e.tmaxField } : { auto_zone: e.zone, auto_range: e.range });
     compute();
   }
   const variantLine = function (e, tmin) {
     return e.zone + ' Schichten Farbzone, Relief bis ' + com(tmin + e.range) + ' mm · ' + de(e.thick) + ' mm dick · ca. ' + e.changes + ' Wechsel · 1 : ' + de(e.contrast);
   };
-  /** Vorschläge für alle drei Ziele unter dem Knopf; ein Klick übernimmt den jeweiligen. */
-  function showAlternatives(picks, active, pro, tmin) {
+  /**
+   * Vorschläge für alle drei Ziele unter dem Knopf, immer drei Zeilen. goal = Ziel, dessen Vorschlag gerade
+   * übernommen ist. Kommt ein anderes Ziel auf dieselbe Einstellung, steht das dabei statt eines Knopfs.
+   */
+  function showAlternatives(picks, goal, pro, tmin) {
     const box = $('optAlt');
     clearAlt();
-    // Kommen mehrere Ziele auf dieselbe Einstellung, stehen sie gemeinsam in einer Zeile
     const same = function (a, b) { return a.zone === b.zone && Math.abs(a.range - b.range) < 1e-6; };
-    picks.forEach(function (e, goal) {
-      if (picks.findIndex(function (p) { return same(p, e); }) !== goal) return;
-      const names = GOALS.filter(function (_, i) { return same(picks[i], e); });
+    picks.forEach(function (e, i) {
       const row = document.createElement('div'), text = document.createElement('div'), name = document.createElement('strong'), nums = document.createElement('span');
       row.className = 'alt';
-      name.textContent = names.join(' · ') + (names.length > 1 ? ' (gleiche Einstellung)' : '');
-      nums.textContent = variantLine(e, tmin);
+      name.textContent = GOALS[i];
+      const twin = i !== goal && same(e, picks[goal]);
+      nums.textContent = twin ? 'Gleiche Einstellung wie „' + GOALS[goal] + '“: Für dieses Bild findet das Rechenmodell hier keine andere, die besser passt.' : variantLine(e, tmin);
       text.appendChild(name); text.appendChild(nums); row.appendChild(text);
-      if (same(e, active)) {
+      if (i === goal) {
         const on = document.createElement('span');
         on.className = 'alt-on'; on.textContent = 'übernommen';
         row.appendChild(on);
-      } else {
+      } else if (!twin) {
         const b = document.createElement('button');
         b.type = 'button'; b.textContent = 'Übernehmen';
-        b.setAttribute('aria-label', names.join(' und ') + ' übernehmen');
+        b.setAttribute('aria-label', GOALS[i] + ' übernehmen');
         b.addEventListener('click', function () {
           applyVariant(e, pro, tmin);
-          showAlternatives(picks, e, pro, tmin);
+          showAlternatives(picks, i, pro, tmin);
           $('optMsg').textContent = 'Übernommen: ' + variantLine(e, tmin) + '.';
         });
         row.appendChild(b);
@@ -579,7 +594,7 @@
           carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, dither: base.dither,
         });
         return { zone: zone, range: range, err: CL.rate({ w: g.iw, h: g.ih, data: data }, sol, REF_CONTRAST), changes: countChanges(sol).changes,
-          thick: g.base + zone * g.hz + g.tmin + range, contrast: sol.contrast };
+          thick: g.base + zone * g.hz + g.tmin + range, contrast: sol.contrast, tmaxField: Math.round((g.tmin - g.coverRelief + range) * 100) / 100 };
       };
       const score = function (e, goal) { return e.err + GOAL_W[goal][0] * e.thick + GOAL_W[goal][1] * e.changes; };
       // Eine Variante unter 1 : 4 gewinnt nur, wenn keine andere darüber liegt
@@ -591,7 +606,8 @@
       const ranges = [];
       for (let r = 0.8; r <= 3.0001; r += 0.2) { const q = Math.round(Math.round(r / gC.h) * gC.h * 1000) / 1000; if (q > 0 && ranges.indexOf(q) < 0) ranges.push(q); }
       const total = zones.length * ranges.length, table = [];
-      for (const z of zones) for (const r of ranges) {
+      // Relief außen, Schichtzahl innen: so wechseln schnelle und langsame Varianten ab und der Fortschritt läuft gleichmäßig
+      for (const r of ranges) for (const z of zones) {
         table.push(evaluate(gC, dataC, z, r));
         msg.textContent = 'Rechne Variante ' + table.length + ' von ' + total + ' …';
         await new Promise(function (res) { setTimeout(res, 0); });
@@ -621,7 +637,7 @@
         ', Farbabweichung ' + pct(best) + (best === before ? '' : ' (vorher ' + pct(before) + ')') + '. ' + total +
         ' Varianten gerechnet. Die Abweichung ist ein Rechenwert des Farbmodells (kleiner = näher am Bild), kein Messwert.';
       const picks = GOALS.map(function (_, i) { return i === goal ? best : pickFor(i); });
-      showAlternatives(picks, best, v.pro, gF.tmin);
+      showAlternatives(picks, goal, v.pro, gF.tmin);
     } catch (e) {
       msg.textContent = 'Optimierung fehlgeschlagen: ' + e.message;
     } finally {

@@ -23,6 +23,14 @@ const band = (f, n) => Object.assign({ n }, f);
 const P = { carrier: fil.white, bands: [band(fil.cyan, 4), band(fil.magenta, 4), band(fil.yellow, 4)], tau: 0.01, k: 3, h: 0.1, tmin: 0.2, tmax: 2.0, m: 4, dither: true };
 const sol = CL.solve({ w, h, data }, P);
 
+// Schneller Weg für farbneutrale Träger wählt dieselben Kombinationen wie der allgemeine
+for (const dither of [false, true]) {
+  const a = CL.solve({ w, h, data }, Object.assign({}, P, { dither })), b = CL.solve({ w, h, data }, Object.assign({}, P, { dither, exact: true }));
+  let diff = 0, cells = 0, maxRelief = 0;
+  a.counts.forEach((c, i) => c.forEach((v, j) => { cells++; if (v !== b.counts[i][j]) diff++; }));
+  a.relief.forEach((v, j) => { maxRelief = Math.max(maxRelief, Math.abs(v - b.relief[j])); });
+  ok(diff <= cells * 0.01 && maxRelief < 0.11, 'Solver: schneller Weg wie allgemeiner' + (dither ? ' (Dithering)' : '') + ', ' + diff + ' von ' + cells + ' Zellwerten anders');
+}
 // Bewertung für die Optimierung: endlich, und ein flaues Relief schneidet schlechter ab als ein ausreichendes
 {
   const flat = CL.solve({ w, h, data }, Object.assign({}, P, { tmax: 0.6, dither: false })), deep = CL.solve({ w, h, data }, Object.assign({}, P, { tmax: 2.4, dither: false }));

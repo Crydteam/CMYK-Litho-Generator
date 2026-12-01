@@ -102,6 +102,9 @@
     <section>
       <h2><span class="step"></span> Schichten</h2>
       <p class="hint simple-only">Schichten und Relief legt das Tool im Anfänger-Modus selbst fest. Die Optimierung passt beides an dein Bild an.</p>
+      <div class="checkrow"><label class="check"><input type="checkbox" id="cover_on" autocomplete="off" data-p="cover_on"> Farben ohne Licht verdecken</label><button type="button" class="q" aria-expanded="false" aria-controls="h_cover" aria-label="Erklärung: Farben ohne Licht verdecken">?</button></div>
+      <p class="hint tip" id="h_cover" hidden>Legt eine zusätzliche Schicht aus dem Träger-Filament zwischen Farbzone und Betrachter, damit die Farben ohne Licht nicht durchscheinen. Durchleuchtet bleiben Farben und Helligkeitsumfang gleich. Das ganze Bild wird aber dunkler, weil das Licht durch mehr Material muss; wie viel, steht unter der Vorschau. Das gleichst du mit einer helleren Lampe aus. Wie dick die Schicht sein muss, hängt vom Filament ab und ist nicht an einem Druck geprüft. Sie liegt auf der Seite, die zum Betrachter zeigt: normalerweise die Reliefseite, mit „Spiegeln“ die glatte Unterseite.</p>
+      <div class="row pro-only"><span class="lab"><label for="cover">Deckschicht</label></span><input type="number" id="cover" autocomplete="off" data-p="cover" min="0.2" max="2" step="0.1"><span class="unit">mm</span></div>
       <div class="pro-only">
       <div class="row"><span class="lab"><label for="layer">Schichthöhe</label></span><input type="number" id="layer" autocomplete="off" data-p="layer" min="0.04" max="0.3" step="0.01"><span class="unit">mm</span></div>
       <div class="row"><span class="lab"><label for="first">Erste Schicht</label></span><input type="number" id="first" autocomplete="off" data-p="first" min="0.04" max="0.4" step="0.01"><span class="unit">mm</span></div>
