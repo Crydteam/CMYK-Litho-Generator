@@ -12,11 +12,12 @@ Du brauchst einen aktuellen Browser (geprüft mit Chrome) und einen Mehrfarbdruc
 3. Ein Foto ins Fenster ziehen oder mit Strg+V einfügen.
 4. Den Ausschnitt festlegen: Vorschau mit der Maus ziehen, mit dem Mausrad zoomen. Für ein festes
    Format wie 100 × 100 mm „Seitenverhältnis halten“ abschalten und Breite und Höhe eintragen.
-5. Deine Filamente aus der Liste wählen oder Farbe und TD-Wert selbst eintragen. TD-Werte stehen
-   zum Beispiel in HueForge.
-6. Breite und Düse wählen. Wer mag, klickt danach auf „Beste Einstellungen finden“: Das Tool
-   rechnet 30 Varianten für dein Bild durch und übernimmt die beste. Ob dir dünn, farbtreu oder
-   ein Mittelweg wichtiger ist, stellst du darüber ein.
+5. Breite und Düse wählen. Für LED-Hintergrundplatten aus 48 × 145 mm großen Streifen gibt es
+   unter „Format“ fertige Maße (2, 3 oder 4 Platten).
+6. Deine Filamente aus der Liste wählen oder Farbe und TD-Wert selbst eintragen. TD-Werte stehen
+   zum Beispiel in HueForge. Wer mag, klickt danach unter „Schichten“ auf „Beste Einstellungen
+   finden“: Das Tool rechnet 30 Varianten für dein Bild durch und übernimmt die beste. Ob dir
+   dünn, farbtreu oder ein Mittelweg wichtiger ist, stellst du darüber ein.
 7. Auf **3MF herunterladen** klicken und die Datei im Slicer öffnen.
 
 Im Slicer lädt die 3MF als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den

@@ -27,15 +27,40 @@
         <strong>Bild hierher ziehen</strong> oder klicken
         <small id="fileName">Aktuell: Testbild</small>
       </label>
-      <div class="row"><span class="lab"><label for="zoom">Zoom</label></span><input type="range" id="zoom" autocomplete="off" data-p="zoom" min="1" max="4" step="0.05"><output></output></div>
+      <div class="row"><span class="lab"><label for="zoom">Zoom</label><button type="button" class="rst" data-reset="zoom" aria-label="Zoom zurücksetzen" title="Zurücksetzen" hidden>↺</button></span><input type="range" id="zoom" autocomplete="off" data-p="zoom" min="1" max="4" step="0.05"><output></output></div>
       <div class="row"><span class="lab"><label for="rot">Drehen</label></span><input type="number" id="rot" autocomplete="off" data-p="rot" min="-180" max="180" step="1"><span class="unit">°</span></div>
       <input type="number" class="hidden" id="offX" autocomplete="off" data-p="offX" min="-1" max="1" step="any" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="offY" autocomplete="off" data-p="offY" min="-1" max="1" step="any" aria-hidden="true" tabindex="-1">
       <button id="fit" class="link" type="button">Ganzes Bild zeigen</button>
       <div class="checkrow pro-only"><label class="check"><input type="checkbox" autocomplete="off" data-p="mirror"> Spiegeln</label><button type="button" class="q" aria-expanded="false" aria-controls="h_mirror" aria-label="Erklärung: Spiegeln">?</button></div>
       <p class="hint tip pro-only" id="h_mirror" hidden>Einschalten, wenn später die glatte Unterseite zum Betrachter zeigt.</p>
-      <div class="row pro-only"><span class="lab"><label for="ev">Helligkeit</label></span><input type="range" id="ev" autocomplete="off" data-p="ev" min="-1.5" max="1.5" step="0.05"><output></output></div>
-      <div class="row pro-only"><span class="lab"><label for="contrast">Kontrast</label></span><input type="range" id="contrast" autocomplete="off" data-p="contrast" min="0.5" max="1.6" step="0.05"><output></output></div>
-      <div class="row pro-only"><span class="lab"><label for="sat">Sättigung</label></span><input type="range" id="sat" autocomplete="off" data-p="sat" min="0" max="2" step="0.05"><output></output></div>
+      <div class="row pro-only"><span class="lab"><label for="ev">Helligkeit</label><button type="button" class="rst" data-reset="ev" aria-label="Helligkeit zurücksetzen" title="Zurücksetzen" hidden>↺</button></span><input type="range" id="ev" autocomplete="off" data-p="ev" min="-1.5" max="1.5" step="0.05"><output></output></div>
+      <div class="row pro-only"><span class="lab"><label for="contrast">Kontrast</label><button type="button" class="rst" data-reset="contrast" aria-label="Kontrast zurücksetzen" title="Zurücksetzen" hidden>↺</button></span><input type="range" id="contrast" autocomplete="off" data-p="contrast" min="0.5" max="1.6" step="0.05"><output></output></div>
+      <div class="row pro-only"><span class="lab"><label for="sat">Sättigung</label><button type="button" class="rst" data-reset="sat" aria-label="Sättigung zurücksetzen" title="Zurücksetzen" hidden>↺</button></span><input type="range" id="sat" autocomplete="off" data-p="sat" min="0" max="2" step="0.05"><output></output></div>
+    </section>
+
+    <section>
+      <h2><span class="step"></span> Größe</h2>
+      <div class="row"><span class="lab"><label for="format">Format</label><button type="button" class="q" aria-expanded="false" aria-controls="h_format" aria-label="Erklärung: Format">?</button></span><select id="format" class="span2" autocomplete="off">
+        <option value="">Frei</option>
+        <optgroup label="LED-Platten 48 × 145 mm">
+          <option value="145x96">145 × 96 mm (2 quer)</option>
+          <option value="96x145">96 × 145 mm (2 hoch)</option>
+          <option value="144x145">144 × 145 mm (3 Platten)</option>
+          <option value="192x145">192 × 145 mm (4 quer)</option>
+          <option value="145x192">145 × 192 mm (4 hoch)</option>
+        </optgroup>
+      </select></div>
+      <p class="hint tip" id="h_format" hidden>Feste Maße für LED-Hintergrundplatten, die aus Streifen von 48 × 145 mm zusammengesteckt werden: 2 Platten ergeben 3:2, 3 Platten 1:1, 4 Platten 4:3. Die Maße sind die der leuchtenden Fläche und gelten für das ganze Teil samt Rand. Das Bild wird auf das Format zugeschnitten; den Ausschnitt verschiebst du in der Vorschau. Braucht dein Rahmen ein anderes Außenmaß, trag Breite und Höhe von Hand ein.</p>
+      <div class="row"><span class="lab"><label for="width">Breite</label></span><input type="number" id="width" autocomplete="off" data-p="width" min="20" max="400" step="1"><span class="unit">mm</span></div>
+      <div class="row"><span class="lab"><label for="height">Höhe</label></span><input type="number" id="height" autocomplete="off" data-p="height" min="20" max="400" step="0.1"><span class="unit">mm</span></div>
+      <div class="checkrow"><label class="check"><input type="checkbox" id="lock" autocomplete="off" data-p="lock"> Seitenverhältnis halten</label><button type="button" class="q" aria-expanded="false" aria-controls="h_lock" aria-label="Erklärung: Seitenverhältnis">?</button></div>
+      <p class="hint tip" id="h_lock" hidden>Ausgeschaltet lassen sich Breite und Höhe frei eintragen; das Bild wird dann passend zugeschnitten.</p>
+      <div class="row"><span class="lab"><label for="nozzle">Düse</label><button type="button" class="q" aria-expanded="false" aria-controls="h_nozzle" aria-label="Erklärung: Düse">?</button></span><select id="nozzle" autocomplete="off" data-p="nozzle"><option value="0.2">0,2</option><option value="0.4">0,4</option><option value="0.6">0,6</option><option value="0.8">0,8</option></select><span class="unit">mm</span></div>
+      <p class="hint tip" id="h_nozzle" hidden>Die Düse bestimmt die Größe der Farbzellen (doppelter Düsendurchmesser). Im Anfänger-Modus legt das Tool Schichten, Relief und Farbzellen selbst fest; die Werte stehen unter der Vorschau.</p>
+      <div class="row pro-only"><span class="lab"><label for="frame">Rahmen</label></span><input type="number" id="frame" autocomplete="off" data-p="frame" min="0.8" max="30" step="0.2"><span class="unit">mm</span></div>
+      <div class="row pro-only"><span class="lab"><label for="res">Auflösung Relief</label></span><input type="number" id="res" autocomplete="off" data-p="res" min="0.1" max="1" step="0.05"><span class="unit">mm/px</span></div>
+      <div class="row pro-only"><span class="lab"><label for="cell">Farbzelle</label><button type="button" class="q" aria-expanded="false" aria-controls="h_cell" aria-label="Erklärung: Farbzelle">?</button></span><input type="number" id="cell" autocomplete="off" data-p="cell" min="0.2" max="4" step="0.1"><span class="unit">mm</span></div>
+      <p class="hint tip pro-only" id="h_cell" hidden>Kantenlänge einer Farbzelle. Das Zwei- bis Dreifache der Linienbreite druckt sich gut. Die Helligkeit wird feiner aufgelöst als die Farbe.</p>
     </section>
 
     <section>
@@ -75,27 +100,9 @@
     </section>
 
     <section>
-      <h2><span class="step"></span> Größe</h2>
-      <div class="row"><span class="lab"><label for="width">Breite</label></span><input type="number" id="width" autocomplete="off" data-p="width" min="20" max="400" step="1"><span class="unit">mm</span></div>
-      <div class="row"><span class="lab"><label for="height">Höhe</label></span><input type="number" id="height" autocomplete="off" data-p="height" min="20" max="400" step="0.1"><span class="unit">mm</span></div>
-      <div class="checkrow"><label class="check"><input type="checkbox" id="lock" autocomplete="off" data-p="lock"> Seitenverhältnis halten</label><button type="button" class="q" aria-expanded="false" aria-controls="h_lock" aria-label="Erklärung: Seitenverhältnis">?</button></div>
-      <p class="hint tip" id="h_lock" hidden>Ausgeschaltet lassen sich Breite und Höhe frei eintragen; das Bild wird dann passend zugeschnitten.</p>
-      <div class="row"><span class="lab"><label for="nozzle">Düse</label><button type="button" class="q" aria-expanded="false" aria-controls="h_nozzle" aria-label="Erklärung: Düse">?</button></span><select id="nozzle" autocomplete="off" data-p="nozzle"><option value="0.2">0,2</option><option value="0.4">0,4</option><option value="0.6">0,6</option><option value="0.8">0,8</option></select><span class="unit">mm</span></div>
-      <p class="hint tip" id="h_nozzle" hidden>Die Düse bestimmt die Größe der Farbzellen (doppelter Düsendurchmesser). Im Anfänger-Modus legt das Tool Schichten, Relief und Farbzellen selbst fest; die Werte stehen unter der Vorschau.</p>
-      <div class="row pro-only"><span class="lab"><label for="frame">Rahmen</label></span><input type="number" id="frame" autocomplete="off" data-p="frame" min="0.8" max="30" step="0.2"><span class="unit">mm</span></div>
-      <div class="row pro-only"><span class="lab"><label for="res">Auflösung Relief</label></span><input type="number" id="res" autocomplete="off" data-p="res" min="0.1" max="1" step="0.05"><span class="unit">mm/px</span></div>
-      <div class="row pro-only"><span class="lab"><label for="cell">Farbzelle</label><button type="button" class="q" aria-expanded="false" aria-controls="h_cell" aria-label="Erklärung: Farbzelle">?</button></span><input type="number" id="cell" autocomplete="off" data-p="cell" min="0.2" max="4" step="0.1"><span class="unit">mm</span></div>
-      <p class="hint tip pro-only" id="h_cell" hidden>Kantenlänge einer Farbzelle. Das Zwei- bis Dreifache der Linienbreite druckt sich gut. Die Helligkeit wird feiner aufgelöst als die Farbe.</p>
-      <h3>Automatisch optimieren <button type="button" class="q" aria-expanded="false" aria-controls="h_opt" aria-label="Erklärung: Automatisch optimieren">?</button></h3>
-      <p class="hint tip" id="h_opt" hidden>Rechnet für dieses Bild 30 Varianten durch (Schichten der Farbzone und Reliefdicke) und übernimmt die beste für das gewählte Ziel. Bewertet werden Farbabweichung, Helligkeitsumfang, Dicke und Filamentwechsel. Bei einem neuen Bild oder anderen Filamenten wird das Ergebnis zurückgesetzt.</p>
-      <div class="row"><span class="lab"><label for="goal">Ziel</label></span><select id="goal" class="span2" autocomplete="off" data-p="goal"><option value="0">Ausgewogen</option><option value="1">Möglichst dünn und schnell</option><option value="2">Möglichst farbtreu</option></select></div>
-      <button id="optimise" class="wide" type="button">Beste Einstellungen finden</button>
-      <p class="hint" id="optMsg" role="status"></p>
-      <input type="number" class="hidden" id="auto_zone" autocomplete="off" data-p="auto_zone" min="0" max="10" step="1" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="auto_range" autocomplete="off" data-p="auto_range" min="0" max="6" step="any" aria-hidden="true" tabindex="-1">
-    </section>
-
-    <section class="pro-only">
       <h2><span class="step"></span> Schichten</h2>
+      <p class="hint simple-only">Schichten und Relief legt das Tool im Anfänger-Modus selbst fest. Die Optimierung passt beides an dein Bild an.</p>
+      <div class="pro-only">
       <div class="row"><span class="lab"><label for="layer">Schichthöhe</label></span><input type="number" id="layer" autocomplete="off" data-p="layer" min="0.04" max="0.3" step="0.01"><span class="unit">mm</span></div>
       <div class="row"><span class="lab"><label for="first">Erste Schicht</label></span><input type="number" id="first" autocomplete="off" data-p="first" min="0.04" max="0.4" step="0.01"><span class="unit">mm</span></div>
       <div class="row"><span class="lab"><label for="baseLayers">Basis</label></span><input type="number" id="baseLayers" autocomplete="off" data-p="baseLayers" min="1" max="10" step="1"><span class="unit">Schichten</span></div>
@@ -106,28 +113,34 @@
       <p class="hint tip" id="h_tmax" hidden>Dickste Stelle des Reliefs über der Farbzone. Jede Schicht ist eine Helligkeitsstufe, mehr Dicke gibt also dunkleres Schwarz und feinere Abstufung.</p>
       <div class="checkrow"><label class="check"><input type="checkbox" autocomplete="off" data-p="dither"> Farb-Dithering</label><button type="button" class="q" aria-expanded="false" aria-controls="h_dither" aria-label="Erklärung: Farb-Dithering">?</button></div>
       <p class="hint tip" id="h_dither" hidden>Mischt Zwischentöne, indem benachbarte Zellen abwechseln. Die Farben stufen feiner ab, die Oberfläche wird dafür unruhiger.</p>
+      </div>
+      <h3>Automatisch optimieren <button type="button" class="q" aria-expanded="false" aria-controls="h_opt" aria-label="Erklärung: Automatisch optimieren">?</button></h3>
+      <p class="hint tip" id="h_opt" hidden>Rechnet für dieses Bild 30 Varianten durch (Schichten der Farbzone und Reliefdicke) und übernimmt die beste für das gewählte Ziel. Bewertet werden Farbabweichung, Helligkeitsumfang, Dicke und Filamentwechsel. Bei einem neuen Bild oder anderen Filamenten wird das Ergebnis zurückgesetzt.<span class="pro-only"> Im Profi-Modus überschreibt die Optimierung die Felder „Farbzone“ und „Relief max.“ direkt hierüber.</span></p>
+      <div class="row"><span class="lab"><label for="goal">Ziel</label></span><select id="goal" class="span2" autocomplete="off" data-p="goal"><option value="0">Ausgewogen</option><option value="1">Möglichst dünn und schnell</option><option value="2">Möglichst farbtreu</option></select></div>
+      <button id="optimise" class="wide" type="button">Beste Einstellungen finden</button>
+      <p class="hint" id="optMsg" role="status"></p>
+      <input type="number" class="hidden" id="auto_zone" autocomplete="off" data-p="auto_zone" min="0" max="10" step="1" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="auto_range" autocomplete="off" data-p="auto_range" min="0" max="6" step="any" aria-hidden="true" tabindex="-1">
     </section>
-
-    <section>
+    <section id="exportBox">
       <h2><span class="step"></span> Export <button type="button" class="q" aria-expanded="false" aria-controls="h_export" aria-label="Erklärung: Export">?</button></h2>
       <p class="hint tip" id="h_export" hidden>Die 3MF lädt in OrcaSlicer als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den Filament-Slots zugeordnet; die Reihenfolge steht nach dem Export hier. Im Slicer Schichthöhe und erste Schicht so einstellen, wie unter der Vorschau angegeben, mit 100 % Füllung.</p>
       <button id="export3mf" class="primary">3MF herunterladen</button>
       <button id="exportZip" class="wide pro-only">Einzelne STL-Dateien (.zip)</button>
       <p id="exportMsg" class="hint" role="status"></p>
-      <button id="reset" class="link">Einstellungen zurücksetzen</button>
     </section>
+    <div class="panelfoot"><button id="reset" class="link" type="button">Einstellungen zurücksetzen</button></div>
   </aside>
 
   <div id="stage">
-    <nav id="views" role="tablist">
-      <button data-view="sim" class="on">Vorschau (durchleuchtet)</button>
-      <button data-view="orig">Original</button>
-      <button data-view="cyan">Cyan</button>
-      <button data-view="magenta">Magenta</button>
-      <button data-view="yellow">Gelb</button>
-      <button data-view="relief">Dicke</button>
-    </nav>
-    <div id="canvasWrap"><canvas id="view"></canvas></div>
+    <div id="views" role="group" aria-label="Ansicht">
+      <button type="button" data-view="sim" class="on" aria-pressed="true">Vorschau (durchleuchtet)</button>
+      <button type="button" data-view="orig" aria-pressed="false">Original</button>
+      <button type="button" data-view="cyan" aria-pressed="false"><span class="chip"></span>Cyan</button>
+      <button type="button" data-view="magenta" aria-pressed="false"><span class="chip"></span>Magenta</button>
+      <button type="button" data-view="yellow" aria-pressed="false"><span class="chip"></span>Gelb</button>
+      <button type="button" data-view="relief" aria-pressed="false">Dicke</button>
+    </div>
+    <div id="canvasWrap"><canvas id="view" role="img" aria-label="Vorschau des Lithophans. Ausschnitt mit der Maus ziehen, mit dem Mausrad zoomen."></canvas></div>
     <div id="info"></div>
   </div>
 </main>

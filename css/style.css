@@ -1,6 +1,9 @@
 :root {
-  --bg: #15171b; --panel: #1e2127; --line: #2f343d; --text: #e8eaed; --dim: #9aa1ac;
-  --accent: #4cc2ff; --field: #12141a;
+  /* Werkbank: warme, neutrale Grautöne. Bühne: fast schwarz, dort leuchtet nur die Vorschau.
+     Akzent ist das warme Weiß der Lampe hinter dem Druck; bunt sind allein die Filamente. */
+  --bg: #161514; --panel: #1d1c1a; --line: #33312d; --text: #edeae4; --dim: #a5a097;
+  --accent: #ffdca8; --on-accent: #2b1d06; --field: #121110; --stage: #0b0a09; --btn: #2a2825; --warn: #ff9f5a;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -10,7 +13,7 @@ h1 { font-size: 18px; margin: 0; letter-spacing: .3px; }
 .sub { color: var(--dim); font-size: 13px; }
 main { flex: 1; display: flex; min-height: 0; }
 
-#panel { width: 350px; flex: none; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); }
+#panel { width: 350px; flex: none; overflow-y: auto; scrollbar-color: #4b4843 transparent; background: var(--panel); border-right: 1px solid var(--line); }
 section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
 h2 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
 .hidden { display: none; }
@@ -19,11 +22,21 @@ h2 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap:
 .lab.stacked { margin: 8px 0 4px; }
 .checkrow { display: flex; align-items: center; gap: 6px; }
 .checkrow .check { margin: 8px 0; }
-.q { width: 17px; height: 17px; flex: none; padding: 0; border-radius: 50%; font-size: 11px; font-weight: 700; line-height: 1; color: var(--dim); background: none; border: 1px solid var(--line); }
-.q:hover, .q[aria-expanded="true"] { color: #06202e; background: var(--accent); border-color: var(--accent); }
-h2 .q, h3 .q { margin-left: 2px; text-transform: none; letter-spacing: 0; }
+.q, .rst { position: relative; width: 17px; height: 17px; flex: none; padding: 0; border-radius: 50%; font-size: 11px; font-weight: 700; line-height: 1; color: var(--dim); background: none; border: 1px solid var(--line); }
+/* Trefferfläche 27 px, ohne dass der Kreis größer aussieht */
+.q::after, .rst::after { content: ""; position: absolute; inset: -5px; }
+.q:hover, .rst:hover, .q[aria-expanded="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+h2 .q, h3 .q { margin-left: 2px; }
+/* Regler zurücksetzen: erscheint nur, wenn der Wert vom Startwert abweicht */
+.rst { font-size: 12px; font-weight: 400; }
+.rst[hidden] { display: none; }
 .tip { background: var(--field); border-left: 2px solid var(--accent); border-radius: 0 5px 5px 0; padding: 7px 9px; margin: 4px 0 10px; color: var(--text); }
-#fit { display: block; margin: 4px 0 2px; }
+#fit { display: block; margin: 0; }
+/* Export bleibt am unteren Rand der Seitenleiste stehen; Zurücksetzen liegt darunter, weg vom Download */
+#exportBox { position: sticky; bottom: 0; z-index: 1; background: var(--panel); border-bottom: none; box-shadow: 0 -1px 0 var(--line); }
+#exportBox h2 { margin-bottom: 8px; }
+#exportMsg:empty { display: none; }
+.panelfoot { padding: 8px 16px 12px; border-top: 1px solid var(--line); }
 .tdbox { margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 .tdbox summary { color: var(--text); }
 .tdbox[open] summary { margin-bottom: 6px; }
@@ -36,18 +49,18 @@ body.pro .simple-only { display: none !important; }
 .modebar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; font-weight: 600; }
 .modebar span { color: var(--dim); }
 body:not(.pro) .modebar .m-simple, body.pro .modebar .m-pro { color: var(--text); }
-.switch { appearance: none; -webkit-appearance: none; width: 42px; height: 22px; border-radius: 11px; background: #3a404b; border: 1px solid var(--line); position: relative; cursor: pointer; margin: 0; transition: background .15s; }
+.switch { appearance: none; -webkit-appearance: none; width: 42px; height: 22px; border-radius: 11px; background: #3d3a35; border: 1px solid var(--line); position: relative; cursor: pointer; margin: 0; transition: background .15s; }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform .15s; }
 .switch:checked { background: var(--accent); border-color: var(--accent); }
-.switch:checked::after { transform: translateX(20px); background: #06202e; }
+.switch:checked::after { transform: translateX(20px); background: var(--on-accent); }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 select { width: 100%; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 7px; font: inherit; }
-.step { width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #06202e; font-size: 12px; display: inline-grid; place-items: center; }
+.step { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--dim); color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; display: inline-grid; place-items: center; }
 .hint { color: var(--dim); font-size: 12px; margin: 6px 0 8px; }
 small { color: var(--dim); }
 
 #drop { display: block; border: 1.5px dashed var(--line); border-radius: 8px; padding: 14px; text-align: center; cursor: pointer; margin-bottom: 10px; }
-#drop:hover, #drop.over { border-color: var(--accent); background: #4cc2ff12; }
+#drop:hover, #drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 #drop input { position: absolute; opacity: 0; pointer-events: none; }
 #drop small { display: block; margin-top: 4px; word-break: break-all; }
 
@@ -55,7 +68,7 @@ small { color: var(--dim); }
 .row input[type=range] { grid-column: 2 / 3; width: 100%; accent-color: var(--accent); }
 .row output, .unit { color: var(--dim); font-size: 12px; }
 input[type=number], input[type=text] { width: 100%; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 5px 7px; font: inherit; }
-input:focus-visible, button:focus-visible, #drop:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+input:focus-visible, select:focus-visible, summary:focus-visible, button:focus-visible, #drop:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
 .check { display: flex; gap: 8px; align-items: baseline; margin: 8px 0; cursor: pointer; }
 .check input { accent-color: var(--accent); }
 
@@ -65,40 +78,64 @@ input:focus-visible, button:focus-visible, #drop:focus-within { outline: 2px sol
 .fil select { min-width: 0; }
 code { font-size: 11.5px; background: var(--field); padding: 1px 4px; border-radius: 3px; }
 input[type=color] { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; cursor: pointer; }
-.fil input[type=checkbox] { accent-color: var(--accent); margin: 0; }
-h3 { display: flex; align-items: center; gap: 4px; font-size: 12.5px; margin: 12px 0 2px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+.fil input[type=checkbox] { accent-color: var(--accent); margin: 0; width: 16px; height: 16px; }
+h3 { display: flex; align-items: center; gap: 4px; font-size: 12.5px; margin: 12px 0 2px; color: var(--dim); font-weight: 600; }
 details { margin-top: 8px; }
 summary { cursor: pointer; color: var(--dim); font-size: 13px; }
 
-button { font: inherit; color: var(--text); background: #2a2f38; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; cursor: pointer; }
+button { font: inherit; color: var(--text); background: var(--btn); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: wait; }
-button.primary { width: 100%; background: var(--accent); color: #06202e; border-color: var(--accent); font-weight: 600; padding: 10px; }
-button.link { background: none; border: none; color: var(--dim); padding: 0; text-decoration: underline; font-size: 12px; }
+button.primary { width: 100%; background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; padding: 10px; }
+button.link { background: none; border: none; color: var(--dim); padding: 4px 0; text-decoration: underline; font-size: 12px; }
 button.wide { width: 100%; margin-top: 8px; }
 
-#stage { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-#views { display: flex; gap: 4px; padding: 10px 14px 0; flex-wrap: wrap; }
-#views button { background: none; border-color: transparent; color: var(--dim); }
-#views button.on { color: var(--text); background: var(--panel); border-color: var(--line); }
-#canvasWrap { flex: 1; min-height: 0; position: relative; background: #0b0c0f; margin: 10px 14px; border-radius: 8px; overflow: hidden; }
+#stage { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--stage); }
+#views { display: flex; gap: 2px 18px; padding: 8px 18px 0; flex-wrap: wrap; }
+#views button { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 7px 1px; color: var(--dim); }
+#views button:hover { color: var(--text); border-bottom-color: var(--line); }
+#views button.on { color: var(--text); border-bottom-color: var(--accent); }
+#views .chip { margin: 0 6px 0 0; }
+#canvasWrap { flex: 1; min-height: 0; position: relative; background: var(--stage); margin: 6px 4px; overflow: hidden; }
 #view { position: absolute; left: 16px; top: 16px; width: calc(100% - 32px); height: calc(100% - 32px); object-fit: contain; cursor: grab; touch-action: none; }
 #view.dragging { cursor: grabbing; }
-#info { padding: 0 14px 12px; display: flex; flex-wrap: wrap; gap: 8px 26px; color: var(--dim); font-size: 12.5px; }
+#info { padding: 0 18px 14px; display: flex; flex-wrap: wrap; gap: 8px 26px; color: var(--dim); font-size: 12.5px; }
 #info b { color: var(--text); font-weight: 600; }
 #info .fact { display: grid; gap: 1px; }
-#info .fact small { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+#info .fact small { font-size: 11.5px; }
 #info .fact.wide { flex-basis: 100%; }
 #info .fact .chip { margin-left: 0; }
 #info .fact b .chip:not(:first-child) { margin-left: 10px; }
 #info .plan { color: var(--text); }
-#info .plan small { text-transform: none; letter-spacing: 0; font-size: 11.5px; color: var(--dim); }
+#info .plan small { font-size: 11.5px; color: var(--dim); }
 #info .plan .chip:not(:first-child) { margin-left: 8px; }
-#info .warn { color: #ffcf6b; flex-basis: 100%; }
+#info .warn { color: var(--warn); flex-basis: 100%; }
+/* Querschnitt durch die Bildmitte: Basis, Farbzone, Relief in den Filamentfarben, auf dem Druckbett */
+#info .cut { display: block; width: 100%; max-width: 720px; height: 48px; margin-top: 3px; border-bottom: 1px solid var(--dim); shape-rendering: crispEdges; }
 .chip { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; border: 1px solid #0006; vertical-align: -1px; }
 
+/* Schmal: Ansichtswahl und Vorschau bleiben oben stehen, Angaben und Einstellungen scrollen darunter.
+   Die Vorschau hat eine eigene Höhe, damit lange Angaben sie nicht zusammendrücken. */
 @media (max-width: 800px) {
   main { flex-direction: column; overflow-y: auto; }
   #panel { width: 100%; overflow: visible; border-right: none; }
-  #stage { order: -1; flex: none; height: 60vh; position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .modebar { position: static; }
+  #stage { display: contents; }
+  #views { order: -3; flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; height: 54px; padding: 8px 18px 10px; position: sticky; top: 0; z-index: 2; background: var(--stage); }
+  #views button { flex: none; }
+  /* Verlauf am rechten Rand zeigt, dass die Leiste weiterläuft */
+  #views::after { content: ""; flex: none; position: sticky; right: -18px; width: 36px; margin-left: -8px; align-self: stretch; background: linear-gradient(to right, transparent, var(--stage)); pointer-events: none; }
+  #view { left: 8px; top: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
+  #canvasWrap { order: -2; flex: none; height: clamp(150px, 38vh, 420px); margin: 0; border-radius: 0; position: sticky; top: 54px; z-index: 1; }
+  #info { order: -1; flex: none; padding-top: 10px; background: var(--stage); border-bottom: 1px solid var(--line); }
+  /* ab 16 px zoomt iOS beim Antippen nicht in das Feld */
+  input[type=number], input[type=text], select { font-size: 16px; }
+}
+/* Niedrige, schmale Fenster: oben steht schon die Vorschau, für beides reicht die Höhe nicht */
+@media (max-width: 800px) and (max-height: 699px) {
+  #exportBox { position: static; }
+}
+@media (max-width: 800px) and (max-height: 480px) {
+  #views { position: static; }
+  #canvasWrap { position: relative; top: auto; height: 70vh; }
 }
