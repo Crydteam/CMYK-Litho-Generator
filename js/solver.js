@@ -34,16 +34,20 @@
     }
     const nc = list.length / nb, digits = Uint8Array.from(list);
     const cand = new Float32Array(nc * 3), candY = new Float32Array(nc);
+    // candKey: darkening by the key filaments alone, as log(brightness without them / brightness with them)
+    const candKey = new Float32Array(nc), isKey = p.bands.map(function (b) { return !!b.key; });
     let neutralMin = 1; // darkest approximately neutral combination
     for (let k = 0; k < nc; k++) {
-      let s0 = 0, s1 = 0, s2 = 0;
+      let s0 = 0, s1 = 0, s2 = 0, c0 = 0, c1 = 0, c2 = 0, keyed = false;
       for (let b = 0; b < nb; b++) {
         const n = digits[k * nb + b];
         s0 += n * (aF[b][0] - aW[0]); s1 += n * (aF[b][1] - aW[1]); s2 += n * (aF[b][2] - aW[2]);
+        if (isKey[b]) { if (n) keyed = true; } else { c0 += n * (aF[b][0] - aW[0]); c1 += n * (aF[b][1] - aW[1]); c2 += n * (aF[b][2] - aW[2]); }
       }
       const r = Math.exp(-p.h * s0), g = Math.exp(-p.h * s1), bl = Math.exp(-p.h * s2);
       cand[k * 3] = r; cand[k * 3 + 1] = g; cand[k * 3 + 2] = bl;
       candY[k] = LR * r + LG * g + LB * bl;
+      if (keyed) candKey[k] = Math.log((LR * Math.exp(-p.h * c0) + LG * Math.exp(-p.h * c1) + LB * Math.exp(-p.h * c2)) / candY[k]);
       const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
       const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl);
       const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
@@ -54,7 +58,7 @@
     // The color zone may at most quadruple the tonal range. Very dense filaments
     // (tiny TD) would otherwise stretch the whole image to a range that only they reach.
     neutralMin = Math.max(neutralMin, 0.25);
-    return { aW: aW, nb: nb, nc: nc, digits: digits, cand: cand, candY: candY, neutralMin: neutralMin, zone: zone };
+    return { aW: aW, nb: nb, nc: nc, digits: digits, cand: cand, candY: candY, candKey: candKey, hasKey: isKey.indexOf(true) >= 0, neutralMin: neutralMin, zone: zone };
   }
 
   /** How much the color zone alone can darken neutrally (1 = not at all). */
@@ -130,6 +134,7 @@
           const c = cb(sc);
           const dL = c * candLab[k * 3] - tL, dA = c * candLab[k * 3 + 1] - tA, dB = c * candLab[k * 3 + 2] - tB;
           let cost = dL * dL + dA * dA + dB * dB;
+          if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
           if (ref === ref) { const dl = (candLog[k] - ref) * DENSITY; cost += dl * dl; }
           pre[k] = cost;
           if (cost < min) min = cost;
@@ -152,6 +157,7 @@
         const dB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s - tB;
         const d = dL * dL + dA * dA + dB * dB;
         let cost = d;
+        if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
         if (ref === ref) { const dl = (candLog[k] - ref) * DENSITY; cost += dl * dl; }
         if (cost < bestCost) { bestCost = cost; bestD = d; best = k; pr = r; pg = g; pb = bl; }
       }
@@ -165,6 +171,12 @@
     //  - Nothing is passed on across edges in the image.
     //  - Rows run alternately to the right and to the left, which avoids directional streaks.
     const DEAD0 = 0.005, DEAD1 = 0.012, DENSITY = 0.06, EDGE0 = 0.08, EDGE1 = 0.25;
+    // Key filaments (gray, black) darken in large steps, and a neutral tone can be reached in several ways:
+    // more key layers with less relief, or the other way round. Without a preference the choice between
+    // such equal matches is arbitrary and jumps from cell to cell. KEYPREF prefers the combination that
+    // darkens least with key filaments: the relief does the work, key layers only add what it cannot reach.
+    // The weight is far below a visible color difference, so it only decides between equal matches.
+    const KEYPREF = 0.002, candKey = C.candKey, hasKey = C.hasKey;
     const candLog = new Float32Array(nc);
     for (let k = 0; k < nc; k++) candLog[k] = Math.log(candY[k]);
     for (let k = 0; k < nc; k++) {
@@ -256,7 +268,9 @@
     // between two color combinations would press into the relief as a step in the cell grid.
     const soft = p.soft >= 0 ? Math.round(p.soft) : 3;
     let zoneY = new Float32Array(bx * by);
-    for (let c = 0; c < bx * by; c++) zoneY[c] = Math.log(candY[choice[c]]);
+    // Only the part caused by the color filaments is smoothed. Key layers darken far more per layer; if their
+    // steps were smoothed away too, the relief would miss them and the cells would stand out bright or dark.
+    for (let c = 0; c < bx * by; c++) zoneY[c] = Math.log(candY[choice[c]]) + candKey[choice[c]];
     for (let pass = 0; pass < 2 && soft > 0; pass++) {
       const tmp = new Float32Array(bx * by), out = new Float32Array(bx * by);
       for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
@@ -271,6 +285,7 @@
       }
       zoneY = out;
     }
+    if (hasKey) for (let c = 0; c < bx * by; c++) zoneY[c] -= candKey[choice[c]];
 
     // Relief and simulation per pixel
     const relief = new Float32Array(w * H), sim = new Float32Array(w * H * 3);
