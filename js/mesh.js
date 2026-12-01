@@ -1,4 +1,4 @@
-/* CrydLitho – generates closed triangle meshes for carrier and bands.
+/* CrydLitho – generates closed triangle meshes for carrier and bands, and indexes them for the 3MF.
  *
  * Carrier   = outer shell (bottom, side walls, relief surface) + one cavity for all
  *             color filaments together (union, so that no duplicate inner faces arise)
@@ -159,6 +159,161 @@
     white.appendReversed(body(union));
     out.carrier = white.done();
     return out;
+  };
+
+  /**
+   * Indexed mesh from a triangle soup: identical points (to 1 µm) become one vertex, degenerate
+   * triangles are dropped.
+   *
+   * Where two blocks of a body touch only along an edge, that edge would belong to four faces. Slicers
+   * report that as non-manifold edges and flipped faces. Such vertices are therefore split: same
+   * position, own index, so that every edge has exactly two faces. The shape does not change.
+   *
+   * Returns { pos: number[] (3 per vertex), tri: Int32Array (3 per triangle), split, unresolved }.
+   */
+  CL.indexMesh = function (t) {
+    const ids = new Map(), pos = [];
+    const vid = function (q) {
+      const key = (Math.round(t[q] * 1000) * 524288 + Math.round(t[q + 1] * 1000)) * 16384 + Math.round(t[q + 2] * 1000);
+      let id = ids.get(key);
+      if (id === undefined) { id = ids.size; ids.set(key, id); pos.push(t[q], t[q + 1], t[q + 2]); }
+      return id;
+    };
+    let tri = new Int32Array(t.length / 3), nt = 0;
+    for (let q = 0; q < t.length; q += 9) {
+      const a = vid(q), b = vid(q + 3), c = vid(q + 6);
+      if (a === b || b === c || a === c) continue;
+      tri[nt * 3] = a; tri[nt * 3 + 1] = b; tri[nt * 3 + 2] = c; nt++;
+    }
+    tri = tri.subarray(0, nt * 3);
+    const nv = pos.length / 3;
+
+    // Edges with more than two faces, as lo * nv + hi
+    const keys = new Float64Array(nt * 3);
+    for (let i = 0; i < nt * 3; i += 3) for (let e = 0; e < 3; e++) {
+      const a = tri[i + e], b = tri[i + (e + 1) % 3];
+      keys[i + e] = a < b ? a * nv + b : b * nv + a;
+    }
+    keys.sort();
+    const bad = [];
+    for (let i = 0; i < keys.length;) {
+      let j = i + 1;
+      while (j < keys.length && keys[j] === keys[i]) j++;
+      if (j - i > 2) bad.push(keys[i]);
+      i = j;
+    }
+    if (!bad.length) return { pos: pos, tri: tri, split: 0, unresolved: 0 };
+
+    // The faces around every vertex of such an edge
+    const fans = new Map();
+    bad.forEach(function (k) { fans.set(Math.floor(k / nv), []); fans.set(k % nv, []); });
+    for (let f = 0; f < nt; f++) for (let c = 0; c < 3; c++) {
+      const l = fans.get(tri[f * 3 + c]);
+      if (l) l.push(f);
+    }
+
+    /**
+     * Which faces around the edge lo–hi belong together. Sorted by angle around the edge, material and
+     * air alternate; a face either pairs with its neighbor across the material (two separate blocks) or
+     * across the air (one block with a pinched gap). Returns Map face → partner, or null if the faces
+     * do not alternate in direction.
+     */
+    const pairEdge = function (lo, hi, faces, acrossAir) {
+      const ux = pos[lo * 3], uy = pos[lo * 3 + 1], uz = pos[lo * 3 + 2];
+      let dx = pos[hi * 3] - ux, dy = pos[hi * 3 + 1] - uy, dz = pos[hi * 3 + 2] - uz;
+      const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+      const rec = faces.map(function (f) {
+        const a = tri[f * 3], b = tri[f * 3 + 1], c = tri[f * 3 + 2];
+        const w = a !== lo && a !== hi ? a : b !== lo && b !== hi ? b : c;
+        const fwd = (a === lo && b === hi) || (b === lo && c === hi) || (c === lo && a === hi);
+        let px = pos[w * 3] - ux, py = pos[w * 3 + 1] - uy, pz = pos[w * 3 + 2] - uz;
+        const along = px * dx + py * dy + pz * dz;
+        px -= along * dx; py -= along * dy; pz -= along * dz;
+        return { f: f, fwd: fwd, p: [px, py, pz], ang: 0 };
+      });
+      const p0 = rec[0].p, l0 = Math.hypot(p0[0], p0[1], p0[2]);
+      const e1 = [p0[0] / l0, p0[1] / l0, p0[2] / l0];
+      const e2 = [dy * e1[2] - dz * e1[1], dz * e1[0] - dx * e1[2], dx * e1[1] - dy * e1[0]];
+      rec.forEach(function (r) {
+        r.ang = Math.atan2(r.p[0] * e2[0] + r.p[1] * e2[1] + r.p[2] * e2[2], r.p[0] * e1[0] + r.p[1] * e1[1] + r.p[2] * e1[2]);
+      });
+      rec.sort(function (a, b) { return a.ang - b.ang; });
+      const n = rec.length, out = new Map();
+      if (n % 2) return null;
+      for (let i = 0; i < n; i++) if (rec[i].fwd === rec[(i + 1) % n].fwd) return null;
+      // A face running lo → hi has its material on the side of decreasing angle
+      for (let i = 0; i < n; i++) if (rec[i].fwd) {
+        const j = (i + (acrossAir ? 1 : n - 1)) % n;
+        out.set(rec[i].f, rec[j].f); out.set(rec[j].f, rec[i].f);
+      }
+      return out;
+    };
+
+    /** Groups the faces around each vertex into fans that hang together; returns them and the open edges. */
+    const acrossAir = new Set();
+    const resolve = function () {
+      const pairs = new Map(), cls = new Map();
+      fans.forEach(function (faces, u) {
+        const by = new Map(), parent = new Map();
+        faces.forEach(function (f) {
+          parent.set(f, f);
+          for (let c = 0; c < 3; c++) {
+            const y = tri[f * 3 + c];
+            if (y === u) continue;
+            const l = by.get(y);
+            if (l) l.push(f); else by.set(y, [f]);
+          }
+        });
+        const find = function (f) { while (parent.get(f) !== f) f = parent.get(f); return f; };
+        const union = function (a, b) { a = find(a); b = find(b); if (a !== b) parent.set(b, a); };
+        by.forEach(function (fs, y) {
+          if (fs.length === 2) { union(fs[0], fs[1]); return; }
+          if (fs.length < 2) return;
+          const lo = Math.min(u, y), hi = Math.max(u, y), key = lo * nv + hi;
+          let m = pairs.get(key);
+          if (m === undefined) { m = pairEdge(lo, hi, fs, acrossAir.has(key)); pairs.set(key, m); }
+          if (m) m.forEach(function (b, a) { union(a, b); });
+          else for (let i = 1; i < fs.length; i++) union(fs[0], fs[i]);
+        });
+        const of = new Map();
+        faces.forEach(function (f) { of.set(f, find(f)); });
+        cls.set(u, of);
+      });
+      // An edge is settled once its pairs of faces no longer use the same two vertices
+      const open = [];
+      bad.forEach(function (key) {
+        const m = pairs.get(key), lo = Math.floor(key / nv), hi = key % nv;
+        if (!m) { open.push(key); return; }
+        const seen = new Set();
+        m.forEach(function (b, a) { seen.add(cls.get(lo).get(a) + '|' + cls.get(hi).get(a)); });
+        if (seen.size * 2 !== m.size) open.push(key);
+      });
+      return { cls: cls, open: open };
+    };
+    // Start with separate blocks; where that leaves an edge open, pair across the air instead
+    let best = resolve();
+    for (let pass = 0; pass < 6 && best.open.length; pass++) {
+      best.open.forEach(function (key) { if (acrossAir.has(key)) acrossAir.delete(key); else acrossAir.add(key); });
+      const next = resolve();
+      if (next.open.length >= best.open.length) break;
+      best = next;
+    }
+
+    // Every further fan at a vertex gets its own copy of that vertex
+    let split = 0;
+    best.cls.forEach(function (of, u) {
+      const copy = new Map();
+      of.forEach(function (root, f) {
+        let id = copy.get(root);
+        if (id === undefined) {
+          if (copy.size === 0) id = u;
+          else { id = pos.length / 3; pos.push(pos[u * 3], pos[u * 3 + 1], pos[u * 3 + 2]); split++; }
+          copy.set(root, id);
+        }
+        if (id !== u) for (let c = 0; c < 3; c++) if (tri[f * 3 + c] === u) tri[f * 3 + c] = id;
+      });
+    });
+    return { pos: pos, tri: tri, split: split, unresolved: best.open.length };
   };
 
   /** Binary STL from a Float32Array (9 values per triangle). */

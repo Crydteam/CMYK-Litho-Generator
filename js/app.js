@@ -93,8 +93,8 @@
   // The generic starting entries are named by role in the current language
   const isGeneric = function (e) { return e.kit === 'generic'; };
   const dbName = function (e) { return isGeneric(e) ? t('generic') + ' ' + label(e.role) : (e.brand ? e.brand + ' ' : '') + e.name; };
-  // Name of the part in the 3MF: for the generic starting values just the color
-  const partName = function (e) { return isGeneric(e) ? label(e.role) : dbName(e); };
+  // Name of the part in the 3MF: just the color. Product names differ per brand ("Key" for black) and confuse in the slicer.
+  const partName = function (e) { return label(e.role); };
   document.querySelectorAll('select[data-role]').forEach(function (sel) {
     // Picking from the list applies color, TD and name
     sel.addEventListener('input', function () {
@@ -135,14 +135,16 @@
   relabelLists();
   /**
    * Part names that are still a default color name (in either language) follow the current language;
-   * names the user typed stay as they are.
+   * names the user typed stay as they are. A saved product name from the list (the default of earlier
+   * versions) becomes the color name as well.
    */
   function syncNames() {
     const a = {};
     ROLES.forEach(function (r) {
       const el = document.querySelector('input[data-p="' + r + '_name"]'), cur = el ? el.value.trim() : '';
       DEFAULTS[r + '_name'] = label(r);
-      if (!cur || cur === t('fil.' + r, null, 'en') || cur === t('fil.' + r, null, 'de')) a[r + '_name'] = label(r);
+      const product = DB.some(function (e) { return e.role === r && !isGeneric(e) && dbName(e) === cur; });
+      if (!cur || product || cur === t('fil.' + r, null, 'en') || cur === t('fil.' + r, null, 'de')) a[r + '_name'] = label(r);
     });
     apply(a);
   }

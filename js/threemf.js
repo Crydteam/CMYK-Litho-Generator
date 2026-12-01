@@ -21,24 +21,16 @@
     });
     out.push('</basematerials>\n');
     parts.forEach(function (p, pi) {
-      const t = p.tris, ids = new Map(), vs = [], ts = [];
+      // Indexed and free of edges with more than two faces (see CL.indexMesh)
+      const mesh = CL.indexMesh(p.tris), pos = mesh.pos, tri = mesh.tri, vs = [], ts = [];
       let chunk = [];
-      const vid = function (q) {
-        // Key accurate to 1 µm: identical points become one vertex
-        const key = (Math.round(t[q] * 1000) * 524288 + Math.round(t[q + 1] * 1000)) * 16384 + Math.round(t[q + 2] * 1000);
-        let id = ids.get(key);
-        if (id === undefined) {
-          id = ids.size; ids.set(key, id);
-          chunk.push('<vertex x="' + num(t[q]) + '" y="' + num(t[q + 1]) + '" z="' + num(t[q + 2]) + '"/>');
-          if (chunk.length >= 4096) { vs.push(chunk.join('\n')); chunk = []; }
-        }
-        return id;
-      };
+      for (let i = 0; i < pos.length; i += 3) {
+        chunk.push('<vertex x="' + num(pos[i]) + '" y="' + num(pos[i + 1]) + '" z="' + num(pos[i + 2]) + '"/>');
+        if (chunk.length >= 4096) { vs.push(chunk.join('\n')); chunk = []; }
+      }
       let tc = [];
-      for (let q = 0; q < t.length; q += 9) {
-        const a = vid(q), b = vid(q + 3), c = vid(q + 6);
-        if (a === b || b === c || a === c) continue;
-        tc.push('<triangle v1="' + a + '" v2="' + b + '" v3="' + c + '"/>');
+      for (let i = 0; i < tri.length; i += 3) {
+        tc.push('<triangle v1="' + tri[i] + '" v2="' + tri[i + 1] + '" v3="' + tri[i + 2] + '"/>');
         if (tc.length >= 4096) { ts.push(tc.join('\n')); tc = []; }
       }
       vs.push(chunk.join('\n')); ts.push(tc.join('\n'));

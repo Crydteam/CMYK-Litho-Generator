@@ -226,13 +226,66 @@ const cfg = CL.config3mf([{ name: 'Weiß <1>' }, { name: 'Cyan' }]);
 ok(cfg.includes('<object id="4">') && cfg.includes('<part id="3" subtype="normal_part">') && cfg.includes('key="extruder" value="2"'), '3MF: parts assigned to the filament slots');
 // every edge in the indexed mesh exactly twice (in opposite directions)
 {
-  const obj = xml.split('<object ')[2], e = new Map();
+  const obj = xml.split('<object ')[2], e = new Map(), n = new Map();
   for (const m of obj.matchAll(/v1="(\d+)" v2="(\d+)" v3="(\d+)"/g)) {
     const v = [+m[1], +m[2], +m[3]];
-    for (let i = 0; i < 3; i++) { const a = v[i], b = v[(i + 1) % 3]; const k = a < b ? a + '|' + b : b + '|' + a; e.set(k, (e.get(k) || 0) + (a < b ? 1 : -1)); }
+    for (let i = 0; i < 3; i++) { const a = v[i], b = v[(i + 1) % 3]; const k = a < b ? a + '|' + b : b + '|' + a; e.set(k, (e.get(k) || 0) + (a < b ? 1 : -1)); n.set(k, (n.get(k) || 0) + 1); }
   }
-  let bad = 0; e.forEach(v => { if (v) bad++; });
-  ok(bad === 0 && e.size > 0, '3MF: indexed mesh closed');
+  let bad = 0; e.forEach(v => { if (v) bad++; }); n.forEach(v => { if (v !== 2) bad++; });
+  ok(bad === 0 && e.size > 0, '3MF: indexed mesh closed, two faces per edge');
+}
+// Blocks that touch only along an edge: the indexed mesh splits those vertices, so that no edge has four
+// faces (slicers report these as non-manifold edges and flipped faces). Shape and volume stay the same.
+{
+  const faces = function (mesh) {
+    const nv = mesh.pos.length / 3, cnt = new Map(), p = mesh.pos;
+    let bad = 0, vol = 0;
+    for (let q = 0; q < mesh.tri.length; q += 3) {
+      for (let e = 0; e < 3; e++) {
+        const a = mesh.tri[q + e], b = mesh.tri[q + (e + 1) % 3], k = a < b ? a * nv + b : b * nv + a;
+        cnt.set(k, (cnt.get(k) || 0) + (a < b ? 1 : 1000));
+      }
+      const a = mesh.tri[q] * 3, b = mesh.tri[q + 1] * 3, c = mesh.tri[q + 2] * 3;
+      vol += (p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c])) / 6;
+    }
+    cnt.forEach(v => { if (v !== 1001) bad++; }); // once in each direction
+    return { bad, vol };
+  };
+  // Triangle soup of unit cubes
+  const cubes = function (list) {
+    const set = new Set(list.map(v => v.join())), out = [], has = (x, y, z) => set.has([x, y, z].join());
+    const quad = (a, b, c, d) => out.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (const [x, y, z] of list) {
+      if (!has(x - 1, y, z)) quad([x, y, z], [x, y, z + 1], [x, y + 1, z + 1], [x, y + 1, z]);
+      if (!has(x + 1, y, z)) quad([x + 1, y, z], [x + 1, y + 1, z], [x + 1, y + 1, z + 1], [x + 1, y, z + 1]);
+      if (!has(x, y - 1, z)) quad([x, y, z], [x + 1, y, z], [x + 1, y, z + 1], [x, y, z + 1]);
+      if (!has(x, y + 1, z)) quad([x, y + 1, z], [x, y + 1, z + 1], [x + 1, y + 1, z + 1], [x + 1, y + 1, z]);
+      if (!has(x, y, z - 1)) quad([x, y, z], [x, y + 1, z], [x + 1, y + 1, z], [x + 1, y, z]);
+      if (!has(x, y, z + 1)) quad([x, y, z + 1], [x + 1, y, z + 1], [x + 1, y + 1, z + 1], [x, y + 1, z + 1]);
+    }
+    return new Float32Array(out);
+  };
+  const slab = z => { const l = []; for (let x = -1; x <= 2; x++) for (let y = -1; y <= 2; y++) l.push([x, y, z]); return l; };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const noise = []; for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) for (let z = 0; z < 8; z++) if (rnd() < 0.5) noise.push([x, y, z]);
+  const bodies = {
+    'two free blocks': [[0, 0, 0], [1, 1, 0]],
+    'stair step': [[0, 0, 0], [1, 0, 1]],
+    'on a slab': slab(-1).concat([[0, 0, 0], [1, 1, 0]]),
+    'between two slabs': slab(-1).concat([[0, 0, 0], [1, 1, 0]], slab(1)),
+    'random blocks': noise,
+  };
+  const res = Object.keys(bodies).map(name => {
+    const m = CL.indexMesh(cubes(bodies[name])), f = faces(m);
+    return { name, good: f.bad === 0 && m.unresolved === 0 && m.split > 0 && Math.abs(f.vol - bodies[name].length) < 1e-6 && m.tri.length === cubes(bodies[name]).length / 3 };
+  });
+  ok(res.every(r => r.good), 'Indexed mesh: blocks touching along an edge get two faces per edge (' + res.map(r => r.name + (r.good ? '' : ' FAILED')).join(', ') + ')');
+  // the real parts: carrier and every filament
+  let split = 0;
+  const parts = Object.keys(meshes).concat(builtZ.bands.map((_, i) => 'zone ' + i), ['zone carrier']);
+  const tris = Object.keys(meshes).map(n => meshes[n]).concat(builtZ.bands, [builtZ.carrier]);
+  const worst = tris.map((t, i) => { const m = CL.indexMesh(t), f = faces(m); split += m.split; return f.bad || m.unresolved || m.tri.length !== t.length / 3 ? parts[i] : ''; }).filter(Boolean);
+  ok(worst.length === 0 && split > 0, 'Indexed mesh: every part has two faces per edge (' + split + ' vertices split' + (worst.length ? ', failed: ' + worst.join(', ') : '') + ')');
 }
 ok(CL.files3mf(xml, cfg).length === 4, '3MF: package files');
 {
