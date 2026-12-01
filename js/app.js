@@ -72,6 +72,8 @@
     document.querySelectorAll('.row input[type=range]').forEach(function (r) {
       const v = parseFloat(r.value);
       r.nextElementSibling.textContent = r.dataset.p === 'ev' ? (v > 0 ? '+' : '') + v.toFixed(2) : Math.round(v * 100) + ' %';
+      const rst = document.querySelector('.rst[data-reset="' + r.dataset.p + '"]');
+      if (rst) rst.hidden = Math.abs(v - DEFAULTS[r.dataset.p]) < 1e-9;
     });
   }
 
@@ -283,7 +285,7 @@
     state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, zone: zone, changes: countChanges(sol), noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
     $('keyHint').textContent = (state.noKey ? 'Kein Key gewählt, es wird Weiß verwendet. ' : '') + 'Träger: ' + carrier.name +
       (keys.length > 1 ? ' · dunkelt zusätzlich ab: ' + keys.slice(1).map(function (k) { return k.name; }).join(', ') : '');
-    render(); info();
+    render(); info(); syncFormat();
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(compute, ms || 140); }
 
@@ -328,6 +330,31 @@
     rows.push([c, z + 1, z + Math.round(g.tmax / g.h), 'Relief']);
     return rows;
   }
+  /** Querschnitt durch die mittlere Bildzeile als SVG: x in Bildpunkten, y in mm (also überhöht, aber im
+      richtigen Verhältnis der Schichten). Lage der Farbschichten wie im Netz: sol.lo/sol.hi je Zelle. */
+  function crossSection() {
+    const g = state.g, sol = state.sol, zF = state.zFlat, W = g.iw, H = zF + g.tmax;
+    const jj = g.ih >> 1, cj = Math.min(sol.by - 1, (jj / sol.m) | 0), n = function (x) { return Math.round(x * 1000) / 1000; };
+    const step = Math.max(1, Math.ceil(W / 400));
+    let pts = '0,0 ' + W + ',0 ' + W + ',' + n(zF + sol.relief[jj * W + W - 1]);
+    for (let i = W - 1; i >= 0; i -= step) pts += ' ' + (i + 0.5) + ',' + n(zF + sol.relief[jj * W + i]);
+    pts += ' 0,' + n(zF + sol.relief[jj * W]);
+    let s = '<svg class="cut" viewBox="0 0 ' + W + ' ' + n(H) + '" preserveAspectRatio="none" role="img" aria-label="Querschnitt durch die Bildmitte: Basis, Farbzone und Relief">' +
+      '<g transform="translate(0,' + n(H) + ') scale(1,-1)"><polygon fill="' + esc(state.carrier.hex) + '" points="' + pts + '"/>';
+    state.bands.forEach(function (band, b) {
+      const lo = sol.lo[b], hi = sol.hi[b];
+      for (let ci = 0; ci < sol.bx; ci++) {
+        const c = cj * sol.bx + ci;
+        if (hi[c] <= lo[c]) continue;
+        let run = 1;   // gleiche Nachbarzellen zu einem Rechteck zusammenfassen
+        while (ci + run < sol.bx && lo[c + run] === lo[c] && hi[c + run] === hi[c]) run++;
+        const x0 = ci * sol.m, x1 = Math.min(W, (ci + run) * sol.m);
+        if (x1 > x0) s += '<rect fill="' + esc(band.hex) + '" x="' + x0 + '" y="' + n(g.base + lo[c] * g.h) + '" width="' + (x1 - x0) + '" height="' + n((hi[c] - lo[c]) * g.h) + '"/>';
+        ci += run - 1;
+      }
+    });
+    return s + '</g></svg>';
+  }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   /** Angaben unter der Vorschau: oben das, was man zum Drucken braucht, Details nur im Profi-Modus. */
   function info() {
@@ -348,6 +375,11 @@
     let plan = '';
     layerPlan().forEach(function (r) {
       plan += '<span class="chip" style="background:' + esc(r[0].hex) + '"></span>' + r[1] + (r[2] > r[1] ? '–' + r[2] : '') + ' ' + esc(r[0].name) + ' <small>' + esc(r[3]) + '</small> ';
+    });
+    html += '<span class="fact wide"><small>Querschnitt durch die Bildmitte, Höhe überhöht</small>' + crossSection() + '</span>';
+    ['cyan', 'magenta', 'yellow'].forEach(function (name, i) {
+      const chip = document.querySelector('#views [data-view="' + name + '"] .chip');
+      if (chip && state.bands[i]) chip.style.background = state.bands[i].hex;
     });
     html += '<span class="fact wide pro-only"><small>Schichtaufbau</small><span class="plan">' + plan + '</span></span>';
     if (g.warn) html += '<span class="warn">' + g.warn + '</span>';
@@ -538,9 +570,22 @@
   function fitToImage() {
     const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
     const w = numOf('width') > 0 ? numOf('width') : DEFAULTS.width;
-    apply({ height: Math.round(w * sh / sw * 10) / 10, zoom: 1, rot: 0, offX: 0, offY: 0 });
+    // Ein festes Format (z. B. LED-Platten) bleibt stehen, nur der Ausschnitt wird zurückgesetzt
+    if ($('format').value) apply({ zoom: 1, rot: 0, offX: 0, offY: 0 });
+    else apply({ height: Math.round(w * sh / sw * 10) / 10, zoom: 1, rot: 0, offX: 0, offY: 0 });
     syncAspect();
   }
+  /** Format-Auswahl zeigt das Format, das gerade zu Breite und Höhe passt, sonst „Frei“. */
+  function syncFormat() {
+    const key = numOf('width') + 'x' + numOf('height'), sel = $('format');
+    sel.value = Array.prototype.some.call(sel.options, function (o) { return o.value === key; }) ? key : '';
+  }
+  $('format').addEventListener('input', function () {
+    const wh = $('format').value.split('x');
+    if (wh.length !== 2) return;
+    apply({ width: parseFloat(wh[0]), height: parseFloat(wh[1]), zoom: 1, offX: 0, offY: 0 });
+    syncAspect(); clearOpt(); compute();
+  });
   $('width').addEventListener('input', function () {
     if ($('lock').checked) { if (numOf('width') > 0) apply({ height: Math.round(numOf('width') * aspect * 10) / 10 }); } else syncAspect();
   });
@@ -599,8 +644,17 @@
   document.querySelectorAll('#views button').forEach(function (b) {
     b.addEventListener('click', function () {
       view = b.dataset.view;
-      document.querySelectorAll('#views button').forEach(function (o) { o.classList.toggle('on', o === b); });
+      document.querySelectorAll('#views button').forEach(function (o) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', String(o === b)); });
       if (state) render();
+    });
+  });
+  // Regler auf den Startwert zurück; der Fokus geht auf den Regler, weil der Knopf danach verschwindet
+  document.querySelectorAll('.rst').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const k = b.dataset.reset, a = {};
+      a[k] = DEFAULTS[k]; apply(a);
+      const r = document.querySelector('input[data-p="' + k + '"]'); if (r) r.focus();
+      compute();
     });
   });
   $('export3mf').addEventListener('click', function () { runExport('3mf'); });
