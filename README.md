@@ -5,7 +5,7 @@ cyan, magenta and yellow filament that shows its image as soon as light shines t
 behind. The tool runs as a single HTML page in the browser, with no installation and no server;
 your image never leaves your computer.
 
-![CrydLitho with the built-in test image: settings on the left, the backlit preview on the right, and below it size, layer count and the cross-section through the print](docs/crydlitho.jpg)
+![CrydLitho with a color chart loaded: settings on the left, the backlit preview on the right, and below it size, filament changes, filaments and the cross-section through the print](docs/crydlitho.jpg)
 
 The preview shows what the calculation model expects. It has not been matched against a real print
 yet, so start with a small test print.
@@ -26,35 +26,44 @@ The interface is in English and can be switched to German with the EN / DE butto
 ## How to use it
 
 1. On the GitHub page, click **Code → Download ZIP** at the top and unpack the ZIP file.
-2. Double-click `index.html` in the unpacked folder. The tool opens in the browser.
+2. Double-click `index.html` in the unpacked folder. The tool opens in the browser; until you
+   load an image, the preview area lists these steps.
 3. **Image:** Drag a photo into the window or paste it with Ctrl+V. You set the crop in the
-   preview: drag with the mouse, zoom with the mouse wheel.
+   preview: drag with the mouse, zoom with the mouse wheel. “Automatic contrast” stretches a dull
+   photo to the full brightness range; turn it off if the image should stay as it is.
 4. **Size:** Choose width and nozzle. For a fixed format such as 100 × 100 mm, turn off “Keep
    aspect ratio” and enter width and height. For LED backlight panels made of 48 × 145 mm strips,
    “Format” offers ready-made sizes (2, 3 or 4 panels).
-5. **Filaments:** Pick your set from the list or enter color and TD value yourself.
+5. **Filaments:** Pick your set from the list or enter color and TD value yourself. If your
+   spools sit in a different order in the printer, choose the slicer slot for each filament under
+   “Slot”.
 6. **Layers:** Nothing to do. The tool calculates about 100 variants for your image and applies
    the best one, again whenever you change the image, the size or the filaments. Under “Goal” you
    choose whether thin, color-accurate or a middle way matters most to you. The suggestions for
    the two other goals are listed below and can be applied with one click. If you ticked gray
    or black, the tool also tells you when the image would be better without one of them.
-7. **Export:** Click **Download 3MF** and open the file in the slicer.
+7. **Export:** Click **Download 3MF** and open the file in the slicer. A window then lists
+   everything to set in the slicer; you can save it as a text file.
 
 ## In the slicer
 
 The 3MF loads as one object with one part per filament. The parts are already assigned to the
-filament slots 1, 2, 3 …. The tool shows which color belongs in which slot after the export.
+filament slots you chose (by default white, cyan, magenta, yellow in slots 1 to 4). Below the
+preview you see the slot and the weight of each filament and how long the filament changes take;
+the time is an estimate from a value per change that you can set in pro mode.
 
-Set the values listed below the preview under “Set in the slicer”. In beginner mode these are
-0.1 mm layer height, 0.2 mm first layer and 100% infill. Print the part flat on the bed.
+Set the values from the window that opens after the export. In beginner mode these are 0.1 mm
+layer height, 0.2 mm first layer and 100% infill; pro mode also lists them below the preview
+under “Set in the slicer”. Print the part flat on the bed.
 
 ## Hiding colors without light
 
 If the colors of your print show through even without light, turn on “Hide colors without light”
 under “Layers”. It adds an extra layer of the carrier filament between the color zone and the
 viewer (starting value 0.6 mm, adjustable in pro mode). Backlit, colors and brightness range stay
-the same, but the whole image gets darker; how much is shown below the preview. Only a test print
-shows how thick the layer has to be for your filament.
+the same, but the whole image gets darker; the preview shows that for the same lamp, and the
+value is listed below it. The view “Without light” estimates how strongly the colors show through. Only a test print shows how thick
+the layer has to be for your filament.
 
 ## Pro mode
 
@@ -86,7 +95,7 @@ the TD value.
 ## Filaments
 
 The list in the tool comes from `data/filaments.js`. So far it holds the CMYK sets from eSUN,
-SUNLU, Snapmaker, Bavaria Filaments and Bambu Lab. You can find TD values for other filaments in
+SUNLU, Snapmaker, Bavaria Filaments, Bambu Lab and Extrudr. You can find TD values for other filaments in
 HueForge, for example. Nothing can be saved in the tool itself. Further filaments are added by
 pull request; [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
 

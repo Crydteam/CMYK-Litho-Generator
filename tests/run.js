@@ -20,20 +20,20 @@ for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
   data[q] = i / w * rnd(); data[q + 1] = j / h; data[q + 2] = rnd();
 }
 const band = (f, n) => Object.assign({ n }, f);
-const P = { carrier: fil.white, bands: [band(fil.cyan, 4), band(fil.magenta, 4), band(fil.yellow, 4)], tau: 0.01, k: 3, h: 0.1, tmin: 0.2, tmax: 2.0, m: 4, dither: true };
+const P = { carrier: fil.white, bands: [band(fil.cyan, 4), band(fil.magenta, 4), band(fil.yellow, 4)], tau: 0.01, k: 3, h: 0.1, tmin: 0.2, tmax: 2.0, m: 4 };
 const sol = CL.solve({ w, h, data }, P);
 
 // Fast path for color-neutral carriers picks the same combinations as the general one
-for (const dither of [false, true]) {
-  const a = CL.solve({ w, h, data }, Object.assign({}, P, { dither })), b = CL.solve({ w, h, data }, Object.assign({}, P, { dither, exact: true }));
+{
+  const a = CL.solve({ w, h, data }, P), b = CL.solve({ w, h, data }, Object.assign({}, P, { exact: true }));
   let diff = 0, cells = 0, maxRelief = 0;
   a.counts.forEach((c, i) => c.forEach((v, j) => { cells++; if (v !== b.counts[i][j]) diff++; }));
   a.relief.forEach((v, j) => { maxRelief = Math.max(maxRelief, Math.abs(v - b.relief[j])); });
-  ok(diff <= cells * 0.01 && maxRelief < 0.11, 'Solver: fast path same as general one' + (dither ? ' (dithering)' : '') + ', ' + diff + ' of ' + cells + ' cell values differ');
+  ok(diff === 0 && maxRelief < 1e-6, 'Solver: fast path same as general one, ' + diff + ' of ' + cells + ' cell values differ');
 }
 // Rating for the optimization: finite, and a flat relief scores worse than a sufficient one
 {
-  const flat = CL.solve({ w, h, data }, Object.assign({}, P, { tmax: 0.6, dither: false })), deep = CL.solve({ w, h, data }, Object.assign({}, P, { tmax: 2.4, dither: false }));
+  const flat = CL.solve({ w, h, data }, Object.assign({}, P, { tmax: 0.6 })), deep = CL.solve({ w, h, data }, Object.assign({}, P, { tmax: 2.4 }));
   const rf = CL.rate({ w, h, data }, flat, 12), rd = CL.rate({ w, h, data }, deep, 12);
   ok(isFinite(rf) && isFinite(rd) && rf > 0 && rd > 0, 'Rating: finite values (' + rf.toFixed(3) + ', ' + rd.toFixed(3) + ')');
   ok(rf > rd, 'Rating: flat relief deviates more than a sufficient one');
@@ -45,7 +45,7 @@ ok(sol.counts.some(c => c.some(v => v > 0)), 'colors are used');
 
 // Color direction: a pure cyan target must yield mostly cyan layers
 const one = (r, g, b) => {
-  const s = CL.solve({ w: 1, h: 1, data: new Float32Array([r, g, b]) }, Object.assign({}, P, { m: 1, dither: false }));
+  const s = CL.solve({ w: 1, h: 1, data: new Float32Array([r, g, b]) }, Object.assign({}, P, { m: 1 }));
   return [s.counts[0][0], s.counts[1][0], s.counts[2][0], s.relief[0]];
 };
 const cy = one(0.3, 0.8, 0.9), ma = one(0.8, 0.2, 0.6), ye = one(0.9, 0.85, 0.2), wh = one(1, 1, 1), bk = one(0, 0, 0);
@@ -57,7 +57,7 @@ ok(wh[0] + wh[1] + wh[2] === 0 && Math.abs(wh[3] - P.tmin) < 1e-6, 'White -> no 
 ok(Math.abs(bk[3] - P.tmax) < 1e-6, 'Black -> thickest relief');
 
 // Additional key filaments: white as carrier, black and gray as bands
-const PK = Object.assign({}, P, { bands: P.bands.concat([Object.assign(band(fil.grey, 2), { key: true }), Object.assign(band(fil.black, 3), { key: true })]), m: 1, dither: false });
+const PK = Object.assign({}, P, { bands: P.bands.concat([Object.assign(band(fil.grey, 2), { key: true }), Object.assign(band(fil.black, 3), { key: true })]), m: 1 });
 const dark = CL.solve({ w: 1, h: 1, data: new Float32Array([0.002, 0.002, 0.002]) }, PK);
 const light = CL.solve({ w: 1, h: 1, data: new Float32Array([1, 1, 1]) }, PK);
 // Key layers only add what the relief cannot reach: none for mid tones, more the darker the target
@@ -82,7 +82,7 @@ ok(dark.contrast > sol.contrast * 2, 'Key bands extend the brightness range (1:'
 ok(CL.absorb('#000000', 0.6, 0.05, 3).every((a, i, arr) => Math.abs(a - arr[0]) < 1e-9), 'Black acts neutral');
 
 // Meshes (with 5 bands)
-const solK = CL.solve({ w, h, data }, Object.assign({}, PK, { m: 4, dither: true }));
+const solK = CL.solve({ w, h, data }, Object.assign({}, PK, { m: 4 }));
 const bandN = PK.bands.map(b => b.n);
 const F = 3, X = w + 2 * F, Y = h + 2 * F, res = 0.25, base = 0.3;
 const built = CL.buildMeshes({ X, Y, res, F, sol: solK, h: P.h, base, tmax: P.tmax });
@@ -125,7 +125,7 @@ const zFlat = base + bandN.reduce((a, b) => a + b, 0) * P.h;
 ok(vols.white > 0 && vols.white < X * Y * res * res * (zFlat + P.tmax), 'white: volume positive and plausible (' + vols.white.toFixed(1) + ' mm³)');
 
 // Shared color zone: all filaments share 5 layers
-const PZ = Object.assign({}, PK, { zone: 5, bands: PK.bands.map(b => Object.assign({}, b, { n: 5 })), m: 4, dither: true });
+const PZ = Object.assign({}, PK, { zone: 5, bands: PK.bands.map(b => Object.assign({}, b, { n: 5 })), m: 4 });
 const solZ = CL.solve({ w, h, data }, PZ);
 let maxSum = 0, stacked = true;
 for (let c = 0; c < solZ.bx * solZ.by; c++) {
@@ -239,6 +239,9 @@ ok(CL.files3mf(xml, cfg).length === 4, '3MF: package files');
   const withSet = CL.config3mf([{ name: 'A' }], 'x', { layer_height: 0.1, sparse_infill_density: '100%' });
   ok(withSet.includes('<metadata key="layer_height" value="0.1"/>') && withSet.includes('<metadata key="sparse_infill_density" value="100%"/>') && withSet.indexOf('layer_height') < withSet.indexOf('<part '), '3MF: layer height and infill stored on the object');
   ok(!cfg.includes('layer_height'), '3MF: no print settings unless given');
+  // Parts can name their own filament slot; without one they are numbered in order
+  const slotted = CL.config3mf([{ name: 'A', slot: 4 }, { name: 'B', slot: 1 }, { name: 'C' }]);
+  ok(slotted.includes('<part id="2" subtype="normal_part">') && (slotted.match(/key="extruder" value="(\d)"/g) || []).join() === 'key="extruder" value="1",key="extruder" value="4",key="extruder" value="1",key="extruder" value="3"', '3MF: parts carry the chosen filament slots');
 }
 // Fine color zone: height range as a separate file in the package
 const rng = CL.ranges3mf([{ min: 0.2, max: 0.7, layer: 0.05 }]);

@@ -15,7 +15,10 @@
   // Starting values – please replace TD with the values of your own filaments
   const DEFAULTS = {
     pro: false, nozzle: 0.4, zone: 5, goal: 0, auto_zone: 0, auto_range: 0, td_from: 0.2, td_to: 10, td_step: 0.1, zoom: 1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
-    mirror: false, ev: 0, contrast: 1, sat: 1,
+    mirror: false, ev: 0, contrast: 1, sat: 1, autolevel: true,
+    // slicer slot per filament; counted through the filaments in use, see syncSlots()
+    white_slot: 1, cyan_slot: 2, magenta_slot: 3, yellow_slot: 4, grey_slot: 5, black_slot: 6,
+    swap: 60, // seconds per filament change, only for the time estimate
     white_db: 'generic-white', grey_db: 'generic-grey', black_db: 'generic-black', cyan_db: 'generic-cyan', magenta_db: 'generic-magenta', yellow_db: 'generic-yellow',
     white_on: true, white_hex: '#ffffff', white_name: 'White', white_td: 4.0,
     grey_on: false, grey_hex: '#8c8c8c', grey_name: 'Gray', grey_td: 2.0,
@@ -166,24 +169,9 @@
   }
 
   // ---------- Image source ----------
-  function demoImage() {
-    const c = document.createElement('canvas'); c.width = 600; c.height = 400;
-    const x = c.getContext('2d');
-    for (let i = 0; i < 600; i++) {
-      const g = x.createLinearGradient(0, 0, 0, 300);
-      g.addColorStop(0, '#fff'); g.addColorStop(0.5, 'hsl(' + (i * 0.6) + ',100%,50%)'); g.addColorStop(1, '#000');
-      x.fillStyle = g; x.fillRect(i, 0, 1, 300);
-    }
-    const g2 = x.createLinearGradient(0, 0, 600, 0); g2.addColorStop(0, '#000'); g2.addColorStop(1, '#fff');
-    x.fillStyle = g2; x.fillRect(0, 300, 600, 50);
-    ['#00ffff', '#ff00ff', '#ffff00', '#ff0000', '#00ff00', '#0000ff', '#ffffff', '#808080'].forEach(function (col, i) {
-      x.fillStyle = col; x.fillRect(i * 75, 350, 75, 50);
-    });
-    return c;
-  }
   let fileName = '', fileError = false, imageSerial = 0; // imageSerial: counts loaded images
   function showFileName() {
-    $('fileName').textContent = fileError ? t('file.err') : fileName ? t('file.cur', { name: fileName }) : t('file.demo');
+    $('fileName').textContent = fileError ? t('file.err') : fileName ? t('file.cur', { name: fileName }) : t('file.none');
   }
   function setFile(f) {
     if (!f || !/^image\//.test(f.type)) return;
@@ -194,7 +182,38 @@
   }
 
   // ---------- Automatic settings (simple mode) ----------
-  function fil(v, n) { return { id: n, hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || label(n) }; }
+  function fil(v, n) { return { id: n, hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || label(n), slot: v[n + '_slot'] }; }
+  const SLOT_ORDER = ['white', 'cyan', 'magenta', 'yellow', 'grey', 'black'];
+  let slotNow = {}, slotShape = '';
+  /**
+   * Slicer slots count through the filaments in use, 1..n without gaps, in the order the user chose
+   * (default: white, cyan, magenta, yellow, gray, black). Filaments that are not in use come after them
+   * and their choice is disabled. Writes the numbers into v and into the selects.
+   */
+  function syncSlots(v) {
+    const keys = ['white', 'grey', 'black'].filter(function (n) { return v[n + '_on']; });
+    if (!keys.length) keys.push('white');
+    const used = function (r) { return keys.indexOf(r) >= 0 || r === 'cyan' || r === 'magenta' || r === 'yellow'; };
+    const num = function (r) { const x = parseFloat(v[r + '_slot']); return isFinite(x) ? x : 99; };
+    const order = SLOT_ORDER.slice().sort(function (a, b) {
+      return (used(a) ? 0 : 1) - (used(b) ? 0 : 1) || num(a) - num(b) || SLOT_ORDER.indexOf(a) - SLOT_ORDER.indexOf(b);
+    });
+    const n = order.filter(used).length, shape = order.map(function (r) { return used(r) ? r : '-'; }).join();
+    order.forEach(function (r, i) {
+      v[r + '_slot'] = i + 1; slotNow[r] = i + 1;
+      const sel = document.querySelector('select[data-p="' + r + '_slot"]');
+      if (!sel) return;
+      if (shape !== slotShape) {
+        // rebuild the choices only when the set of filaments in use changed
+        sel.textContent = '';
+        const add = function (value, text) { const o = document.createElement('option'); o.value = value; o.textContent = text; sel.appendChild(o); };
+        if (used(r)) for (let k = 1; k <= n; k++) add(k, k); else add(i + 1, '–');
+        sel.disabled = !used(r);
+      }
+      sel.value = i + 1;
+    });
+    slotShape = shape;
+  }
   // Key filaments sorted by light transmission: the first one is the carrier
   function keyList(v) {
     let k = ['white', 'grey', 'black'].filter(function (n) { return v[n + '_on']; }).map(function (n) { return fil(v, n); });
@@ -225,11 +244,8 @@
       layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, fine: false, cover: 0.6,
     };
   }
-  function countChanges(sol) { return CL.countChanges(sol); }
-
   // ---------- Computation ----------
   function geometry(v) {
-    const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
     let res = v.res, warn = '';
     const estY = v.height;
     if ((v.width / res) * (estY / res) > 1.2e6) {
@@ -278,8 +294,26 @@
     const lut = new Float32Array(256);
     for (let i = 0; i < 256; i++) lut[i] = CL.srgbToLin(i / 255);
     const out = new Float32Array(g.iw * g.ih * 3), gain = Math.pow(2, v.ev);
+    // Automatic tonal range: pull the darkest and the brightest spot of the image to black and white, so a
+    // dull photo uses the whole brightness range of the print. Half a percent of the pixels may clip on
+    // either side; an image that is already full range, or almost uniform, is left alone.
+    let lo = 0, stretch = 1;
+    if (v.autolevel) {
+      const hist = new Uint32Array(256), n = px.length / 4;
+      for (let p = 0; p < px.length; p += 4) {
+        const y = 0.2126 * lut[px[p]] + 0.7152 * lut[px[p + 1]] + 0.0722 * lut[px[p + 2]];
+        hist[Math.min(255, Math.round(CL.linToSrgb(y) * 255))]++;
+      }
+      let i0 = 0, i1 = 255;
+      for (let acc = 0; i0 < 255 && acc + hist[i0] <= n * 0.005; i0++) acc += hist[i0];
+      for (let acc = 0; i1 > 0 && acc + hist[i1] <= n * 0.005; i1--) acc += hist[i1];
+      const l0 = CL.srgbToLin(i0 / 255), l1 = CL.srgbToLin(i1 / 255);
+      if (l1 - l0 > 0.05 && (l0 > 0.002 || l1 < 0.98)) { lo = l0; stretch = 1 / (l1 - l0); }
+    }
     for (let p = 0, q = 0; p < px.length; p += 4, q += 3) {
-      let r = lut[px[p]] * gain, gr = lut[px[p + 1]] * gain, b = lut[px[p + 2]] * gain;
+      let r = lut[px[p]], gr = lut[px[p + 1]], b = lut[px[p + 2]];
+      if (stretch !== 1 || lo) { r = Math.max(0, (r - lo) * stretch); gr = Math.max(0, (gr - lo) * stretch); b = Math.max(0, (b - lo) * stretch); }
+      r *= gain; gr *= gain; b *= gain;
       if (v.sat !== 1) {
         const y = 0.2126 * r + 0.7152 * gr + 0.0722 * b;
         r = y + (r - y) * v.sat; gr = y + (gr - y) * v.sat; b = y + (b - y) * v.sat;
@@ -295,10 +329,21 @@
   }
 
   function compute() {
-    if (!source) return;
     const v = read();
+    const modeChanged = document.body.classList.contains('pro') !== v.pro;
     document.body.classList.toggle('pro', v.pro);
     if (!v.pro) { const a = autoSettings(v); Object.assign(v, a); apply(a); }
+    syncSlots(v);
+    // Without an image there is nothing to calculate: the preview area shows how to start instead
+    document.body.classList.toggle('noimage', !source);
+    syncActions();
+    if (!source) {
+      const keys = keyList(v), noKey = !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; });
+      state = null;
+      $('keyHint').textContent = (noKey ? t('key.none') : '') + t('key.carrier', { name: keys[0].name }) +
+        (keys.length > 1 ? t('key.more', { names: keys.slice(1).map(function (k) { return k.name; }).join(', ') }) : '');
+      return;
+    }
     const g = geometry(v);
     const data = readPixels(g, v);
     const zone = g.zone;
@@ -307,14 +352,51 @@
       carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmax, m: g.m,
     });
     const zFlat = g.base + sol.zoneLayers * g.hz;
-    state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, zone: zone, changes: countChanges(sol), noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
+    state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, zone: zone, changes: CL.countChanges(sol), vol: volumes(g, sol, zFlat, carrier, bands), noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
     $('keyHint').textContent = (state.noKey ? t('key.none') : '') + t('key.carrier', { name: carrier.name }) +
       (keys.length > 1 ? t('key.more', { names: keys.slice(1).map(function (k) { return k.name; }).join(', ') }) : '');
     render(); info(); syncFormat();
     // Beginner mode: optimize by itself whenever something the result depends on has changed
+    if (modeChanged && optResult) { showAlternatives(optResult.picks, GOAL_W[v.goal] ? v.goal : 0, optResult.tmin); $('optMsg').textContent = ''; }
     if (!v.pro && optSignature(v) !== optDone) queueAuto();
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(compute, ms || 140); }
+  /** Export and optimization need an image; the TD stairs do not. Says so below the export button while none is loaded. */
+  function syncActions() {
+    ['export3mf', 'exportZip', 'optimise'].forEach(function (id) { $(id).disabled = !source; });
+    const msg = $('exportMsg'), hint = t('exp.noimage');
+    if (!source) msg.textContent = hint; else if (msg.textContent === hint) msg.textContent = '';
+  }
+  /** Volume per filament in mm³, straight from the solution (no mesh needed): bands by layers and cell area, the carrier is the rest. */
+  function volumes(g, sol, zFlat, carrier, bands) {
+    const px = g.res * g.res, vol = {};
+    let relief = 0, colors = 0;
+    for (let q = 0; q < sol.relief.length; q++) relief += sol.relief[q];
+    const total = ((g.X * g.Y - g.iw * g.ih) * (zFlat + g.tmax) + relief + sol.relief.length * zFlat) * px;
+    bands.forEach(function (b, i) {
+      const cnt = sol.counts[i];
+      let sum = 0; // layers × cell area in pixels
+      for (let cj = 0; cj < sol.by; cj++) {
+        const hpx = Math.min((cj + 1) * sol.m, g.ih) - cj * sol.m;
+        for (let ci = 0; ci < sol.bx; ci++) sum += cnt[cj * sol.bx + ci] * (Math.min((ci + 1) * sol.m, g.iw) - ci * sol.m) * hpx;
+      }
+      vol[b.id] = sum * g.hz * px; colors += vol[b.id];
+    });
+    vol[carrier.id] = Math.max(0, total - colors);
+    return vol;
+  }
+  const PLA = 1.24; // g/cm³, as for the TD stairs
+  /** Weight of one filament in the current print, as text: "about 9.8 g". */
+  function grams(f) {
+    const gr = (state.vol[f.id] || 0) / 1000 * PLA;
+    return dec(gr < 10 ? (Math.round(gr * 10) / 10).toFixed(1) : String(Math.round(gr))) + ' g';
+  }
+  /** Minutes as "45 min" or "1 h 20 min". */
+  function duration(min) {
+    min = Math.max(1, Math.round(min));
+    return min < 90 ? min + ' min' : Math.floor(min / 60) + ' h ' + (min % 60 ? (min % 60) + ' min' : '');
+  }
+  function changeTime() { return duration(state.changes.changes * state.v.swap / 60).trim(); }
 
   // ---------- Display ----------
   function render() {
@@ -323,8 +405,18 @@
     const ctx = cv.getContext('2d'), im = ctx.createImageData(g.X, g.Y), d = im.data;
     const to8 = function (lin) { return Math.round(CL.linToSrgb(lin) * 255); };
     let frame = [40, 42, 48];
-    if (view === 'sim') frame = sol.frameSim.map(to8);
+    // Cover layer: with the same lamp the whole image is darker by what the extra carrier material absorbs.
+    // The solver leaves that out (it changes neither colors nor the brightness range), so the preview adds it.
+    const dim = view === 'sim' && g.cover > 0
+      ? CL.absorb(state.carrier.hex, state.carrier.td, state.v.tau / 100, state.v.power).map(function (a) { return Math.exp(-a * g.cover); }) : [1, 1, 1];
+    if (view === 'sim') frame = sol.frameSim.map(function (x, c) { return to8(x * dim[c]); });
     if (view === 'relief') frame = [0, 0, 0];
+    // Without light (estimate): the carrier reflects room light in its own color; the color zone shows
+    // through it only as far as light gets down to it and back, i.e. twice through whatever lies on the
+    // viewer's side (the relief, or the base when mirrored).
+    const unlit = view === 'unlit', aW = unlit ? CL.absorb(state.carrier.hex, state.carrier.td, state.v.tau / 100, state.v.power) : null;
+    const cw = unlit ? CL.hexToLin(state.carrier.hex) : null;
+    if (unlit) frame = cw.map(to8);
     const vi = ['cyan', 'magenta', 'yellow'].indexOf(view);
     const tint = vi >= 0 ? CL.hexToLin(state.bands[vi].hex) : null;
     const cnt = tint ? sol.counts[vi] : null;
@@ -333,9 +425,18 @@
       let r = frame[0], gr = frame[1], b = frame[2];
       if (ii >= 0 && jj >= 0 && ii < g.iw && jj < g.ih) {
         const q = jj * g.iw + ii;
-        if (view === 'sim') { r = to8(sol.sim[q * 3]); gr = to8(sol.sim[q * 3 + 1]); b = to8(sol.sim[q * 3 + 2]); }
+        if (view === 'sim') { r = to8(sol.sim[q * 3] * dim[0]); gr = to8(sol.sim[q * 3 + 1] * dim[1]); b = to8(sol.sim[q * 3 + 2] * dim[2]); }
         else if (view === 'orig') { r = to8(state.data[q * 3]); gr = to8(state.data[q * 3 + 1]); b = to8(state.data[q * 3 + 2]); }
         else if (view === 'relief') { r = gr = b = Math.round(255 * (1 - (sol.relief[q] - g.tmin) / (g.tmax - g.tmin))); }
+        else if (unlit) {
+          const e = sol.relief[q] - g.tmin, cover = state.v.mirror ? g.base : sol.relief[q], px3 = [0, 0, 0];
+          for (let c = 0; c < 3; c++) {
+            const zoneC = Math.min(1, sol.sim[q * 3 + c] * Math.exp(aW[c] * e)); // color of the zone alone
+            const vis = Math.exp(-2 * aW[c] * cover);
+            px3[c] = to8(cw[c] * (1 - vis + vis * zoneC * zoneC));
+          }
+          r = px3[0]; gr = px3[1]; b = px3[2];
+        }
         else {
           const a = cnt[((jj / sol.m) | 0) * sol.bx + ((ii / sol.m) | 0)] / state.bands[vi].n;
           r = to8(1 + (tint[0] - 1) * a); gr = to8(1 + (tint[1] - 1) * a); b = to8(1 + (tint[2] - 1) * a);
@@ -383,7 +484,10 @@
     return s + '</g></svg>';
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  /** Facts below the preview: at the top what you need for printing, details only in pro mode. */
+  /**
+   * Facts below the preview. Beginner mode keeps it short: size, filament changes, filaments.
+   * The slicer values follow in the window after the export; pro mode lists everything here.
+   */
   function info() {
     const g = state.g, sol = state.sol, zFlat = state.zFlat;
     const mm = function (n) { return String(Math.round(n * 10) / 10).replace('.', DEC()); };
@@ -391,20 +495,21 @@
     const mm2 = function (n) { return String(Math.round(n * 100) / 100).replace('.', DEC()); };
     const fact = function (label, value, cls) { return '<span class="fact' + (cls ? ' ' + cls : '') + '"><small>' + label + '</small><b>' + value + '</b></span>'; };
     const layers = g.baseLayers + sol.zoneLayers + Math.round(g.tmax / g.h);
-    const used = [state.carrier].concat(state.bands);
+    const used = [state.carrier].concat(state.bands).sort(function (a, b) { return a.slot - b.slot; });
     let html = fact(t('info.size'), t('info.size.v', { w: mm(g.X * g.res), h: mm(g.Y * g.res), t: mm(zFlat + g.tmax) })) +
-      fact(t('info.print'), t('info.print.v', { l: layers, c: state.changes.changes })) +
+      fact(t('info.swaps'), t('info.swaps.v', { c: state.changes.changes, d: changeTime() }), 'simple-only') +
+      fact(t('info.print'), t('info.print.v', { l: layers, c: state.changes.changes }) + t('info.print.time', { d: changeTime(), s: state.v.swap }), 'pro-only') +
       fact(t('info.slicer'), t('info.slicer.v', { h: mm2(g.h), f: mm2(state.v.first) }) +
-        (g.hz < g.h ? t('info.range', { a: mm2(g.base), b: mm2(zFlat), h: mm2(g.hz) }) : '')) +
-      fact(t('info.fil'), used.map(function (f) { return '<span class="chip" style="background:' + esc(f.hex) + '"></span>' + esc(f.name); }).join(' '), 'wide');
-    // Details for pro mode
+        (g.hz < g.h ? t('info.range', { a: mm2(g.base), b: mm2(zFlat), h: mm2(g.hz) }) : ''), 'pro-only') +
+      fact(t('info.fil'), used.map(function (f) { return '<span class="chip" style="background:' + esc(f.hex) + '"></span>' + f.slot + ' ' + esc(f.name) + ' <small>' + grams(f) + '</small>'; }).join(' '), 'wide');
     if (g.cover > 0) {
       // Brightness in transmitted light according to the computation model: the same absorption as in the solver
       const a = CL.absorb(state.carrier.hex, state.carrier.td, state.v.tau / 100, state.v.power);
       const keep = Math.exp(-(0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]) * g.cover);
-      html += fact(t('info.cover'), t('info.cover.v', { t: mm2(g.cover), name: esc(state.carrier.name), side: t(g.coverRelief ? 'side.relief' : 'side.base'), p: Math.round(keep * 100) }), 'wide');
-
+      html += fact(t('info.cover'), t('info.cover.simple', { t: mm2(g.cover), name: esc(state.carrier.name), p: Math.round(keep * 100) }), 'simple-only') +
+        fact(t('info.cover'), t('info.cover.v', { t: mm2(g.cover), name: esc(state.carrier.name), side: t(g.coverRelief ? 'side.relief' : 'side.base'), p: Math.round(keep * 100) }), 'wide pro-only');
     }
+    // Details for pro mode
     html += fact(t('info.relief'), t('info.relief.v', { a: mm(g.tmin), b: mm(g.tmax), x: g.X, y: g.Y }), 'pro-only') +
       fact(t('info.cells'), t('info.cells.v', { x: sol.bx, y: sol.by, s: dec(Math.round(sol.m * g.res * 100) / 100) }), 'pro-only') +
       fact(t('info.contrast'), '1 : ' + (sol.contrast < 100 ? mm(sol.contrast) : Math.round(sol.contrast).toLocaleString(CL.locale())), 'pro-only') +
@@ -431,7 +536,8 @@
     const m = CL.buildMeshes({ X: g.X, Y: g.Y, res: g.res, F: g.F, sol: state.sol, h: g.hz, base: g.base, tmax: g.tmax });
     const list = [{ fil: state.carrier, tris: m.carrier }];
     state.bands.forEach(function (b, i) { list.push({ fil: b, tris: m.bands[i] }); });
-    return list;
+    // in slot order, so file names, messages and the 3MF read 1, 2, 3 …
+    return list.sort(function (a, b) { return a.fil.slot - b.fil.slot; });
   }
   /** TD stairs: one single part, independent of the image and of the chosen filaments. */
   function stairsParts() {
@@ -444,7 +550,6 @@
   function tdSummary(c) {
     const n = c.values.length;
     return t('td.summary', { n: n, a: de(c.values[0]), b: de(c.values[n - 1]), w: c.X * c.res, h: c.Y * c.res, t: de(c.maxHeight), g: Math.max(1, Math.round(c.volume / 1000 * 1.24)) });
-
   }
   /** Shows below the fields what the TD stairs come to with the entered values. */
   function tdInfo() {
@@ -476,37 +581,84 @@
       t('pi.changes', { c: state.changes.changes, l: state.changes.layers, m: state.changes.most }), '',
       t('pi.load'),
       t('pi.assign')]);
-    list.forEach(function (p, i) { L.push('  ' + (i + 1) + '_' + p.fil.id + '.stl -> ' + p.fil.name + ' (TD ' + p.fil.td + ' mm, ' + p.fil.hex + ')'); });
+    list.forEach(function (p) { L.push('  ' + p.fil.slot + '_' + p.fil.id + '.stl -> ' + p.fil.name + ' (TD ' + p.fil.td + ' mm, ' + p.fil.hex + ')'); });
     L.push('', t('pi.plan'));
     layerPlan().forEach(function (r) { L.push(t('pi.layerline', { a: r[1], b: r[2], name: r[0].name, what: r[3] })); });
     return L.join('\r\n');
   }
+  // ---------- Slicer settings after the export ----------
+  /** What has to be set in the slicer for the current print, as [label, value] rows. */
+  function printRows(file, list, is3mf) {
+    const g = state.g, v = state.v, layers = g.baseLayers + state.sol.zoneLayers + Math.round(g.tmax / g.h);
+    const rows = [
+      [t('dlg.file'), file],
+      [t('dlg.layer'), com(g.h) + ' mm'],
+      [t('dlg.first'), com(v.first) + ' mm'],
+      [t('dlg.infill'), t('dlg.infill.v')],
+      [t('dlg.place'), t('dlg.place.v')],
+    ];
+    if (g.hz < g.h) rows.push([t('dlg.range'), t('dlg.range.v', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) })]);
+    list.forEach(function (p) {
+      rows.push([t('dlg.slot', { n: p.fil.slot }), t('dlg.slot.v', { name: p.fil.name, td: dec(p.fil.td), hex: String(p.fil.hex).toUpperCase(), g: grams(p.fil) })]);
+    });
+    rows.push([t('dlg.changes'), t('dlg.changes.v', { c: state.changes.changes, l: state.changes.layers, m: state.changes.most, d: changeTime(), s: v.swap })]);
+    rows.push([t('dlg.size'), t('dlg.size.v', { w: dec(Math.round(g.X * g.res * 10) / 10), h: dec(Math.round(g.Y * g.res * 10) / 10), t: dec(Math.round((state.zFlat + g.tmax) * 10) / 10), l: layers })]);
+    rows.push([t('dlg.note'), t(is3mf ? 'dlg.note.3mf' : 'dlg.note.stl')]);
+    return rows;
+  }
+  function stairsRows(file, card) {
+    return [
+      [t('dlg.file'), file],
+      [t('dlg.layer'), com(0.1) + ' mm'],
+      [t('dlg.first'), com(0.2) + ' mm'],
+      [t('dlg.infill'), t('dlg.infill.v')],
+      [t('dlg.place'), t('dlg.place.v')],
+      [t('dlg.size'), tdSummary(card)],
+    ];
+  }
+  let slicerText = '', slicerStem = '';
+  /** Opens the window with the slicer settings; the same rows go into the text file. */
+  function showSlicer(rows, stem) {
+    const dlg = $('slicerDlg'), dl = $('slicerList');
+    dl.textContent = '';
+    rows.forEach(function (r) {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = r[0]; dd.textContent = r[1];
+      dl.appendChild(dt); dl.appendChild(dd);
+    });
+    slicerText = ['CrydLitho – ' + t('dlg.title'), ''].concat(rows.map(function (r) { return r[0] + ': ' + r[1]; })).join('\r\n') + '\r\n';
+    slicerStem = stem;
+    if (typeof dlg.showModal === 'function') { if (!dlg.open) dlg.showModal(); }
+  }
+  $('slicerSave').addEventListener('click', function () { download([slicerText], slicerStem + '_' + t('dlg.filename') + '.txt', 'text/plain'); });
+  $('slicerClose').addEventListener('click', function () { $('slicerDlg').close(); });
+
   function runExport(kind) {
-    if (!state) return;
     const cal = kind === 'cal';
+    if (!state && !cal) return;
     const msg = $(cal ? 'tdMsg' : 'exportMsg'), btns = document.querySelectorAll('#export3mf, #exportZip, #exportCal');
     btns.forEach(function (b) { b.disabled = true; });
     msg.textContent = t('exp.mesh');
     setTimeout(async function () {
       try {
-        const g = state.g, stairs = cal ? stairsParts() : null, all = cal ? stairs.list : parts();
+        const g = cal ? null : state.g, stairs = cal ? stairsParts() : null, all = cal ? stairs.list : parts();
         const list = all.filter(function (p) { return p.tris.length; });
         const skipped = all.filter(function (p) { return !p.tris.length; }).map(function (p) { return p.fil.name; });
         const stem = cal ? t('td.stem') : 'crydlitho_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
         let tris = 0;
         list.forEach(function (p) { tris += p.tris.length / 9; });
         if (kind === '3mf' || cal) {
-          const pl = list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris }; });
+          const pl = list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris, slot: p.fil.slot }; });
           // Fine color zone: pass along the height range with half the layer height for OrcaSlicer / Bambu Studio
           const fine = !cal && g.hz < g.h ? CL.ranges3mf([{ min: g.base, max: state.zFlat, layer: g.hz }]) : null;
           // Layer height and 100 % infill travel with the object, so the slicer does not need to be set by hand
-          const settings = { layer_height: Math.round(g.h * 1000) / 1000, sparse_infill_density: '100%' };
+          const settings = { layer_height: cal ? 0.1 : Math.round(g.h * 1000) / 1000, sparse_infill_density: '100%' };
           const files = CL.files3mf(CL.model3mf(pl, stem), CL.config3mf(pl, stem, settings), fine);
           msg.textContent = t('exp.pack');
           for (const f of files) { const c = await deflate(f.data); if (c) f.comp = c; }
           download(CL.zipParts(files), stem + '.3mf', 'model/3mf');
         } else {
-          const files = list.map(function (p, i) { return { name: (i + 1) + '_' + p.fil.id + '.stl', data: CL.stl(p.tris) }; });
+          const files = list.map(function (p) { return { name: p.fil.slot + '_' + p.fil.id + '.stl', data: CL.stl(p.tris) }; });
           files.push({ name: t('pi.file'), data: new TextEncoder().encode(printInfo(list)) });
           download(CL.zipParts(files), stem + '.zip', 'application/zip');
         }
@@ -514,13 +666,15 @@
           const c = stairs.card;
           msg.textContent = t('exp.done.cal', { sum: tdSummary(c), tris: tris.toLocaleString(CL.locale()) });
         } else {
-          msg.textContent = t('exp.done', { slots: list.map(function (p, i) { return (i + 1) + ' = ' + p.fil.name; }).join(', '), tris: tris.toLocaleString(CL.locale()) }) +
+          msg.textContent = t('exp.done', { slots: list.map(function (p) { return p.fil.slot + ' = ' + p.fil.name; }).join(', '), tris: tris.toLocaleString(CL.locale()) }) +
             (g.hz < g.h ? t('exp.fine', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) }) : '') + (skipped.length ? t('exp.skipped', { names: skipped.join(', ') }) : '');
         }
+        showSlicer(cal ? stairsRows(stem + '.3mf', stairs.card) : printRows(stem + (kind === '3mf' ? '.3mf' : '.zip'), list, kind === '3mf'), stem);
       } catch (e) {
         msg.textContent = t('exp.fail', { msg: e.message });
       }
       btns.forEach(function (b) { b.disabled = false; });
+      syncActions();
     }, 30);
   }
 
@@ -529,8 +683,8 @@
   function clearOpt() {
     if (!(parseFloat($('auto_zone').value) > 0)) return;
     apply({ auto_zone: 0, auto_range: 0 });
-    clearAlt();
-    $('optMsg').textContent = t('opt.reset');
+    dropAlt();
+    $('optMsg').textContent = simple() ? '' : t('opt.reset'); // beginner mode starts a new run right away
   }
   /**
    * Tries out layer count of the color zone and relief thickness and applies the best combination.
@@ -554,8 +708,9 @@
   const FLAT = 4; // FLAT: threshold of the warning “The image will look flat” in info()
   let optRun = null; // running optimization, for canceling
   let optDone = null, autoTimer = 0; // optDone: signature of the inputs the last run was started for
-  // Everything the result depends on in beginner mode: image, crop, size, nozzle, filaments and goal
-  const OPT_KEYS = ['zoom', 'rot', 'offX', 'offY', 'width', 'height', 'nozzle', 'goal', 'tau', 'power', 'white_on', 'grey_on', 'black_on']
+  // Everything the result depends on in beginner mode: image, crop, size, nozzle and filaments.
+  // Not the goal: one run yields the suggestions for all three goals.
+  const OPT_KEYS = ['zoom', 'rot', 'offX', 'offY', 'width', 'height', 'nozzle', 'tau', 'power', 'autolevel', 'white_on', 'grey_on', 'black_on']
     .concat(ROLES.map(function (r) { return r + '_hex'; }), ROLES.map(function (r) { return r + '_td'; }));
   function optSignature(v) { return imageSerial + '|' + OPT_KEYS.map(function (k) { return v[k]; }).join('|'); }
   /**
@@ -573,19 +728,31 @@
   }
 
   function clearAlt() { $('optAlt').textContent = ''; }
+  let optResult = null; // suggestions of the last run for all three goals: { picks, tmin }
+  /** The suggestions no longer apply (new image, other filaments, new run): forget them and clear the list. */
+  function dropAlt() { optResult = null; clearAlt(); }
   /** Apply a variant: in pro mode into the fields, otherwise as a preset for the automatic settings. */
-  function applyVariant(e, pro, tmin) {
-    apply(pro ? { zone: e.zone, tmax: e.tmaxField } : { auto_zone: e.zone, auto_range: e.range });
+  function applyVariant(e) {
+    apply(document.body.classList.contains('pro') ? { zone: e.zone, tmax: e.tmaxField } : { auto_zone: e.zone, auto_range: e.range });
     compute();
   }
+  const simple = function () { return !document.body.classList.contains('pro'); };
+  /**
+   * One variant as a line of text. Beginner mode names what the print costs and how it will look
+   * (thickness, filament changes with their time, contrast in words); pro mode gives the settings.
+   */
   const variantLine = function (e, tmin) {
+    if (simple()) {
+      const look = e.contrast >= 8 ? 'look.strong' : e.contrast >= 5 ? 'look.medium' : 'look.soft';
+      return t('variant.simple', { t: de(e.thick), c: e.changes, d: duration(e.changes * state.v.swap / 60).trim(), look: t(look) });
+    }
     return t('variant', { z: e.zone, r: com(tmin + e.range), t: de(e.thick), c: e.changes, k: de(e.contrast) });
   };
   /**
    * Suggestions for all three goals below the button, always three lines. goal = goal whose suggestion is currently
    * applied. If another goal arrives at the same setting, that is noted there instead of a button.
    */
-  function showAlternatives(picks, goal, pro, tmin) {
+  function showAlternatives(picks, goal, tmin) {
     const box = $('optAlt');
     clearAlt();
     const same = function (a, b) { return a.zone === b.zone && Math.abs(a.range - b.range) < 1e-6; };
@@ -606,8 +773,9 @@
         b.type = 'button'; b.textContent = t('alt.apply');
         b.setAttribute('aria-label', t('alt.apply.aria', { goal: goalName(i) }));
         b.addEventListener('click', function () {
-          applyVariant(e, pro, tmin);
-          showAlternatives(picks, i, pro, tmin);
+          apply({ goal: i }); // the goal selection above follows, so both always say the same
+          applyVariant(e);
+          showAlternatives(picks, i, tmin);
           $('optMsg').textContent = t('opt.applied', { line: variantLine(e, tmin) });
         });
         row.appendChild(b);
@@ -693,26 +861,43 @@
   }
 
   /** Suggestion to leave out key filaments: its own line above the goals, one click unticks them and applies. */
-  function showKeyAdvice(sub, ref, pro, tmin, goal) {
+  function showKeyAdvice(sub, ref, tmin, goal) {
     const names = sub.off.map(label).join(' ' + t('and') + ' ');
     const pct = function (e) { return (e.err[goal] * 100).toFixed(1).replace('.', DEC()); };
     const row = document.createElement('div'), text = document.createElement('div'), name = document.createElement('strong'), nums = document.createElement('span'), b = document.createElement('button');
     row.className = 'alt alt-key';
     name.textContent = t('key.better', { names: names });
-    nums.textContent = t('key.nums', { line: variantLine(sub.e, tmin), a: pct(sub.e), b: pct(ref), c: sub.e.changes, d: ref.changes });
+    nums.textContent = simple() ? t('key.nums.simple', { line: variantLine(sub.e, tmin), c: sub.e.changes, d: ref.changes })
+      : t('key.nums', { line: variantLine(sub.e, tmin), a: pct(sub.e), b: pct(ref), c: sub.e.changes, d: ref.changes });
     b.type = 'button'; b.textContent = t('key.btn', { names: names });
     b.setAttribute('aria-label', t('key.btn.aria', { names: names }));
     b.addEventListener('click', function () {
       const a = {};
       sub.off.forEach(function (n) { a[n + '_on'] = false; });
       apply(a);
-      applyVariant(sub.e, pro, tmin);
-      clearAlt();
+      applyVariant(sub.e);
+      dropAlt();
       $('optMsg').textContent = t('key.applied', { names: names, line: variantLine(sub.e, tmin) });
     });
     text.appendChild(name); text.appendChild(nums); row.appendChild(text); row.appendChild(b);
     $('optAlt').insertBefore(row, $('optAlt').firstChild);
   }
+
+  /**
+   * Progress note over the preview while the optimization runs, so a run that started by itself is not
+   * mistaken for a hang. f = fraction done (0..1); null hides it. It does not block the controls.
+   */
+  function busy(f) {
+    const box = $('busy');
+    if (f === null) { box.hidden = true; return; }
+    const p = Math.max(0, Math.min(100, Math.round(f * 100)));
+    $('busyBar').value = p;
+    $('busyText').textContent = t('opt.simple.progress', { p: p });
+    box.hidden = false;
+  }
+  $('busyCancel').addEventListener('click', function () {
+    if (optRun) { optRun.cancel = true; if (optRun.pool) optRun.pool.close(); }
+  });
 
   async function optimise() {
     if (!state) return;
@@ -720,7 +905,9 @@
     if (optRun) { optRun.cancel = true; if (optRun.pool) optRun.pool.close(); return; }
     const run = optRun = { cancel: false, pool: makePool() };
     btn.textContent = t('opt.cancel');
-    clearAlt();
+    dropAlt();
+    busy(0);
+    let span = [0, 0.85]; // share of the progress bar the current stage fills
     try {
       const v = read();
       optDone = v.pro ? null : optSignature(v); // a pro-mode run says nothing about the beginner settings
@@ -749,12 +936,14 @@
           try {
             run.pool.image(img);
             msg.textContent = label(0, list.length, run.pool.size);
+            busy(span[0]);
             // the expensive variants (many layers) first, the light ones fill the gaps at the end
             const order = list.map(function (_, i) { return i; }).sort(function (a, b) { return list[b][0] - list[a][0]; });
             await Promise.all(order.map(function (i) {
               return run.pool.run(params(g, list[i][0], list[i][1], vv)).then(function (r) {
                 out[i] = variant(g, list[i][0], list[i][1], r);
                 msg.textContent = label(++done, list.length, run.pool.size);
+                busy(span[0] + (span[1] - span[0]) * done / list.length);
               });
             }));
             return run.cancel ? null : out;
@@ -766,9 +955,10 @@
         for (let i = 0; i < list.length; i++) {
           if (!out[i]) {
             const sol = CL.solve(img, params(g, list[i][0], list[i][1], vv));
-            out[i] = variant(g, list[i][0], list[i][1], { err: GOAL_REF.map(function (r) { return CL.rate(img, sol, r); }), changes: countChanges(sol).changes, contrast: sol.contrast });
+            out[i] = variant(g, list[i][0], list[i][1], { err: GOAL_REF.map(function (r) { return CL.rate(img, sol, r); }), changes: CL.countChanges(sol).changes, contrast: sol.contrast });
           }
           msg.textContent = label(i + 1, list.length, 1);
+          busy(span[0] + (span[1] - span[0]) * (i + 1) / list.length);
           await pause();
           if (run.cancel) return null;
         }
@@ -792,32 +982,47 @@
       const grid = makeGrid(false);
       const total = grid.length;
       const table = await runList(gC, dataC, grid, function (n, of, cores) {
+        if (simple()) return t('opt.simple.progress', { p: Math.round(n / of * 100) });
         return t('opt.progress', { n: n, of: of, cores: cores > 1 ? t('opt.cores', { c: cores }) : '' });
       });
       if (!table) { cancelled(); return; }
       const pickFor = function (goal) { return table.reduce(function (a, b) { return better(b, a, goal) ? b : a; }); };
 
-      // Recompute the three best for the chosen goal at full resolution, plus the current settings
+      // Recompute the three best of every goal at full resolution, plus the current settings. All three
+      // goals get the same treatment, so a suggestion does not depend on which goal the run was started for.
       const goal = GOAL_W[v.goal] ? v.goal : 0;
-      const top = table.slice().sort(function (a, b) { return better(a, b, goal) ? -1 : better(b, a, goal) ? 1 : 0; }).slice(0, 3);
-      msg.textContent = t('opt.full');
+      const tops = GOALS.map(function (i) {
+        return table.slice().sort(function (a, b) { return better(a, b, i) ? -1 : better(b, a, i) ? 1 : 0; }).slice(0, 3);
+      });
+      const finishing = function () { return t(simple() ? 'opt.simple.finish' : 'opt.full'); };
+      msg.textContent = finishing();
       await pause();
       const gF = geometry(base), dataF = readPixels(gF, base);
-      const check = [[Math.max(2, Math.round(base.zone)), Math.max(gF.h, Math.round((gF.tmax - gF.tmin) * 1000) / 1000)]].concat(top.map(function (c) { return [c.zone, c.range]; }));
-      const full = await runList(gF, dataF, check, function () { return t('opt.full'); });
+      const check = [[Math.max(2, Math.round(base.zone)), Math.max(gF.h, Math.round((gF.tmax - gF.tmin) * 1000) / 1000)]];
+      const same = function (x, y) { return x[0] === y[0] && Math.abs(x[1] - y[1]) < 1e-6; };
+      tops.forEach(function (top) { top.forEach(function (e) { const k = [e.zone, e.range]; if (!check.slice(1).some(function (o) { return same(o, k); })) check.push(k); }); });
+      span = [0.85, 0.95];
+      const full = await runList(gF, dataF, check, finishing);
       if (!full) { cancelled(); return; }
       const before = full[0];
-      let best = null;
-      full.slice(1).forEach(function (e) { if (!best || better(e, best, goal)) best = e; });
-      if (!better(best, before, goal)) best = before; // do not make anything worse
+      const picks = GOALS.map(function (i) {
+        let pick = null;
+        tops[i].forEach(function (e) {
+          const f = full[1 + check.slice(1).findIndex(function (o) { return same(o, [e.zone, e.range]); })];
+          if (!pick || better(f, pick, i)) pick = f;
+        });
+        return better(pick, before, i) ? pick : before; // do not make anything worse
+      });
+      const best = picks[goal];
 
-      applyVariant(best, v.pro, gF.tmin);
+      applyVariant(best);
       const pct = function (e) { return (e.err[goal] * 100).toFixed(1).replace('.', DEC()); };
-      msg.textContent = t(best === before ? 'opt.best' : 'opt.took') + variantLine(best, gF.tmin) +
-        t('opt.tail', { e: pct(best), prev: best === before ? '' : t('opt.prev', { e: pct(before) }), n: total });
+      msg.textContent = simple() ? t('opt.simple.done', { line: variantLine(best, gF.tmin) })
+        : t(best === before ? 'opt.best' : 'opt.took') + variantLine(best, gF.tmin) +
+          t('opt.tail', { e: pct(best), prev: best === before ? '' : t('opt.prev', { e: pct(before) }), n: total });
 
-      const picks = GOALS.map(function (i) { return i === goal ? best : pickFor(i); });
-      showAlternatives(picks, goal, v.pro, gF.tmin);
+      optResult = { picks: picks, tmin: gF.tmin };
+      showAlternatives(picks, goal, gF.tmin);
 
       // Key filaments: does the image get better if one of the additional ones is left out? The carrier (the
       // most translucent ticked one) always stays, otherwise the whole image would get darker, and the score
@@ -828,29 +1033,43 @@
         const done = msg.textContent, ref = pickFor(goal), small = makeGrid(true);
         let bestSub = null, stopped = false;
         const extra = keysOn.slice().sort(function (a, b) { return v[b + '_td'] - v[a + '_td']; }).slice(1);
-        for (let mask = 0; mask < (1 << extra.length) - 1 && !stopped; mask++) {
+        const subsets = (1 << extra.length) - 1;
+        for (let mask = 0; mask < subsets && !stopped; mask++) {
+          span = [0.95 + 0.05 * mask / subsets, 0.95 + 0.05 * (mask + 1) / subsets];
           const vv = Object.assign({}, v), off = [];
           extra.forEach(function (n, i) { if (!(mask & (1 << i))) { vv[n + '_on'] = false; off.push(n); } });
-          const t2 = await runList(gC, dataC, small, function (n, of) { return t('opt.keys.progress', { names: off.map(label).join(' ' + t('and') + ' '), n: n, of: of }); }, vv);
+          const t2 = await runList(gC, dataC, small, function (n, of) { return simple() ? t('opt.simple.finish') : t('opt.keys.progress', { names: off.map(label).join(' ' + t('and') + ' '), n: n, of: of }); }, vv);
           if (!t2) { stopped = true; break; }
           const e = t2.reduce(function (a, b) { return better(b, a, goal) ? b : a; });
           if (!bestSub || better(e, bestSub.e, goal)) bestSub = { e: e, off: off };
         }
-        if (stopped) msg.textContent = done + t('opt.keys.stopped');
+        if (stopped) msg.textContent = done + (simple() ? '' : t('opt.keys.stopped'));
         else if (bestSub && better(bestSub.e, ref, goal) && score(ref, goal) - score(bestSub.e, goal) > 0.02 * score(ref, goal)) {
           msg.textContent = done;
-          showKeyAdvice(bestSub, ref, v.pro, gF.tmin, goal);
-        } else msg.textContent = done + t('opt.keys.none');
+          showKeyAdvice(bestSub, ref, gF.tmin, goal);
+        } else msg.textContent = done + (simple() ? '' : t('opt.keys.none'));
       }
     } catch (e) {
       msg.textContent = t('opt.fail', { msg: e.message });
     } finally {
+      busy(null);
       if (run.pool) run.pool.close();
       optRun = null;
       btn.textContent = t('opt.run');
     }
   }
   $('optimise').addEventListener('click', function () { optimise(); });
+  // Changing the goal takes the suggestion the last run already found for it instead of calculating again.
+  // Without a result beginner mode starts a run; a run that is still going is restarted for the new goal.
+  $('goal').addEventListener('input', function () {
+    const goal = GOAL_W[parseFloat($('goal').value)] ? parseFloat($('goal').value) : 0;
+    if (optRun) { queueAuto(true); return; }
+    if (!optResult) { if (!document.body.classList.contains('pro')) optDone = null; return; }
+    const e = optResult.picks[goal];
+    applyVariant(e);
+    showAlternatives(optResult.picks, goal, optResult.tmin);
+    $('optMsg').textContent = t('opt.applied', { line: variantLine(e, optResult.tmin) });
+  });
 
   // ---------- Crop and dimensions ----------
   let aspect = 1;
@@ -858,6 +1077,7 @@
   function syncAspect() { const w = numOf('width'), h = numOf('height'); if (w > 0 && h > 0) aspect = h / w; }
   /** Fit the height to the image format and reset the crop. */
   function fitToImage() {
+    if (!source) return;
     const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
     const w = numOf('width') > 0 ? numOf('width') : DEFAULTS.width;
     // A fixed format (e.g. LED panels) stays in place, only the crop is reset
@@ -924,8 +1144,9 @@
   });
   $('file').addEventListener('change', function (e) { setFile(e.target.files[0]); });
   const drop = $('drop');
-  ['dragenter', 'dragover'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
-  ['dragleave', 'drop'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  $('emptyPick').addEventListener('click', function () { $('file').click(); });
+  ['dragenter', 'dragover'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); $('empty').classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('over'); $('empty').classList.remove('over'); }); });
   document.addEventListener('drop', function (e) { if (e.dataTransfer.files.length) setFile(e.dataTransfer.files[0]); });
   document.addEventListener('paste', function (e) {
     const f = Array.prototype.find.call(e.clipboardData.files, function (x) { return /^image\//.test(x.type); });
@@ -952,12 +1173,19 @@
     const on = $('fine').checked, z = Math.round(parseFloat($('zone').value)) || DEFAULTS.zone;
     apply({ zone: on ? Math.min(ZONE_MAX_FINE, z * 2) : Math.max(2, Math.min(ZONE_MAX, Math.round(z / 2))) });
   });
+  document.querySelectorAll('select.slot').forEach(function (sel) {
+    sel.addEventListener('input', function () {
+      const r = sel.dataset.p.replace('_slot', ''), k = parseFloat(sel.value), prev = slotNow[r];
+      const other = SLOT_ORDER.filter(function (o) { return o !== r && slotNow[o] === k; })[0];
+      if (other && prev) { const a = {}; a[other + '_slot'] = prev; apply(a); }
+    });
+  });
   $('export3mf').addEventListener('click', function () { runExport('3mf'); });
   $('exportZip').addEventListener('click', function () { runExport('zip'); });
   $('exportCal').addEventListener('click', function () { runExport('cal'); });
   ['td_from', 'td_to', 'td_step'].forEach(function (id) { $(id).addEventListener('input', tdInfo); });
   $('nozzle').addEventListener('input', function () { if (document.body.classList.contains('pro')) apply({ cell: Math.round(parseFloat($('nozzle').value) * 20) / 10 }); });
-  $('reset').addEventListener('click', function () { clearAlt(); $('optMsg').textContent = ''; apply(DEFAULTS); syncKit(); tdInfo(); fitToImage(); compute(); });
+  $('reset').addEventListener('click', function () { dropAlt(); $('optMsg').textContent = ''; apply(DEFAULTS); syncKit(); tdInfo(); fitToImage(); compute(); });
   window.addEventListener('resize', function () { if (state) render(); });
 
   // ---------- Language ----------
@@ -966,7 +1194,7 @@
     document.querySelectorAll('.lang button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === CL.LANG)); });
     relabelLists(); syncNames(); showFileName(); showRanges(); tdInfo();
     // status lines were written in the previous language
-    $('optMsg').textContent = ''; $('exportMsg').textContent = ''; $('tdMsg').textContent = ''; clearAlt();
+    $('optMsg').textContent = ''; $('exportMsg').textContent = ''; $('tdMsg').textContent = ''; dropAlt();
     if (optRun) $('optimise').textContent = t('opt.cancel');
   }
   document.querySelectorAll('.lang button').forEach(function (b) {
@@ -984,7 +1212,6 @@
   refreshLanguage();
   syncKit();
   window.addEventListener('pageshow', function () { load(); syncNames(); syncKit(); tdInfo(); compute(); });
-  source = demoImage();
   syncAspect();
   compute();
 })();
