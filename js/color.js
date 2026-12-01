@@ -20,9 +20,11 @@
  * Ein Cyan mit kleinem TD schluckt Rot sehr stark, lässt Blau aber weiter durch.
  * Ein Stapel aus mehreren Filamenten ist die Summe a_c * d.
  */
-(function (root) {
+(function crydColor(root) {
   'use strict';
   const CL = (root.CL = root.CL || {});
+  // Quelltext des Moduls, damit app.js daraus Rechen-Worker bauen kann (geht auch ohne Server)
+  (CL.SOURCES = CL.SOURCES || {}).color = crydColor;
   CL.LUM = [0.2126, 0.7152, 0.0722];
 
   CL.srgbToLin = function (v) {
