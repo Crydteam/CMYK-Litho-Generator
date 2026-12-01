@@ -46,8 +46,8 @@ der TD-Wert.
 
 ## Filamente
 
-Die Liste im Tool kommt aus `data/filaments.js`. Bisher stehen dort die CMYK-Sets von eSUN, SUNLU
-und Snapmaker. Im Tool selbst lässt sich nichts speichern. Ein weiteres Filament kommt per Pull
+Die Liste im Tool kommt aus `data/filaments.js`. Bisher stehen dort die CMYK-Sets von eSUN, SUNLU,
+Snapmaker, Bavaria Filaments und Bambu Lab. Im Tool selbst lässt sich nichts speichern. Ein weiteres Filament kommt per Pull
 Request dazu; wie das geht, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Lizenz

@@ -24,6 +24,8 @@
     'esun-pla-plus-cmyk': 'eSUN PLA+ CMYK',
     'sunlu-pla-plus-cmyk': 'SUNLU PLA+ CMYK Lithophan',
     'snapmaker-snapspeed-pla-cmyk': 'Snapmaker SnapSpeed PLA CMYK',
+    'bavaria-pla-cmyk-lithophane': 'Bavaria Filaments PLA CMYK Lithophane',
+    'bambu-pla-basic-cmyk': 'Bambu Lab PLA Basic CMYK',
   };
 
   CL.FILAMENTS = [
@@ -55,5 +57,19 @@
     { id: 'snapmaker-snapspeed-pla-cmyk-cyan', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Cyan', role: 'cyan', hex: '#0086d6', td: 1.5, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
     { id: 'snapmaker-snapspeed-pla-cmyk-magenta', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Magenta', role: 'magenta', hex: '#ec008c', td: 2.2, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
     { id: 'snapmaker-snapspeed-pla-cmyk-yellow', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Yellow', role: 'yellow', hex: '#fce300', td: 4.6, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
+
+    // Bavaria Filaments PLA CMYK Lithophane (bavaria-filaments.com/en/products/pla-cmyk-lithophane).
+    // TD-Werte und Farben vom Projektinhaber angegeben. Die Farben entsprechen den Standard-CMY-Tönen des Tools.
+    { id: 'bavaria-pla-cmyk-lithophane-white', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane White', role: 'white', hex: '#ffffff', td: 7.2, note: 'PLA', kit: 'bavaria-pla-cmyk-lithophane' },
+    { id: 'bavaria-pla-cmyk-lithophane-cyan', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Cyan', role: 'cyan', hex: '#0086d6', td: 2.5, note: 'PLA', kit: 'bavaria-pla-cmyk-lithophane' },
+    { id: 'bavaria-pla-cmyk-lithophane-magenta', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Magenta', role: 'magenta', hex: '#ec008c', td: 4.2, note: 'PLA', kit: 'bavaria-pla-cmyk-lithophane' },
+    { id: 'bavaria-pla-cmyk-lithophane-yellow', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Yellow', role: 'yellow', hex: '#f4ee2a', td: 6.2, note: 'PLA', kit: 'bavaria-pla-cmyk-lithophane' },
+
+    // Bambu Lab PLA Basic, die vier Filamente des CMYK-Lithophan-Sets. TD-Werte vom Projektinhaber angegeben.
+    // Die Farben sind die Hexcodes aus Bambu Labs Angaben zum Set.
+    { id: 'bambu-pla-basic-jade-white', brand: 'Bambu Lab', name: 'PLA Basic Jade White', role: 'white', hex: '#ffffff', td: 5.0, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
+    { id: 'bambu-pla-basic-cyan', brand: 'Bambu Lab', name: 'PLA Basic Cyan', role: 'cyan', hex: '#0086d6', td: 8.0, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
+    { id: 'bambu-pla-basic-magenta', brand: 'Bambu Lab', name: 'PLA Basic Magenta', role: 'magenta', hex: '#ec008c', td: 5.48, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
+    { id: 'bambu-pla-basic-yellow', brand: 'Bambu Lab', name: 'PLA Basic Yellow', role: 'yellow', hex: '#f4ee2a', td: 6.0, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

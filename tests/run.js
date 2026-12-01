@@ -204,6 +204,10 @@ ok(cfg.includes('<object id="4">') && cfg.includes('<part id="3" subtype="normal
   ok(bad === 0 && e.size > 0, '3MF: indiziertes Netz geschlossen');
 }
 ok(CL.files3mf(xml, cfg).length === 4, '3MF: Paketdateien');
+// Feine Farbzone: Höhenbereich als eigene Datei im Paket
+const rng = CL.ranges3mf([{ min: 0.2, max: 0.7, layer: 0.05 }]);
+ok(rng.includes('<object id="1">') && rng.includes('<range min_z="0.2" max_z="0.7">') && rng.includes('<option opt_key="layer_height">0.05</option>'), '3MF: Höhenbereich der feinen Farbzone');
+ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges.xml'), '3MF: Höhenbereich im Paket');
 
 console.log(fails ? '\n' + fails + ' Test(s) fehlgeschlagen' : '\nAlle Tests bestanden');
 process.exit(fails ? 1 : 0);

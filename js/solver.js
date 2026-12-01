@@ -97,12 +97,12 @@
     const choice = new Uint32Array(bx * by);
     const err = new Float32Array(bx * by * 3);
     const cb = Math.cbrt;
-    const clamp = function (v) { return v > 0.2 ? 0.2 : v < -0.2 ? -0.2 : v; };
-    for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
-      const b = bj * bx + bi;
-      const tr = Math.max(1e-4, tgt[b * 3] + err[b * 3]);
-      const tg = Math.max(1e-4, tgt[b * 3 + 1] + err[b * 3 + 1]);
-      const tb = Math.max(1e-4, tgt[b * 3 + 2] + err[b * 3 + 2]);
+    const clamp = function (v) { return v > 0.25 ? 0.25 : v < -0.25 ? -0.25 : v; };
+    // Nächste Kombination zu einer Zielfarbe. ref >= 0: Dichte (log candY) der Nachbarzellen; Kombinationen
+    // mit anderer Dichte kosten extra, weil das Relief nur die geglättete Helligkeit der Zone ausgleicht
+    // und einzelne dichtere oder dünnere Zellen sonst als helle oder dunkle Punkte stehen bleiben.
+    let pr = 0, pg = 0, pb = 0, bestD = 0;
+    const nearest = function (tr, tg, tb, ref) {
       const Yt = LR * tr + LG * tg + LB * tb;
       let l = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb);
       let m = cb(0.2119034982 * tr + 0.6806995451 * tg + 0.1073969566 * tb);
@@ -110,7 +110,7 @@
       const tL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
       const tA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
       const tB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
-      let best = 0, bestD = Infinity, pr = 0, pg = 0, pb = 0;
+      let best = 0, bestCost = Infinity;
       for (let k = 0; k < nc; k++) {
         // Reliefdicke so wählen, dass die Helligkeit stimmt
         let e = Math.log(candY[k] / Yt) * invA;
@@ -125,21 +125,59 @@
         const dA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s - tA;
         const dB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s - tB;
         const d = dL * dL + dA * dA + dB * dB;
-        if (d < bestD) { bestD = d; best = k; pr = r; pg = g; pb = bl; }
+        let cost = d;
+        if (ref === ref) { const dl = (candLog[k] - ref) * DENSITY; cost += dl * dl; }
+        if (cost < bestCost) { bestCost = cost; bestD = d; best = k; pr = r; pg = g; pb = bl; }
       }
-      choice[b] = best;
-      if (p.dither) {
-        // nur den Farbfehler weitergeben – die Helligkeit regelt das Relief pro Pixel
-        let er = tr - pr, eg = tg - pg, eb = tb - pb;
-        const eY = LR * er + LG * eg + LB * eb;
-        er = clamp(er - eY); eg = clamp(eg - eY); eb = clamp(eb - eY);
-        const spread = function (x, y, f) {
-          if (x < 0 || x >= bx || y >= by) return;
-          const o = (y * bx + x) * 3;
-          err[o] += er * f; err[o + 1] += eg * f; err[o + 2] += eb * f;
-        };
-        spread(bi + 1, bj, 7 / 16); spread(bi - 1, bj + 1, 3 / 16);
-        spread(bi, bj + 1, 5 / 16); spread(bi + 1, bj + 1, 1 / 16);
+      return best;
+    };
+    // Dithering (Fehlerverteilung nach Floyd–Steinberg über die Farbzellen), mit vier Sicherungen gegen Punktmuster:
+    //  - Schwelle: Trifft die nächste Kombination die Zelle schon fast (DEAD0), wird gar nicht gemischt.
+    //    Sonst jagt das Dithering unsichtbare Abweichungen mit deutlich sichtbaren Einzelzellen.
+    //  - Der Farbfehler wird relativ zur Helligkeit weitergegeben, nicht absolut: Ein Fehler aus einer
+    //    hellen Zelle würde eine dunkle Nachbarzelle sonst völlig umfärben.
+    //  - Über Kanten im Bild wird nichts weitergegeben.
+    //  - Zeilen laufen abwechselnd nach rechts und links, das vermeidet gerichtete Schlieren.
+    const DEAD0 = 0.005, DEAD1 = 0.012, DENSITY = 0.06, EDGE0 = 0.08, EDGE1 = 0.25;
+    const candLog = new Float32Array(nc);
+    for (let k = 0; k < nc; k++) candLog[k] = Math.log(candY[k]);
+    for (let bj = 0; bj < by; bj++) {
+      const dir = p.dither && (bj & 1) ? -1 : 1;
+      for (let step = 0; step < bx; step++) {
+        const bi = dir > 0 ? step : bx - 1 - step, b = bj * bx + bi;
+        const r0 = Math.max(1e-4, tgt[b * 3]), g0 = Math.max(1e-4, tgt[b * 3 + 1]), b0 = Math.max(1e-4, tgt[b * 3 + 2]);
+        let best = nearest(r0, g0, b0, NaN);
+        if (p.dither) {
+          const gate = Math.min(1, Math.max(0, (Math.sqrt(bestD) - DEAD0) / (DEAD1 - DEAD0)));
+          if (gate > 0) {
+            const Y0 = LR * r0 + LG * g0 + LB * b0;
+            const tr = Math.max(1e-4, r0 + gate * err[b * 3] * Y0);
+            const tg = Math.max(1e-4, g0 + gate * err[b * 3 + 1] * Y0);
+            const tb = Math.max(1e-4, b0 + gate * err[b * 3 + 2] * Y0);
+            // Dichte der schon gewählten Nachbarn (vorige Zelle der Zeile, Zelle darüber)
+            let ref = 0, nref = 0;
+            if (step > 0) { ref += candLog[choice[b - dir]]; nref++; }
+            if (bj > 0) { ref += candLog[choice[b - bx]]; nref++; }
+            best = nearest(tr, tg, tb, nref ? ref / nref : NaN);
+            // nur den Farbfehler weitergeben – die Helligkeit regelt das Relief pro Pixel
+            let er = tr - pr, eg = tg - pg, eb = tb - pb;
+            const eY = LR * er + LG * eg + LB * eb;
+            er = clamp((er - eY) / Y0) * gate; eg = clamp((eg - eY) / Y0) * gate; eb = clamp((eb - eY) / Y0) * gate;
+            const spread = function (x, y, f) {
+              if (x < 0 || x >= bx || y >= by) return;
+              const o = (y * bx + x) * 3;
+              const Y1 = Math.max(1e-4, LR * tgt[o] + LG * tgt[o + 1] + LB * tgt[o + 2]);
+              // Ähnlichkeit der beiden Zielfarben: Farbton (helligkeitsbereinigt) und Helligkeit
+              const d = Math.max(Math.abs(tgt[o] / Y1 - r0 / Y0), Math.abs(tgt[o + 1] / Y1 - g0 / Y0), Math.abs(tgt[o + 2] / Y1 - b0 / Y0)) + 0.3 * Math.abs(Math.log(Y1 / Y0));
+              const k = d <= EDGE0 ? 1 : d >= EDGE1 ? 0 : (EDGE1 - d) / (EDGE1 - EDGE0);
+              if (k <= 0) return;
+              err[o] += er * f * k; err[o + 1] += eg * f * k; err[o + 2] += eb * f * k;
+            };
+            spread(bi + dir, bj, 7 / 16); spread(bi - dir, bj + 1, 3 / 16);
+            spread(bi, bj + 1, 5 / 16); spread(bi + dir, bj + 1, 1 / 16);
+          }
+        }
+        choice[b] = best;
       }
     }
 
