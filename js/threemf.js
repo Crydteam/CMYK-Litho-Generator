@@ -1,6 +1,6 @@
-/* CrydLitho – 3MF-Modell: EIN Objekt mit einem benannten Teil pro Filament.
- * Die Teile sind über Metadata/model_settings.config (OrcaSlicer / Bambu Studio)
- * bereits den Filament-Slots 1, 2, 3 ... zugeordnet.
+/* CrydLitho – 3MF model: ONE object with one named part per filament.
+ * Through Metadata/model_settings.config (OrcaSlicer / Bambu Studio) the parts are
+ * already assigned to the filament slots 1, 2, 3 ...
  */
 (function (root) {
   'use strict';
@@ -10,11 +10,11 @@
   }
   function num(v) { return String(Math.round(v * 1e4) / 1e4); }
 
-  /** parts: [{ name, hex, tris: Float32Array (9 Werte pro Dreieck, mm) }] → XML-Text */
+  /** parts: [{ name, hex, tris: Float32Array (9 values per triangle, mm) }] → XML text */
   CL.model3mf = function (parts, title) {
-    const asm = parts.length + 2; // Objekt-ID der Baugruppe
+    const asm = parts.length + 2; // object ID of the assembly
     const out = ['<?xml version="1.0" encoding="UTF-8"?>\n',
-      '<model unit="millimeter" xml:lang="de-DE" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n',
+      '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n',
       '<metadata name="Application">CrydLitho</metadata>\n<resources>\n<basematerials id="1">\n'];
     parts.forEach(function (p) {
       out.push('<base name="' + esc(p.name) + '" displaycolor="' + esc(String(p.hex).toUpperCase()) + 'FF"/>\n');
@@ -24,7 +24,7 @@
       const t = p.tris, ids = new Map(), vs = [], ts = [];
       let chunk = [];
       const vid = function (q) {
-        // Schlüssel auf 1 µm genau: gleiche Punkte werden zu einem Vertex
+        // Key accurate to 1 µm: identical points become one vertex
         const key = (Math.round(t[q] * 1000) * 524288 + Math.round(t[q + 1] * 1000)) * 16384 + Math.round(t[q + 2] * 1000);
         let id = ids.get(key);
         if (id === undefined) {
@@ -51,7 +51,7 @@
     return out.join('');
   };
 
-  /** Teile-Zuordnung für OrcaSlicer / Bambu Studio: Teil i → Filament-Slot i+1 */
+  /** Part assignment for OrcaSlicer / Bambu Studio: part i → filament slot i+1 */
   CL.config3mf = function (parts, title) {
     const out = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="' + (parts.length + 2) + '">\n',
       '    <metadata key="name" value="' + esc(title || 'CrydLitho') + '"/>\n    <metadata key="extruder" value="1"/>\n'];
@@ -64,9 +64,9 @@
   };
 
   /**
-   * Höhenbereiche mit eigener Schichthöhe für OrcaSlicer / Bambu Studio (Metadata/layer_config_ranges.xml).
-   * ranges: [{ min, max, layer }] in mm. Die id ist die laufende Nummer des Objekts im Projekt (hier immer 1),
-   * nicht die Objekt-ID aus dem Modell. extruder 0 = Filament der Teile unverändert lassen.
+   * Height ranges with their own layer height for OrcaSlicer / Bambu Studio (Metadata/layer_config_ranges.xml).
+   * ranges: [{ min, max, layer }] in mm. The id is the running number of the object in the project (always 1 here),
+   * not the object ID from the model. extruder 0 = leave the filament of the parts unchanged.
    */
   CL.ranges3mf = function (ranges) {
     const out = ['<?xml version="1.0" encoding="utf-8"?>\n<objects>\n <object id="1">\n'];
@@ -77,7 +77,7 @@
     return out.join('');
   };
 
-  /** Dateien eines 3MF-Pakets (wird als ZIP verpackt). */
+  /** Files of a 3MF package (gets packed as a ZIP). */
   CL.files3mf = function (modelXml, configXml, rangesXml) {
     const enc = new TextEncoder();
     return [

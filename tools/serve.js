@@ -1,4 +1,4 @@
-// Kleiner lokaler Webserver (optional):  node tools/serve.js  ->  http://localhost:8137
+// Small local web server (optional):  node tools/serve.js  ->  http://localhost:8137
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), port = Number(process.env.PORT) || 8137;
@@ -9,8 +9,8 @@ http.createServer(function (req, res) {
   const file = path.join(root, p);
   if (!file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, function (err, data) {
-    if (err) { res.writeHead(404); return res.end('Nicht gefunden'); }
+    if (err) { res.writeHead(404); return res.end('Not found'); }
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(data);
   });
-}).listen(port, '127.0.0.1', function () { console.log('CrydLitho läuft auf http://localhost:' + port); });
+}).listen(port, '127.0.0.1', function () { console.log('CrydLitho is running at http://localhost:' + port); });

@@ -1,45 +1,51 @@
-# Filament zur Datenbank hinzufügen
+# Adding a filament to the database
 
-Die Filament-Liste im Tool kommt aus der Datei [`data/filaments.js`](data/filaments.js). Im Tool
-selbst lässt sich nichts speichern; neue Filamente kommen per Pull Request dazu.
+The filament list in the tool comes from the file [`data/filaments.js`](data/filaments.js). Nothing
+can be saved in the tool itself; new filaments are added by pull request.
 
-## Was ein Eintrag braucht
+## What an entry needs
 
 ```js
-{ id: 'hersteller-produkt-farbe', brand: 'Hersteller', name: 'PLA Basic Cyan', role: 'cyan', hex: '#0086d6', td: 7.2, note: 'PLA, TD mit TD-1 gemessen, 100 mm Probedruck auf K3' },
+{ id: 'brand-product-color', brand: 'Brand', name: 'PLA Basic Cyan', role: 'cyan', hex: '#0086d6', td: 7.2, note: 'PLA, TD measured with TD-1, 100 mm test print on K3' },
 ```
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| `id` | Eindeutig. Nur Kleinbuchstaben, Ziffern und Bindestriche. |
-| `brand` | Hersteller. |
-| `name` | Produktname und Farbe, wie auf der Spule. |
-| `role` | Unter welcher Farbe das Filament auswählbar ist: `white`, `grey`, `black`, `cyan`, `magenta` oder `yellow`. |
-| `hex` | Farbe als `#rrggbb`. |
-| `td` | Transmission Distance in mm. |
-| `note` | Optional: Material, wie der TD-Wert gemessen wurde, Drucker, Besonderheiten. |
-| `kit` | Optional: Schlüssel eines Sets. Gehören mehrere Filamente zusammen (z. B. ein CMYK-Bundle), bekommen sie denselben Schlüssel und lassen sich im Tool gemeinsam auswählen. Neue Sets oben in der Datei unter `CL.FILAMENT_KITS` mit Anzeigenamen eintragen. Pro Set höchstens ein Filament je `role`. |
+| `id` | Unique. Only lowercase letters, digits and hyphens. |
+| `brand` | Manufacturer. |
+| `name` | Product name and color, as printed on the spool. |
+| `role` | Under which color the filament can be selected: `white`, `grey`, `black`, `cyan`, `magenta` or `yellow`. |
+| `hex` | Color as `#rrggbb`. |
+| `td` | Transmission distance in mm. |
+| `note` | Optional: material, how the TD value was measured, printer, anything special. |
+| `kit` | Optional: key of a set. If several filaments belong together (a CMYK bundle, for example), they get the same key and can be selected together in the tool. Add new sets at the top of the file under `CL.FILAMENT_KITS` with a display name. At most one filament per `role` in a set. |
 
-## So gehst du vor
+## How to proceed
 
-1. Repository forken und `data/filaments.js` öffnen.
-2. Deinen Eintrag als neue Zeile in die Liste setzen, am besten bei den anderen Einträgen
-   desselben Herstellers.
-3. Prüfen, ob die Datei gültig ist:
+1. Fork the repository and open `data/filaments.js`.
+2. Add your entry as a new line in the list, ideally next to the other entries of the same
+   manufacturer.
+3. Check that the file is valid:
 
    ```
    node tests/run.js
    ```
 
-   Der Test meldet fehlende Felder, ungültige Farben und doppelte IDs.
-4. `index.html` öffnen und nachsehen, ob das Filament in der Liste erscheint.
-5. Pull Request stellen. Schreib dazu, woher der TD-Wert stammt und, falls du schon damit gedruckt hast, wie
-   gut Vorschau und Druck übereinstimmten. Ein Foto des hinterleuchteten Drucks hilft.
+   The test reports missing fields, invalid colors and duplicate ids.
+4. Open `index.html` and check that the filament shows up in the list.
+5. Open a pull request. Say where the TD value comes from and, if you have already printed with
+   it, how well preview and print matched. A photo of the backlit print helps.
 
-Bitte nur Werte eintragen, die du selbst gemessen oder aus einer nachvollziehbaren Quelle hast, und
-die Quelle im Pull Request nennen.
+Please only enter values you have measured yourself or taken from a traceable source, and name the
+source in the pull request.
 
-## Lizenz
+## Code and language
 
-Mit einem Pull Request stellst du deinen Beitrag unter dieselbe Lizenz wie das Projekt
+Code, comments and documentation are in English. The interface texts live in
+[`js/i18n.js`](js/i18n.js) with an English and a German wording for every key; a new text needs
+both.
+
+## License
+
+By opening a pull request you put your contribution under the same license as the project
 ([PolyForm Noncommercial 1.0.0](LICENSE.md)).

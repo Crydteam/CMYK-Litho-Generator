@@ -1,4 +1,4 @@
-/* CrydLitho – minimaler ZIP-Schreiber (unkomprimiert). */
+/* CrydLitho – minimal ZIP writer (uncompressed). */
 (function (root) {
   'use strict';
   const CL = (root.CL = root.CL || {});
@@ -17,7 +17,7 @@
     return (c ^ 0xffffffff) >>> 0;
   }
 
-  /** files: [{ name, data: Uint8Array, comp?: Uint8Array (deflate-raw von data) }] → Teile für einen Blob */
+  /** files: [{ name, data: Uint8Array, comp?: Uint8Array (deflate-raw of data) }] → parts for a Blob */
   CL.zipParts = function (files) {
     const parts = [], central = [];
     let offset = 0;
