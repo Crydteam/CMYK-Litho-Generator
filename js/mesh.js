@@ -1,11 +1,11 @@
-/* CrydLitho – erzeugt geschlossene Dreiecksnetze für Träger und Bänder.
+/* CrydLitho – generates closed triangle meshes for carrier and bands.
  *
- * Träger    = Außenhülle (Boden, Seitenwände, Relief-Oberfläche) + ein Hohlraum für alle
- *             Farbfilamente zusammen (Vereinigung, damit keine doppelten Innenflächen entstehen)
- * Filamente = Quader-Säulen pro Farbzelle, Lage je Zelle aus sol.lo / sol.hi
+ * Carrier   = outer shell (bottom, side walls, relief surface) + one cavity for all
+ *             color filaments together (union, so that no duplicate inner faces arise)
+ * Filaments = cuboid columns per color cell, position per cell from sol.lo / sol.hi
  *
- * Gebaut wird in Rasterkoordinaten (x = Spalte, y = Bildzeile). Beim Schreiben
- * wird y gespiegelt (Bildzeile 0 = oben) und dafür die Dreiecksrichtung getauscht.
+ * Building is done in grid coordinates (x = column, y = image row). When writing,
+ * y is mirrored (image row 0 = top) and the triangle winding is swapped in return.
  */
 (function (root) {
   'use strict';
@@ -40,17 +40,17 @@
 
   /**
    * g: { X, Y, res, F, sol, h, base, tmax }
-   *    X,Y = Gesamtgröße in Pixeln, F = Rahmenbreite in Pixeln,
-   *    sol = Ergebnis von CL.solve (Bildbereich = X-2F × Y-2F),
-   *    base = Dicke der Basis (mm)
-   * Rückgabe: { carrier, bands: [...] } je Float32Array (9 Werte pro Dreieck, mm)
+   *    X,Y = total size in pixels, F = frame width in pixels,
+   *    sol = result of CL.solve (image area = X-2F × Y-2F),
+   *    base = thickness of the base (mm)
+   * Returns: { carrier, bands: [...] } each a Float32Array (9 values per triangle, mm)
    */
   CL.buildMeshes = function (g) {
     const X = g.X, Y = g.Y, F = g.F, sol = g.sol, h = g.h;
     const iw = sol.w, ih = sol.h;
     const Lz = sol.zoneLayers, zFlat = g.base + Lz * h, frameH = zFlat + g.tmax;
 
-    // --- Weiß: Außenhülle ---
+    // --- White: outer shell ---
     const white = new Buf(g.res, Y);
     const pix = new Float32Array(X * Y);
     for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) {
@@ -71,7 +71,7 @@
       white.tri(i, j, z00, i + 1, j, z10, i + 1, j + 1, z11);
       white.tri(i, j, z00, i + 1, j + 1, z11, i, j + 1, z01);
     }
-    // Rand als geschlossene Schleife gegen den Uhrzeigersinn
+    // Border as a closed loop, counterclockwise
     const loop = [];
     for (let i = 0; i < X; i++) loop.push(i, 0);
     for (let j = 0; j < Y; j++) loop.push(X, j);
@@ -87,20 +87,20 @@
       white.tri(cx, cy, 0, bx, by, 0, ax, ay, 0);
     }
 
-    // --- Farbfilamente ---
+    // --- Color filaments ---
     const bxN = sol.bx, byN = sol.by, m = sol.m, cells = bxN * byN, z0 = g.base;
     const xs = [], ys = [];
     for (let i = 0; i <= bxN; i++) xs.push(F + Math.min(i * m, iw));
     for (let j = 0; j <= byN; j++) ys.push(F + Math.min(j * m, ih));
 
-    /** Netz eines Körpers aus Belegung occ[zelle * Lz + schicht] (0/1). */
+    /** Mesh of a body from occupancy occ[cell * Lz + layer] (0/1). */
     const body = function (occ) {
       const buf = new Buf(g.res, Y);
       const get = function (bi, bj, k) {
         return (bi < 0 || bj < 0 || bi >= bxN || bj >= byN || k < 0 || k >= Lz) ? 0 : occ[(bj * bxN + bi) * Lz + k];
       };
       const trans = function (bi, bj, k) { return get(bi, bj, k - 1) !== get(bi, bj, k); };
-      // Höhenstufen an einer Rasterecke: Übergänge aller vier angrenzenden Zellen
+      // Height levels at a grid corner: transitions of all four adjacent cells
       const levels = function (ci, cj, lo, hi) {
         const v = [lo];
         for (let k = lo + 1; k < hi; k++) {
@@ -109,7 +109,7 @@
         v.push(hi);
         return v;
       };
-      // Wand von Ecke A nach Ecke B (Zelle liegt links der Laufrichtung)
+      // Wall from corner A to corner B (cell lies to the left of the direction of travel)
       const wall = function (ai, aj, bi, bj, lo, hi) {
         const A = levels(ai, aj, lo, hi), B = levels(bi, bj, lo, hi);
         const ax = xs[ai], ay = ys[aj], bx = xs[bi], by = ys[bj];
@@ -122,7 +122,7 @@
           }
         }
       };
-      // Seitenfläche zur Nachbarzelle: überall dort, wo die Zelle belegt ist und der Nachbar nicht
+      // Side face toward the neighboring cell: wherever the cell is occupied and the neighbor is not
       const side = function (bi, bj, ni, nj, ai, aj, ci, cj) {
         let s = -1;
         for (let k = 0; k <= Lz; k++) {
@@ -161,7 +161,7 @@
     return out;
   };
 
-  /** Binäres STL aus Float32Array (9 Werte pro Dreieck). */
+  /** Binary STL from a Float32Array (9 values per triangle). */
   CL.stl = function (tris) {
     const n = tris.length / 9, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf);
     const head = 'CrydLitho';

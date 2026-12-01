@@ -1,29 +1,29 @@
-/* CrydLitho – Farbmodell auf Basis von TD-Werten (Transmission Distance).
+/* CrydLitho – color model based on TD values (transmission distance).
  *
- * Lambert-Beer pro Farbkanal:  T_c(d) = exp(-a_c * d)
+ * Beer-Lambert per color channel:  T_c(d) = exp(-a_c * d)
  *
- * Der TD-Wert sagt, bei welcher Dicke ein Filament optisch "dicht" ist. Er wird über die
- * Helligkeit bestimmt, nicht pro Farbkanal. Deshalb gilt hier:
+ * The TD value says at which thickness a filament is optically "opaque". It is determined via
+ * the brightness, not per color channel. Therefore the following applies here:
  *
- *   Bei d = TD ist die HELLIGKEIT des durchgelassenen Lichts auf tau gefallen.
+ *   At d = TD the BRIGHTNESS of the transmitted light has dropped to tau.
  *
- * Wie sich die Absorption auf Rot, Grün und Blau verteilt, legt die Filamentfarbe fest:
- *   u_c = base + (1 - base) * (-ln c_c / -ln 0.02)      (0.02 = dunkelster gewerteter Kanal)
- *   a_c = s * u_c,  s so gewählt, dass  sum_c L_c * exp(-s * u_c * TD) = tau
+ * How the absorption is distributed across red, green and blue is set by the filament color:
+ *   u_c = base + (1 - base) * (-ln c_c / -ln 0.02)      (0.02 = darkest channel counted)
+ *   a_c = s * u_c,  s chosen so that  sum_c L_c * exp(-s * u_c * TD) = tau
  *
- * c_c  = Filamentfarbe (linear, auf hellsten Kanal = 1 normiert)
- * base = Anteil, den auch der hellste Kanal abbekommt (Streuung). base = 1 / (1 + 3k),
- *        k = "Farbkraft": höher = die eigene Farbe kommt klarer durch
- * tau  = Rest-Helligkeit bei d = TD
+ * c_c  = filament color (linear, normalized to brightest channel = 1)
+ * base = share that the brightest channel also receives (scattering). base = 1 / (1 + 3k),
+ *        k = "color strength": higher = the filament's own color comes through more clearly
+ * tau  = residual brightness at d = TD
  *
- * Folgen: Weiß, Grau und Schwarz dämpfen alle Kanäle gleich (a = -ln(tau) / TD).
- * Ein Cyan mit kleinem TD schluckt Rot sehr stark, lässt Blau aber weiter durch.
- * Ein Stapel aus mehreren Filamenten ist die Summe a_c * d.
+ * Consequences: white, gray and black attenuate all channels equally (a = -ln(tau) / TD).
+ * A cyan with a small TD absorbs red very strongly but still lets blue through.
+ * A stack of several filaments is the sum a_c * d.
  */
 (function crydColor(root) {
   'use strict';
   const CL = (root.CL = root.CL || {});
-  // Quelltext des Moduls, damit app.js daraus Rechen-Worker bauen kann (geht auch ohne Server)
+  // Source text of the module, so that app.js can build compute workers from it (also works without a server)
   (CL.SOURCES = CL.SOURCES || {}).color = crydColor;
   CL.LUM = [0.2126, 0.7152, 0.0722];
 
@@ -46,7 +46,7 @@
     ];
   };
 
-  /** Absorption pro mm für [R,G,B]. */
+  /** Absorption per mm for [R,G,B]. */
   CL.absorb = function (hex, td, tau, k) {
     if (!(k >= 0)) k = 1;
     const c = CL.hexToLin(hex);
@@ -55,10 +55,10 @@
     const d = Math.max(td, 0.05);
     const base = 1 / (1 + 3 * k), FLOOR = 0.02;
     const u = c.map(function (v) {
-      const cn = mx < 1e-4 ? 1 : Math.max(v / mx, FLOOR); // Schwarz/Grau = neutral
+      const cn = mx < 1e-4 ? 1 : Math.max(v / mx, FLOOR); // black/gray = neutral
       return base + (1 - base) * (Math.log(cn) / Math.log(FLOOR));
     });
-    // x = s * TD per Bisektion: Helligkeit bei d = TD soll tau sein
+    // x = s * TD by bisection: brightness at d = TD should be tau
     const L = CL.LUM, lum = function (x) { return L[0] * Math.exp(-x * u[0]) + L[1] * Math.exp(-x * u[1]) + L[2] * Math.exp(-x * u[2]); };
     let lo = 0, hi = -Math.log(t) / Math.min(u[0], u[1], u[2]);
     for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (lum(mid) > t) lo = mid; else hi = mid; }

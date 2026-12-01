@@ -1,20 +1,20 @@
-/* CrydLitho – TD-Treppe
+/* CrydLitho – TD stairs
  *
- * Eine Stufenplatte aus EINEM Filament, um dessen TD-Wert (Transmission Distance) abzulesen.
- * Jede Stufe ist so dick wie der TD-Wert, den sie anzeigt. Bereich und Schrittweite sind frei wählbar
- * zwischen 0,2 mm und 10,0 mm (Standard: der ganze Bereich in 0,1-mm-Schritten = 99 Stufen).
- * Gedruckt wird mit 0,1 mm Schichthöhe, 0,2 mm erster Schicht und 100 % Füllung. Wegen der
- * ersten Schicht ist 0,2 mm die dünnste mögliche Stufe.
- * Von hinten beleuchtet: Die dünnste Stufe, durch die kein Licht mehr kommt, ist der TD-Wert.
+ * A stepped plate made of ONE filament, used to read off its TD value (Transmission Distance).
+ * Each step is as thick as the TD value it shows. Range and step size can be chosen freely
+ * between 0.2 mm and 10.0 mm (default: the whole range in 0.1 mm steps = 99 steps).
+ * It is printed with 0.1 mm layer height, a 0.2 mm first layer and 100 % infill. Because of the
+ * first layer, 0.2 mm is the thinnest possible step.
+ * Lit from behind: the thinnest step that no light gets through any more is the TD value.
  *
- * Aufbau: bis zu 10 Spalten, oben links der kleinste Wert, zeilenweise aufsteigend.
- * Jede Stufe hat oben ein glattes Messfeld und darunter ihren Wert als erhabene Zahl.
+ * Layout: up to 10 columns, the smallest value at the top left, ascending row by row.
+ * Each step has a smooth measuring field at the top and, below it, its value as a raised number.
  */
 (function (root) {
   'use strict';
   const CL = (root.CL = root.CL || {});
 
-  // 3x5-Punktschrift, Zeilen von oben; '.' ist eine Spalte breit
+  // 3x5 dot font, rows from the top; '.' is one column wide
   const FONT = {
     '0': ['111', '101', '101', '101', '111'], '1': ['010', '110', '010', '010', '111'],
     '2': ['111', '001', '111', '100', '111'], '3': ['111', '001', '111', '001', '111'],
@@ -24,11 +24,11 @@
     '.': ['0', '0', '0', '0', '1'],
   };
 
-  CL.TD_STAIRS_MIN = 0.2; // dünnste Stufe = erste Schicht
-  CL.TD_STAIRS_TOP = 10;  // dickste Stufe
-  CL.TD_STAIRS_MAX = 200; // mehr Stufen werden nicht erzeugt
+  CL.TD_STAIRS_MIN = 0.2; // thinnest step = first layer
+  CL.TD_STAIRS_TOP = 10;  // thickest step
+  CL.TD_STAIRS_MAX = 200; // no more steps than this are generated
 
-  /** Werte von `from` bis `to` in Schritten von `step` (auf 0,1 gerundet, höchstens TD_STAIRS_MAX). */
+  /** Values from `from` to `to` in steps of `step` (rounded to 0.1, at most TD_STAIRS_MAX). */
   CL.tdValues = function (from, to, step) {
     const r = function (v) { return Math.round(v * 10) / 10; };
     const lim = function (v, d) { return r(Math.max(CL.TD_STAIRS_MIN, Math.min(CL.TD_STAIRS_TOP, v > 0 ? v : d))); };
@@ -41,24 +41,24 @@
 
   /**
    * o: { from, to, step } in mm (optional)
-   * Rückgabe: { sol, X, Y, F, res, cols, rows, values, volume, maxHeight }
-   *   sol passt zu CL.buildMeshes (ohne Farbzone, Basis 0), volume in mm³
+   * Returns: { sol, X, Y, F, res, cols, rows, values, volume, maxHeight }
+   *   sol fits CL.buildMeshes (no color zone, base 0), volume in mm³
    */
   CL.tdStairs = function (o) {
     o = o || {};
     const list = CL.tdValues(o.from, o.to, o.step);
-    const res = 0.25, CW = 30, CH = 32, PATCH = 20; // Stufe 7,5 x 8 mm, davon 5 mm Messfeld
-    const cols = Math.min(10, list.length), rows = Math.ceil(list.length / cols), S = 2, EMBOSS = 0.4; // Schrift: 2 Pixel je Punkt, 0,4 mm erhaben
+    const res = 0.25, CW = 30, CH = 32, PATCH = 20; // step 7.5 x 8 mm, 5 mm of it measuring field
+    const cols = Math.min(10, list.length), rows = Math.ceil(list.length / cols), S = 2, EMBOSS = 0.4; // font: 2 pixels per dot, raised by 0.4 mm
     const X = cols * CW, Y = rows * CH;
     const relief = new Float32Array(X * Y), values = [];
     let volume = 0;
-    // Felder einer unvollständigen letzten Reihe bekommen die Dicke der letzten Stufe, ohne Zahl
+    // Fields of an incomplete last row get the thickness of the last step, without a number
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const n = r * cols + c, value = list[Math.min(n, list.length - 1)], x0 = c * CW, y0 = r * CH;
       if (n < list.length) values.push(value);
       for (let j = y0; j < y0 + CH; j++) for (let i = x0; i < x0 + CW; i++) relief[j * X + i] = value;
       if (n >= list.length) continue;
-      // Beschriftung mittig im Streifen unter dem Messfeld
+      // Label centered in the strip below the measuring field
       const text = value.toFixed(1);
       let tw = -1;
       for (const ch of text) tw += FONT[ch][0].length + 1;

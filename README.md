@@ -1,100 +1,100 @@
 # CrydLitho
 
-CrydLitho macht aus einem Foto ein farbiges Lithophan für Mehrfarbdrucker: eine flache Platte aus
-weißem, cyanfarbenem, magentafarbenem und gelbem Filament, die ihr Bild zeigt, sobald Licht von
-hinten durchscheint. Das Tool läuft als einzelne HTML-Seite im Browser, ohne Installation und ohne
-Server; dein Bild verlässt den Rechner nicht.
+CrydLitho turns a photo into a color lithophane for multi-color 3D printers: a flat plate of white,
+cyan, magenta and yellow filament that shows its image as soon as light shines through from
+behind. The tool runs as a single HTML page in the browser, with no installation and no server;
+your image never leaves your computer.
 
-![CrydLitho mit dem eingebauten Testbild: links die Einstellungen, rechts die durchleuchtete Vorschau, darunter Maße, Schichtzahl und der Querschnitt durch den Druck](docs/crydlitho.jpg)
+![CrydLitho with the built-in test image: settings on the left, the backlit preview on the right, and below it size, layer count and the cross-section through the print](docs/crydlitho.jpg)
 
-Die Vorschau zeigt, was das Rechenmodell erwartet. An einem echten Druck abgeglichen ist sie noch
-nicht, also mach zuerst einen kleinen Probedruck.
+The preview shows what the calculation model expects. It has not been matched against a real print
+yet, so start with a small test print.
 
-## Was du brauchst
+The interface is in English and can be switched to German with the EN / DE buttons at the top.
 
-- Einen aktuellen Browser (geprüft mit Chrome).
-- Einen Mehrfarbdrucker mit vier Filamenten: Weiß, Cyan, Magenta und Gelb. Grau oder Schwarz
-  kannst du zusätzlich nehmen, wenn das Bild dunkler werden soll.
-- Einen Slicer. Geprüft ist das Laden in OrcaSlicer. Creality Print hat die Datei ebenfalls mit
-  allen vier Farben geslict. Andere Slicer habe ich nicht ausprobiert; für die gibt es im
-  Profi-Modus einzelne STL-Dateien.
-- Den TD-Wert deiner Filamente. Für einige CMYK-Sets ist er schon hinterlegt (siehe
-  [Filamente](#filamente)), sonst misst du ihn mit der [TD-Treppe](#td-wert-selbst-messen).
+## What you need
 
-## So benutzt du es
+- A current browser (tested with Chrome).
+- A multi-color printer with four filaments: white, cyan, magenta and yellow. You can add gray or
+  black if the image should get darker.
+- A slicer. Loading has been tested in OrcaSlicer. Creality Print also sliced the file with all
+  four colors. I have not tried other slicers; for those, pro mode offers separate STL files.
+- The TD value of your filaments. It is already stored for some CMYK sets (see
+  [Filaments](#filaments)); otherwise you measure it with the [TD stairs](#measuring-the-td-value-yourself).
 
-1. Auf der GitHub-Seite oben auf **Code → Download ZIP** klicken und die ZIP-Datei entpacken.
-2. Im entpackten Ordner `index.html` doppelklicken. Das Tool öffnet sich im Browser.
-3. **Bild:** Ein Foto ins Fenster ziehen oder mit Strg+V einfügen. Den Ausschnitt legst du in der
-   Vorschau fest: mit der Maus ziehen, mit dem Mausrad zoomen.
-4. **Größe:** Breite und Düse wählen. Für ein festes Format wie 100 × 100 mm „Seitenverhältnis
-   halten“ abschalten und Breite und Höhe eintragen. Für LED-Hintergrundplatten aus 48 × 145 mm
-   großen Streifen gibt es unter „Format“ fertige Maße (2, 3 oder 4 Platten).
-5. **Filamente:** Dein Set aus der Liste wählen oder Farbe und TD-Wert selbst eintragen.
-6. **Schichten:** Wer mag, klickt auf „Beste Einstellungen finden“. Das Tool rechnet rund 100
-   Varianten für dein Bild durch und übernimmt die beste. Unter „Suche“ gibt es dafür auch eine
-   schnelle Fassung mit rund 30 Varianten in gröberen Schritten. Ob dir
-   dünn, farbtreu oder ein Mittelweg wichtiger ist, stellst du darüber ein. Die Vorschläge für die
-   beiden anderen Ziele stehen danach unter dem Knopf und lassen sich mit einem Klick übernehmen.
-7. **Export:** Auf **3MF herunterladen** klicken und die Datei im Slicer öffnen.
+## How to use it
 
-Mit den Startwerten ist das 100 mm breite Testbild 2,6 mm dick und hat 25 Schichten.
+1. On the GitHub page, click **Code → Download ZIP** at the top and unpack the ZIP file.
+2. Double-click `index.html` in the unpacked folder. The tool opens in the browser.
+3. **Image:** Drag a photo into the window or paste it with Ctrl+V. You set the crop in the
+   preview: drag with the mouse, zoom with the mouse wheel.
+4. **Size:** Choose width and nozzle. For a fixed format such as 100 × 100 mm, turn off “Keep
+   aspect ratio” and enter width and height. For LED backlight panels made of 48 × 145 mm strips,
+   “Format” offers ready-made sizes (2, 3 or 4 panels).
+5. **Filaments:** Pick your set from the list or enter color and TD value yourself.
+6. **Layers:** If you like, click “Find best settings”. The tool calculates about 100 variants for
+   your image and applies the best one. “Search” also offers a quick version with about 30
+   variants in coarser steps. Above that you choose whether thin, color-accurate or a middle way
+   matters most to you. The suggestions for the two other goals are then listed below the button
+   and can be applied with one click.
+7. **Export:** Click **Download 3MF** and open the file in the slicer.
 
-## Im Slicer
+With the starting values, the 100 mm wide test image is 2.6 mm thick and has 25 layers.
 
-Die 3MF lädt als ein Objekt mit einem Teil pro Filament. Die Teile sind schon den Filament-Slots
-1, 2, 3 … zugeordnet. Welche Farbe in welchen Slot gehört, zeigt das Tool nach dem Export an.
+## In the slicer
 
-Stell die Werte ein, die unter der Vorschau bei „Im Slicer einstellen“ stehen. Mit den Startwerten
-sind das 0,1 mm Schichthöhe, 0,2 mm erste Schicht und 100 % Füllung. Druck das Teil flach auf dem
-Bett.
+The 3MF loads as one object with one part per filament. The parts are already assigned to the
+filament slots 1, 2, 3 …. The tool shows which color belongs in which slot after the export.
 
-## Farben ohne Licht verdecken
+Set the values listed below the preview under “Set in the slicer”. With the starting values these
+are 0.1 mm layer height, 0.2 mm first layer and 100% infill. Print the part flat on the bed.
 
-Scheinen bei deinem Druck die Farben auch ohne Licht durch, schalte unter „Schichten“ die Option
-„Farben ohne Licht verdecken“ ein. Sie legt eine zusätzliche Schicht aus dem Träger-Filament
-zwischen Farbzone und Betrachter (Startwert 0,6 mm, im Profi-Modus einstellbar). Durchleuchtet
-bleiben Farben und Helligkeitsumfang gleich, das ganze Bild wird aber dunkler; wie viel, steht
-unter der Vorschau. Wie dick die Schicht für dein Filament sein muss, zeigt nur ein Probedruck.
+## Hiding colors without light
 
-## Profi-Modus
+If the colors of your print show through even without light, turn on “Hide colors without light”
+under “Layers”. It adds an extra layer of the carrier filament between the color zone and the
+viewer (starting value 0.6 mm, adjustable in pro mode). Backlit, colors and brightness range stay
+the same, but the whole image gets darker; how much is shown below the preview. Only a test print
+shows how thick the layer has to be for your filament.
 
-Der Schalter oben in der Seitenleiste blendet alle Einstellungen ein: Helligkeit, Kontrast und
-Sättigung des Bilds, Rahmen, Schichthöhen, Relief und den Export als einzelne STL-Dateien. Zwei
-Optionen machen Farbverläufe weicher:
+## Pro mode
 
-- **Feine Farbzone** druckt nur die Farbschichten mit halber Schichthöhe, das Relief bleibt normal.
-  Jede Farbstufe wird halb so groß, dafür verdoppeln sich die Filamentwechsel in der Farbzone. Der
-  Slicer braucht dafür einen Höhenbereich mit der halben Schichthöhe. Die 3MF gibt ihn für
-  OrcaSlicer und Bambu Studio mit; ob der Slicer ihn übernimmt, ist noch nicht an einem Druck
-  geprüft. Die Werte stehen unter der Vorschau, damit du ihn notfalls von Hand anlegen kannst.
-  Viele Profile für 0,4er Düsen erlauben nicht weniger als 0,08 mm Schichthöhe.
-- **Farb-Dithering** mischt Zwischentöne, indem benachbarte Farbzellen abwechseln. Das kostet
-  keine zusätzlichen Schichten, die Oberfläche wird aber etwas unruhiger.
+The switch at the top of the side panel shows every setting: brightness, contrast and saturation
+of the image, frame, layer heights, relief and the export as separate STL files. Two options make
+color gradients smoother:
 
-## TD-Wert selbst messen
+- **Fine color zone** prints only the color layers at half the layer height; the relief stays
+  normal. Every color step is half as large, and the filament changes in the color zone double in
+  return. The slicer needs a height range with half the layer height for this. The 3MF carries it
+  for OrcaSlicer and Bambu Studio; whether the slicer picks it up has not been checked on a print
+  yet. The values are shown below the preview so you can add the range by hand if needed. Many
+  profiles for 0.4 nozzles allow no less than 0.08 mm layer height.
+- **Color dithering** mixes in-between tones by alternating neighboring color cells. It costs no
+  extra layers, but the surface gets a little less even.
 
-Steht für dein Filament nirgends ein TD-Wert, druckst du die TD-Treppe. Du findest sie im
-Abschnitt „Filamente“ unter „TD-Wert nicht bekannt?“. Das ist eine Stufenplatte, auf der jede Stufe
-so dick ist wie die Zahl, die auf ihr steht. Von 0,2 bis 10 mm in 0,1-mm-Schritten sind das 99
-Stufen und etwa 38 g PLA. Bereich und Schrittweite kannst du verkleinern, wenn du schon ungefähr
-weißt, wo der Wert liegt.
+## Measuring the TD value yourself
 
-Druck sie in dem Filament, das du messen willst, mit 0,1 mm Schichthöhe, 0,2 mm erster Schicht und
-100 % Füllung. Dann vor eine Lampe halten: Die dünnste Stufe, durch die kein Licht mehr kommt, ist
-der TD-Wert.
+If there is no TD value for your filament anywhere, print the TD stairs. You find them in the
+“Filaments” section under “TD value unknown?”. It is a stepped plate on which every step is as
+thick as the number printed on it. From 0.2 to 10 mm in 0.1 mm steps that is 99 steps and about
+38 g of PLA. You can narrow the range and the step size if you already know roughly where the
+value lies.
 
-## Filamente
+Print it in the filament you want to measure, with 0.1 mm layer height, 0.2 mm first layer and
+100% infill. Then hold it in front of a lamp: the thinnest step that lets no more light through is
+the TD value.
 
-Die Liste im Tool kommt aus `data/filaments.js`. Bisher stehen dort die CMYK-Sets von eSUN, SUNLU,
-Snapmaker, Bavaria Filaments und Bambu Lab. TD-Werte für andere Filamente findest du zum Beispiel
-in HueForge. Im Tool selbst lässt sich nichts speichern. Ein weiteres Filament kommt per Pull
-Request dazu; wie das geht, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
+## Filaments
 
-## Lizenz
+The list in the tool comes from `data/filaments.js`. So far it holds the CMYK sets from eSUN,
+SUNLU, Snapmaker, Bavaria Filaments and Bambu Lab. You can find TD values for other filaments in
+HueForge, for example. Nothing can be saved in the tool itself. Further filaments are added by
+pull request; [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
 
-CrydLitho steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE.md). Du darfst es privat
-und für andere nicht kommerzielle Zwecke nutzen, verändern und weitergeben. Kommerzielle Nutzung
-ist nicht erlaubt.
+## License
+
+CrydLitho is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use,
+modify and share it privately and for other noncommercial purposes. Commercial use is not
+permitted.
 
 Required Notice: Copyright 2026 Fragmon (https://github.com/Fragmon/CMYK-Litho-Generator)

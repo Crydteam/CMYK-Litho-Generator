@@ -1,13 +1,13 @@
-// Erzeugt eine kleine Test-3MF ohne Browser:  node tests/make3mf.js [ziel.3mf]
+// Creates a small test 3MF without a browser:  node tests/make3mf.js [target.3mf]
 'use strict';
 const path = require('path'), fs = require('fs'), zlib = require('zlib');
 ['color', 'solver', 'mesh', 'zip', 'threemf'].forEach(f => require(path.join('..', 'js', f + '.js')));
 const CL = globalThis.CL;
 
 const fils = [
-  { name: 'Weiß', hex: '#ffffff', td: 4 }, { name: 'Cyan', hex: '#0086d6', td: 7.2, n: 5 },
-  { name: 'Magenta', hex: '#ec008c', td: 3.9, n: 5 }, { name: 'Gelb', hex: '#f4ee2a', td: 6.2, n: 5 },
-  { name: 'Schwarz', hex: '#000000', td: 0.6, n: 5 },
+  { name: 'White', hex: '#ffffff', td: 4 }, { name: 'Cyan', hex: '#0086d6', td: 7.2, n: 5 },
+  { name: 'Magenta', hex: '#ec008c', td: 3.9, n: 5 }, { name: 'Yellow', hex: '#f4ee2a', td: 6.2, n: 5 },
+  { name: 'Black', hex: '#000000', td: 0.6, n: 5 },
 ];
 const w = 112, h = 72, data = new Float32Array(w * h * 3);
 for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {

@@ -1,14 +1,14 @@
-/* CrydLitho – berechnet pro Farbzelle die Schichtzahl jedes Filaments und pro Pixel
- * die Dicke des Reliefs.
+/* CrydLitho – computes the layer count of each filament per color cell and the
+ * thickness of the relief per pixel.
  *
- * Aufbau des Drucks (von unten nach oben):
- *   Basis | Farbzone | Relief
- * Basis, Relief und Füllung bestehen aus dem Träger-Filament (hellstes Key-Filament).
+ * Structure of the print (from bottom to top):
+ *   base | color zone | relief
+ * Base, relief and fill consist of the carrier filament (brightest key filament).
  *
- * Zwei Arten von Farbzone:
- *   gemeinsam (zone > 0): alle Filamente teilen sich `zone` Schichten. Pro Farbzelle
- *     liegen sie direkt übereinander, zusammen höchstens `zone` Schichten, darüber Träger.
- *   getrennt (zone = 0): jedes Filament hat ein eigenes Band mit n Schichten.
+ * Two kinds of color zone:
+ *   shared (zone > 0): all filaments share `zone` layers. Per color cell they lie
+ *     directly on top of each other, together at most `zone` layers, carrier above.
+ *   separate (zone = 0): each filament has its own band with n layers.
  */
 (function crydSolver(root) {
   'use strict';
@@ -16,7 +16,7 @@
   (CL.SOURCES = CL.SOURCES || {}).solver = crydSolver;
   const LR = CL.LUM[0], LG = CL.LUM[1], LB = CL.LUM[2];
 
-  /** Alle erlaubten Schichtkombinationen und ihre Farbe relativ zum reinen Träger-Stapel. */
+  /** All allowed layer combinations and their color relative to the pure carrier stack. */
   function candidates(p) {
     const aW = CL.absorb(p.carrier.hex, p.carrier.td, p.tau, p.k);
     const nb = p.bands.length;
@@ -34,7 +34,7 @@
     }
     const nc = list.length / nb, digits = Uint8Array.from(list);
     const cand = new Float32Array(nc * 3), candY = new Float32Array(nc);
-    let neutralMin = 1; // dunkelste annähernd neutrale Kombination
+    let neutralMin = 1; // darkest approximately neutral combination
     for (let k = 0; k < nc; k++) {
       let s0 = 0, s1 = 0, s2 = 0;
       for (let b = 0; b < nb; b++) {
@@ -51,21 +51,21 @@
       const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
       if (A * A + B * B < 0.03 * 0.03 && candY[k] < neutralMin) neutralMin = candY[k];
     }
-    // Die Farbzone darf den Tonwertumfang höchstens vervierfachen. Sehr dichte Filamente
-    // (winziger TD) würden sonst das ganze Bild auf einen Umfang strecken, den nur sie erreichen.
+    // The color zone may at most quadruple the tonal range. Very dense filaments
+    // (tiny TD) would otherwise stretch the whole image to a range that only they reach.
     neutralMin = Math.max(neutralMin, 0.25);
     return { aW: aW, nb: nb, nc: nc, digits: digits, cand: cand, candY: candY, neutralMin: neutralMin, zone: zone };
   }
 
-  /** Wie stark die Farbzone allein neutral abdunkeln kann (1 = gar nicht). */
+  /** How much the color zone alone can darken neutrally (1 = not at all). */
   CL.neutralMin = function (p) { return candidates(p).neutralMin; };
 
   /**
-   * img: { w, h, data: Float32Array(w*h*3) }  lineares RGB 0..1
+   * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
    * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, dither, soft }
-   *      h = Schichthöhe, tmin/tmax = Reliefdicke über der Farbzone (mm),
-   *      m = Kantenlänge einer Farbzelle in Pixeln, n = max. Schichten des Filaments,
-   *      soft = Glättungsradius des Helligkeitsausgleichs in Zellen (Standard 3, 0 = aus)
+   *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
+   *      m = edge length of a color cell in pixels, n = max. layers of the filament,
+   *      soft = smoothing radius of the brightness compensation in cells (default 3, 0 = off)
    */
   CL.solve = function (img, p) {
     const w = img.w, H = img.h, data = img.data;
@@ -73,10 +73,10 @@
     const aWY = LR * aW[0] + LG * aW[1] + LB * aW[2];
     const invA = aWY > 1e-9 ? 1 / aWY : 0;
     const E = Math.max(0, p.tmax - p.tmin);
-    // dunkelstes erreichbares Neutral relativ zum hellsten: dickstes Relief + dunkelste neutrale Farbzone
+    // darkest reachable neutral relative to the brightest: thickest relief + darkest neutral color zone
     const K = Math.exp(-aWY * E) * C.neutralMin;
 
-    // Zielwerte: Tonwertumfang auf das Druckbare stauchen, dann pro Farbzelle mitteln
+    // Target values: compress the tonal range to what is printable, then average per color cell
     const mB = Math.max(1, p.m | 0);
     const bx = Math.ceil(w / mB), by = Math.ceil(H / mB);
     const tgt = new Float32Array(bx * by * 3), cnt = new Uint32Array(bx * by);
@@ -99,12 +99,12 @@
     const err = new Float32Array(bx * by * 3);
     const cb = Math.cbrt;
     const clamp = function (v) { return v > 0.25 ? 0.25 : v < -0.25 ? -0.25 : v; };
-    // Nächste Kombination zu einer Zielfarbe. ref >= 0: Dichte (log candY) der Nachbarzellen; Kombinationen
-    // mit anderer Dichte kosten extra, weil das Relief nur die geglättete Helligkeit der Zone ausgleicht
-    // und einzelne dichtere oder dünnere Zellen sonst als helle oder dunkle Punkte stehen bleiben.
+    // Nearest combination to a target color. ref >= 0: density (log candY) of the neighboring cells; combinations
+    // with a different density cost extra, because the relief only compensates the smoothed brightness of the zone
+    // and single denser or thinner cells would otherwise remain as bright or dark dots.
     let pr = 0, pg = 0, pb = 0, bestD = 0;
-    // Träger farbneutral (alle Kanäle gleich stark gedämpft)? Dann gilt der schnelle Weg in nearest().
-    // p.exact erzwingt den allgemeinen Weg (für den Vergleichstest).
+    // Carrier color-neutral (all channels attenuated equally)? Then the fast path in nearest() applies.
+    // p.exact forces the general path (for the comparison test).
     const neutral = !p.exact && Math.abs(aW[0] - aW[1]) <= 1e-6 * aWY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aWY;
     const sMin = Math.exp(-aWY * E), candLab = new Float64Array(nc * 3), pre = new Float64Array(nc);
     const nearest = function (tr, tg, tb, ref) {
@@ -118,11 +118,11 @@
       let best = 0, bestCost = Infinity;
       let lim = Infinity;
       if (neutral) {
-        // Vorauswahl für einen farbneutralen Träger: Das Relief dunkelt alle Kanäle gleich ab, die Farbe
-        // einer Kombination wird also nur mit s skaliert. In Oklab heißt das: mal Kubikwurzel von s.
-        // Das spart exp und zwei von drei Kubikwurzeln je Kombination. Genau nachgerechnet werden unten
-        // nur die Kombinationen, die praktisch gleichauf mit der besten liegen; so bleibt das Ergebnis
-        // dasselbe wie ohne Vorauswahl, auch bei Gleichstand.
+        // Preselection for a color-neutral carrier: the relief darkens all channels equally, so the color
+        // of a combination is only scaled by s. In Oklab that means: times the cube root of s.
+        // This saves exp and two of three cube roots per combination. Only the combinations that are
+        // practically level with the best one are recomputed exactly below; this way the result stays
+        // the same as without preselection, even in case of a tie.
         let min = Infinity;
         for (let k = 0; k < nc; k++) {
           let sc = invA ? Yt / candY[k] : 1;
@@ -138,7 +138,7 @@
       }
       for (let k = 0; k < nc; k++) {
         if (pre[k] > lim) continue;
-        // Reliefdicke so wählen, dass die Helligkeit stimmt
+        // Choose the relief thickness so that the brightness is right
         let e = Math.log(candY[k] / Yt) * invA;
         if (!(e > 0)) e = 0; else if (e > E) e = E;
         const r = cand[k * 3] * Math.exp(-aW[0] * e);
@@ -157,13 +157,13 @@
       }
       return best;
     };
-    // Dithering (Fehlerverteilung nach Floyd–Steinberg über die Farbzellen), mit vier Sicherungen gegen Punktmuster:
-    //  - Schwelle: Trifft die nächste Kombination die Zelle schon fast (DEAD0), wird gar nicht gemischt.
-    //    Sonst jagt das Dithering unsichtbare Abweichungen mit deutlich sichtbaren Einzelzellen.
-    //  - Der Farbfehler wird relativ zur Helligkeit weitergegeben, nicht absolut: Ein Fehler aus einer
-    //    hellen Zelle würde eine dunkle Nachbarzelle sonst völlig umfärben.
-    //  - Über Kanten im Bild wird nichts weitergegeben.
-    //  - Zeilen laufen abwechselnd nach rechts und links, das vermeidet gerichtete Schlieren.
+    // Dithering (Floyd–Steinberg error diffusion across the color cells), with four safeguards against dot patterns:
+    //  - Threshold: if the nearest combination already almost hits the cell (DEAD0), nothing is mixed at all.
+    //    Otherwise the dithering chases invisible deviations with clearly visible single cells.
+    //  - The color error is passed on relative to the brightness, not absolutely: an error from a
+    //    bright cell would otherwise completely recolor a dark neighboring cell.
+    //  - Nothing is passed on across edges in the image.
+    //  - Rows run alternately to the right and to the left, which avoids directional streaks.
     const DEAD0 = 0.005, DEAD1 = 0.012, DENSITY = 0.06, EDGE0 = 0.08, EDGE1 = 0.25;
     const candLog = new Float32Array(nc);
     for (let k = 0; k < nc; k++) candLog[k] = Math.log(candY[k]);
@@ -189,12 +189,12 @@
             const tr = Math.max(1e-4, r0 + gate * err[b * 3] * Y0);
             const tg = Math.max(1e-4, g0 + gate * err[b * 3 + 1] * Y0);
             const tb = Math.max(1e-4, b0 + gate * err[b * 3 + 2] * Y0);
-            // Dichte der schon gewählten Nachbarn (vorige Zelle der Zeile, Zelle darüber)
+            // Density of the neighbors already chosen (previous cell of the row, cell above)
             let ref = 0, nref = 0;
             if (step > 0) { ref += candLog[choice[b - dir]]; nref++; }
             if (bj > 0) { ref += candLog[choice[b - bx]]; nref++; }
             best = nearest(tr, tg, tb, nref ? ref / nref : NaN);
-            // nur den Farbfehler weitergeben – die Helligkeit regelt das Relief pro Pixel
+            // pass on only the color error – the relief handles the brightness per pixel
             let er = tr - pr, eg = tg - pg, eb = tb - pb;
             const eY = LR * er + LG * eg + LB * eb;
             er = clamp((er - eY) / Y0) * gate; eg = clamp((eg - eY) / Y0) * gate; eb = clamp((eb - eY) / Y0) * gate;
@@ -202,7 +202,7 @@
               if (x < 0 || x >= bx || y >= by) return;
               const o = (y * bx + x) * 3;
               const Y1 = Math.max(1e-4, LR * tgt[o] + LG * tgt[o + 1] + LB * tgt[o + 2]);
-              // Ähnlichkeit der beiden Zielfarben: Farbton (helligkeitsbereinigt) und Helligkeit
+              // Similarity of the two target colors: hue (brightness-adjusted) and brightness
               const d = Math.max(Math.abs(tgt[o] / Y1 - r0 / Y0), Math.abs(tgt[o + 1] / Y1 - g0 / Y0), Math.abs(tgt[o + 2] / Y1 - b0 / Y0)) + 0.3 * Math.abs(Math.log(Y1 / Y0));
               const k = d <= EDGE0 ? 1 : d >= EDGE1 ? 0 : (EDGE1 - d) / (EDGE1 - EDGE0);
               if (k <= 0) return;
@@ -216,8 +216,8 @@
       }
     }
 
-    // Ohne Dithering: einzelne Ausreißer-Zellen an die Nachbarn angleichen. Jede abweichende
-    // Zelle erzeugt sonst eine Noppe im Relief, weil das Relief ihre Helligkeit ausgleicht.
+    // Without dithering: match single outlier cells to their neighbors. Every deviating
+    // cell otherwise creates a bump in the relief, because the relief compensates its brightness.
     if (!p.dither) {
       const src = choice.slice();
       for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
@@ -237,7 +237,7 @@
       }
     }
 
-    // Schichtzahl und Lage (von/bis, in Schichten ab Unterkante Farbzone) je Filament und Zelle
+    // Layer count and position (from/to, in layers from the bottom edge of the color zone) per filament and cell
     const counts = [], lo = [], hi = [];
     let zoneLayers = C.zone, offset = 0;
     for (let b = 0; b < nb; b++) { counts.push(new Uint8Array(bx * by)); lo.push(new Uint8Array(bx * by)); hi.push(new Uint8Array(bx * by)); }
@@ -251,9 +251,9 @@
       offset += p.bands[b].n;
     }
 
-    // Helligkeit der Farbzone je Zelle, weich geglättet (zweimal Mittelwert über ±soft Zellen).
-    // Das Relief gleicht nur diese geglättete Helligkeit aus. Sonst würde sich jede Grenze
-    // zwischen zwei Farbkombinationen als Stufe im Zellraster ins Relief drücken.
+    // Brightness of the color zone per cell, softly smoothed (mean over ±soft cells, twice).
+    // The relief compensates only this smoothed brightness. Otherwise every boundary
+    // between two color combinations would press into the relief as a step in the cell grid.
     const soft = p.soft >= 0 ? Math.round(p.soft) : 3;
     let zoneY = new Float32Array(bx * by);
     for (let c = 0; c < bx * by; c++) zoneY[c] = Math.log(candY[choice[c]]);
@@ -272,14 +272,14 @@
       zoneY = out;
     }
 
-    // Relief und Simulation pro Pixel
+    // Relief and simulation per pixel
     const relief = new Float32Array(w * H), sim = new Float32Array(w * H * 3);
     for (let j = 0; j < H; j++) {
       const bj = (j / mB) | 0;
       for (let i = 0; i < w; i++) {
         const q = j * w + i;
-        // Das Relief über der Farbzone streut das Licht, die Kanten der Farbzellen verschwimmen.
-        // Für die Vorschau wird die Farbe der Zone deshalb zwischen den Zellmitten interpoliert.
+        // The relief above the color zone scatters the light, the edges of the color cells blur.
+        // For the preview the color of the zone is therefore interpolated between the cell centers.
         let fx = (i + 0.5) / mB - 0.5, fy = (j + 0.5) / mB - 0.5;
         if (fx < 0) fx = 0; if (fy < 0) fy = 0;
         let x0 = fx | 0, y0 = fy | 0;
@@ -307,7 +307,7 @@
     };
   };
 
-  /** Filamentwechsel in der Farbzone: pro Schicht (Anzahl Filamente - 1), Träger ist immer dabei. */
+  /** Filament changes in the color zone: per layer (number of filaments - 1), the carrier is always included. */
   CL.countChanges = function (sol) {
     const Lz = sol.zoneLayers, used = new Uint8Array(Lz * sol.counts.length);
     sol.counts.forEach(function (_, b) {
@@ -324,11 +324,11 @@
   };
 
   /**
-   * Farbabweichung einer Lösung gegen das Bild: mittlerer Oklab-Abstand zwischen der Simulation und dem
-   * Bild, gestaucht auf den Helligkeitsumfang 1 : ref. Varianten mit weniger Umfang werden trotzdem gegen
-   * dieses Ziel gemessen (ein flaues Bild weicht also ab), Varianten mit mehr Umfang gegen ihren eigenen
-   * (mehr als 1 : ref bringt nichts ein und kostet nichts).
-   * img: { w, h, data } wie bei CL.solve, sol: Ergebnis von CL.solve
+   * Color error of a solution against the image: mean Oklab distance between the simulation and the
+   * image, compressed to the brightness range 1 : ref. Variants with less range are still measured against
+   * this target (so a flat image deviates), variants with more range against their own
+   * (more than 1 : ref gains nothing and costs nothing).
+   * img: { w, h, data } as for CL.solve, sol: result of CL.solve
    */
   CL.rate = function (img, sol, ref) {
     const data = img.data, n = img.w * img.h, sim = sol.sim, cb = Math.cbrt;
