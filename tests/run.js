@@ -211,6 +211,39 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutra
   check('TD stairs 1 step', CL.buildMeshes({ X: one.X, Y: one.Y, res: one.res, F: 0, sol: one.sol, h: 0.1, base: 0, tmax: 0 }).carrier);
 }
 
+// Mixing by neighboring cells: a flat in-between tone averages to the target, and the brightness does not ripple
+{
+  const wM = 32, hM = 32, flat = (T) => { const d = new Float32Array(wM * hM * 3); for (let i = 0; i < wM * hM; i++) { d[i * 3] = T[0]; d[i * 3 + 1] = T[1]; d[i * 3 + 2] = T[2]; } return d; };
+  const lumOf = (s, i) => 0.2126 * s.sim[i * 3] + 0.7152 * s.sim[i * 3 + 1] + 0.0722 * s.sim[i * 3 + 2];
+  const meanDev = (s, T) => {
+    const K = 1 / s.contrast, n = s.sim.length / 3, mean = [0, 0, 0];
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) mean[c] += s.sim[i * 3 + c] / n;
+    return Math.hypot(mean[0] - (K + (1 - K) * T[0]), mean[1] - (K + (1 - K) * T[1]), mean[2] - (K + (1 - K) * T[2]));
+  };
+  const combos = (s) => { const set = new Set(); for (let i = 0; i < s.bx * s.by; i++) set.add(s.counts.map(c => c[i]).join('/')); return set.size; };
+  const T = [0.5, 0.3, 0.2], PM = Object.assign({}, P, { m: 1 });
+  const imgM = { w: wM, h: hM, data: flat(T) };
+  const on = CL.solve(imgM, PM), off = CL.solve(imgM, Object.assign({}, PM, { mix: false }));
+  ok(on.mix === true && off.mix === false, 'Mixing: on by default, mix:false turns it off');
+  ok(combos(off) === 1 && combos(on) > 1, 'Mixing: one combination on a flat area without it, alternating cells with it');
+  ok(meanDev(on, T) < 0.01 && meanDev(on, T) < meanDev(off, T) / 3, 'Mixing: flat in-between tone averages to the target (' + meanDev(on, T).toFixed(4) + ' vs ' + meanDev(off, T).toFixed(4) + ' without)');
+  ok(CL.rate(imgM, on, 12) < CL.rate(imgM, off, 12), 'Mixing: rated better than without on a flat in-between tone (' + CL.rate(imgM, on, 12).toFixed(4) + ' vs ' + CL.rate(imgM, off, 12).toFixed(4) + ')');
+  // dark brown at cell size 4: the cells must not alternate between light and dense combinations
+  const TB = [0.25, 0.12, 0.05], imgB = { w: 96, h: 96, data: (() => { const d = new Float32Array(96 * 96 * 3); for (let i = 0; i < 96 * 96; i++) { d[i * 3] = TB[0]; d[i * 3 + 1] = TB[1]; d[i * 3 + 2] = TB[2]; } return d; })() };
+  const sb = CL.solve(imgB, Object.assign({}, P, { m: 4 }));
+  let lo = Infinity, hi = 0;
+  for (let j = 24; j < 72; j++) for (let i = 24; i < 72; i++) { const y = lumOf(sb, j * 96 + i); if (y < lo) lo = y; if (y > hi) hi = y; }
+  ok(hi / lo < 1.25, 'Mixing: no brightness ripple on a flat dark brown (brightest / darkest = ' + (hi / lo).toFixed(2) + ')');
+  // no filament/layer slot that only a handful of cells use
+  const Lz = sb.zoneLayers, use = new Uint32Array(sb.counts.length * Lz), N = sb.bx * sb.by;
+  sb.counts.forEach((_, f) => { for (let c = 0; c < N; c++) for (let k = sb.lo[f][c]; k < sb.hi[f][c]; k++) use[f * Lz + k]++; });
+  ok([...use].every(u => u === 0 || u > Math.max(1, Math.floor(N * 0.005))), 'Mixing: no filament/layer slot used by only a few cells');
+  // without mixing a single deviating cell still takes its neighbors' combination
+  const dO = flat([0.9, 0.9, 0.9]); dO[(16 * wM + 16) * 3 + 1] = 0.1; dO[(16 * wM + 16) * 3 + 2] = 0.1;
+  const so = CL.solve({ w: wM, h: hM, data: dO }, Object.assign({}, PM, { mix: false }));
+  ok(combos(so) === 1, 'Without mixing: a single deviating cell is matched to its neighbors');
+}
+
 const stl = CL.stl(meshes.cyan);
 ok(stl.length === 84 + meshes.cyan.length / 9 * 50, 'STL size is correct');
 const parts = CL.zipParts([{ name: 'a.stl', data: stl }]);
