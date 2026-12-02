@@ -105,8 +105,13 @@
     // p.exact forces the general path (for the comparison test).
     const neutral = !p.exact && Math.abs(aW[0] - aW[1]) <= 1e-6 * aWY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aWY;
     const sMin = Math.exp(-aWY * E), candLab = new Float64Array(nc * 3), pre = new Float64Array(nc);
-    /** Nearest combination to a target color. */
-    const nearest = function (tr, tg, tb) {
+    /**
+     * Nearest combination to a target color. Without eFix every combination is rated at the relief
+     * thickness that would match its brightness (brightness is free). With eFix (extra relief in mm)
+     * all combinations are rated at that one thickness: this is what mixing needs, because the real
+     * relief only follows the smoothed brightness of the color zone and cannot follow single cells.
+     */
+    const nearest = function (tr, tg, tb, eFix) {
       const Yt = LR * tr + LG * tg + LB * tb;
       let l = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb);
       let m = cb(0.2119034982 * tr + 0.6806995451 * tg + 0.1073969566 * tb);
@@ -116,7 +121,18 @@
       const tB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
       let best = 0, bestCost = Infinity;
       let lim = Infinity;
-      if (neutral) {
+      if (eFix !== undefined && neutral) {
+        // color-neutral carrier at a fixed relief: every combination is just scaled, no exp / cube root per combination
+        const c = cb(Math.exp(-aWY * eFix));
+        for (let k = 0; k < nc; k++) {
+          const dL = c * candLab[k * 3] - tL, dA = c * candLab[k * 3 + 1] - tA, dB = c * candLab[k * 3 + 2] - tB;
+          let cost = dL * dL + dA * dA + dB * dB;
+          if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
+          if (cost < bestCost) { bestCost = cost; best = k; }
+        }
+        return best;
+      }
+      if (neutral && eFix === undefined) {
         // Preselection for a color-neutral carrier: the relief darkens all channels equally, so the color
         // of a combination is only scaled by s. In Oklab that means: times the cube root of s.
         // This saves exp and two of three cube roots per combination. Only the combinations that are
@@ -136,9 +152,9 @@
         lim = min + 1e-10;
       }
       for (let k = 0; k < nc; k++) {
-        if (pre[k] > lim) continue;
-        // Choose the relief thickness so that the brightness is right
-        let e = Math.log(candY[k] / Yt) * invA;
+        if (eFix === undefined && pre[k] > lim) continue;
+        // Choose the relief thickness so that the brightness is right (or take the given one)
+        let e = eFix !== undefined ? eFix : Math.log(candY[k] / Yt) * invA;
         if (!(e > 0)) e = 0; else if (e > E) e = E;
         const r = cand[k * 3] * Math.exp(-aW[0] * e);
         const g = cand[k * 3 + 1] * Math.exp(-aW[1] * e);
@@ -172,27 +188,29 @@
       candLab[k * 3 + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
     }
     // Mixing by neighboring cells (p.mix, default on): one layer of a strong filament is a big color step,
-    // so in-between tones such as a dark brown are not available as a single combination. The color error
-    // of every cell is therefore passed on to its neighbors (error diffusion); over a few cells the
-    // average matches the target. Only the color part of the error is passed on, the brightness is the
-    // relief's job. The light scatters in the relief above, so the single cells blend.
+    // so in-between tones such as a dark brown are not available as a single combination. The error of
+    // every cell is therefore passed on to its neighbors (error diffusion); over a few cells the average
+    // matches the target. The light scatters in the relief above, so the single cells blend.
+    //
+    // The relief cannot follow single cells (it only compensates the smoothed brightness of the zone,
+    // see below). So each cell is chosen at the relief thickness its unmixed choice would get, and the
+    // whole error is passed on, brightness included. Otherwise mixing would alternate between
+    // combinations of very different density and leave a brightness ripple from cell to cell.
     const mix = p.mix !== false && bx * by > 1;
     const errC = mix ? new Float32Array(bx * by * 3) : null;
     const lim3 = function (x) { return x > 0.25 ? 0.25 : x < -0.25 ? -0.25 : x; };
     for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
       const b = bj * bx + bi;
-      const tr = Math.max(1e-4, tgt[b * 3] + (mix ? errC[b * 3] : 0));
-      const tg = Math.max(1e-4, tgt[b * 3 + 1] + (mix ? errC[b * 3 + 1] : 0));
-      const tb = Math.max(1e-4, tgt[b * 3 + 2] + (mix ? errC[b * 3 + 2] : 0));
-      const k = nearest(tr, tg, tb);
-      choice[b] = k;
-      if (!mix) continue;
-      // what this cell delivers once the relief has matched the brightness as far as it can
-      let e = Math.log(candY[k] / (LR * tr + LG * tg + LB * tb)) * invA;
+      const r0 = Math.max(1e-4, tgt[b * 3]), g0 = Math.max(1e-4, tgt[b * 3 + 1]), b0 = Math.max(1e-4, tgt[b * 3 + 2]);
+      const k0 = nearest(r0, g0, b0); // the choice without mixing
+      if (!mix) { choice[b] = k0; continue; }
+      // relief this neighborhood gets: the one that matches the unmixed choice
+      let e = Math.log(candY[k0] / (LR * r0 + LG * g0 + LB * b0)) * invA;
       if (!(e > 0)) e = 0; else if (e > E) e = E;
-      let er = tr - cand[k * 3] * Math.exp(-aW[0] * e), eg = tg - cand[k * 3 + 1] * Math.exp(-aW[1] * e), eb = tb - cand[k * 3 + 2] * Math.exp(-aW[2] * e);
-      const eY = LR * er + LG * eg + LB * eb;
-      er = lim3(er - eY); eg = lim3(eg - eY); eb = lim3(eb - eY);
+      const tr = Math.max(1e-4, r0 + errC[b * 3]), tg = Math.max(1e-4, g0 + errC[b * 3 + 1]), tb = Math.max(1e-4, b0 + errC[b * 3 + 2]);
+      const k = nearest(tr, tg, tb, e);
+      choice[b] = k;
+      const er = lim3(tr - cand[k * 3] * Math.exp(-aW[0] * e)), eg = lim3(tg - cand[k * 3 + 1] * Math.exp(-aW[1] * e)), eb = lim3(tb - cand[k * 3 + 2] * Math.exp(-aW[2] * e));
       const pass = function (x, y, f) {
         if (x < 0 || x >= bx || y >= by) return;
         const o = (y * bx + x) * 3;
@@ -219,6 +237,46 @@
           if (n > bestC) { bestC = n; bestN = nb4[a]; }
         }
         choice[c] = bestN;
+      }
+    }
+
+    // With mixing: drop filament/layer slots that hardly any cell uses. Error diffusion now and then emits
+    // a combination with one more layer; a slot used by a handful of scattered cells would still cost a
+    // full filament change in that layer. Cells in such a slot (at most 0.5 % of all cells use it) move to
+    // the nearest combination that needs none. The empty combination uses no slot, so one always exists.
+    if (mix) {
+      const Lz = C.zone || p.bands.reduce(function (a, bd) { return a + bd.n; }, 0), N = bx * by, rareMax = Math.max(1, Math.floor(N * 0.005));
+      const slots = function (k, fn) { // same from/to rule as the block below
+        let pos = 0, off = 0;
+        for (let b = 0; b < nb; b++) {
+          const n = digits[k * nb + b], st = C.zone ? pos : off;
+          for (let q = st; q < st + n; q++) fn(b * Lz + q);
+          pos += n; off += p.bands[b].n;
+        }
+      };
+      for (let round = 0; round < 4; round++) {
+        const use = new Uint32Array(nb * Lz);
+        for (let c = 0; c < N; c++) slots(choice[c], function (o) { use[o]++; });
+        const bad = new Uint8Array(nc);
+        for (let k = 0; k < nc; k++) slots(k, function (o) { if (use[o] <= rareMax) bad[k] = 1; });
+        const to = new Int32Array(nc).fill(-2); // replacement per combination, found once per round
+        let any = false;
+        for (let c = 0; c < N; c++) {
+          const me = choice[c];
+          if (!bad[me]) continue;
+          if (to[me] === -2) {
+            let best = -1, bd = Infinity;
+            for (let k = 0; k < nc; k++) {
+              if (bad[k]) continue;
+              const dL = candLab[k * 3] - candLab[me * 3], dA = candLab[k * 3 + 1] - candLab[me * 3 + 1], dB = candLab[k * 3 + 2] - candLab[me * 3 + 2];
+              const d = dL * dL + dA * dA + dB * dB;
+              if (d < bd) { bd = d; best = k; }
+            }
+            to[me] = best;
+          }
+          if (to[me] >= 0) { choice[c] = to[me]; any = true; }
+        }
+        if (!any) break;
       }
     }
 
@@ -289,7 +347,7 @@
       }
     }
     return {
-      w: w, h: H, bx: bx, by: by, m: mB, counts: counts, lo: lo, hi: hi, zoneLayers: zoneLayers,
+      w: w, h: H, bx: bx, by: by, m: mB, mix: mix, counts: counts, lo: lo, hi: hi, zoneLayers: zoneLayers,
       relief: relief, sim: sim, contrast: 1 / K,
       frameSim: [Math.exp(-aW[0] * E), Math.exp(-aW[1] * E), Math.exp(-aW[2] * E)],
     };
@@ -318,9 +376,36 @@
    * (more than 1 : ref gains nothing and costs nothing).
    * img: { w, h, data } as for CL.solve, sol: result of CL.solve
    */
+  /** Mean over a (2r+1)² window, edges clamped. src: Float32Array(w*h*3), returns a new array. */
+  function boxBlur(src, w, h, r) {
+    const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
+    for (let pass = 0; pass < 2; pass++) {
+      const a = pass ? tmp : src, o = pass ? out : tmp, len = pass ? h : w, lines = pass ? w : h;
+      const step = pass ? w * 3 : 3, lineStep = pass ? 3 : w * 3;
+      for (let l = 0; l < lines; l++) for (let c = 0; c < 3; c++) {
+        const base = l * lineStep + c;
+        let sum = 0;
+        for (let i = -r; i <= r; i++) sum += a[base + Math.min(len - 1, Math.max(0, i)) * step];
+        for (let i = 0; i < len; i++) {
+          o[base + i * step] = sum / (2 * r + 1);
+          sum += a[base + Math.min(len - 1, i + r + 1) * step] - a[base + Math.max(0, i - r) * step];
+        }
+      }
+    }
+    return out;
+  }
+
   CL.rate = function (img, sol, ref) {
-    const data = img.data, n = img.w * img.h, sim = sol.sim, cb = Math.cbrt;
+    const n = img.w * img.h, cb = Math.cbrt;
     const K = Math.min(1 / sol.contrast, 1 / (ref || 12));
+    // Mixed cells are meant to blend: a per-pixel comparison would count the dot pattern itself as error.
+    // So with mixing, image and preview are both averaged over about one cell to each side first.
+    let data = img.data, sim = sol.sim;
+    if (sol.mix && sol.m > 0) {
+      const r = sol.m;
+      if (!img.blur || img.blur.r !== r) img.blur = { r: r, data: boxBlur(img.data, img.w, img.h, r) };
+      data = img.blur.data; sim = boxBlur(sol.sim, img.w, img.h, r);
+    }
     let sum = 0;
     for (let q = 0; q < n; q++) {
       const o = q * 3;
