@@ -5,7 +5,7 @@
   const $ = function (id) { return document.getElementById(id); };
   // v4: values from v3 are not carried over. There, settings could have been saved shifted out of place,
   // because the browser restored form values one after another in order after a reload.
-  const STORE = 'crydlitho.settings.v4', MODEL = 2; // MODEL: version of the model default values
+  const STORE = 'crydlitho.settings.v4', MODEL = 3; // MODEL: version of the model default values
   const t = CL.t, dec = CL.dec;
   const ROLES = ['white', 'grey', 'black', 'cyan', 'magenta', 'yellow'];
   const label = function (n) { return t('fil.' + n); };
@@ -26,9 +26,11 @@
     cyan_hex: '#0086d6', cyan_name: 'Cyan', cyan_td: 7.2,
     magenta_hex: '#ec008c', magenta_name: 'Magenta', magenta_td: 3.9,
     yellow_hex: '#f4ee2a', yellow_name: 'Yellow', yellow_td: 6.2,
-    // Color strength 0.8: with this, a color is saturated after about 5 layers. That matches the
-    // layer counts that Snapmaker's own lithophane tool uses for its CMYK set.
-    tau: 1, power: 0.8,
+    // Color strength 5: fitted to two real prints of the same image (Bambu Lab PLA Basic CMYK and
+    // eSUN PLA+ CMYK, photographed backlit). With the earlier 0.8 the model took the color filaments
+    // for far too weak, stacked too many color layers and the prints came out oversaturated.
+    // Phone photos exaggerate saturation, so this is a rough fit (plausible range about 4 to 8).
+    tau: 1, power: 5,
     width: 100, frame: 2, res: 0.25, cell: 0.8,
     layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6,
   };
@@ -44,7 +46,8 @@
     try {
       saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {};
       // the earlier default value of the color strength (3) was clearly too strong
-      if (saved.model !== MODEL && saved.power === 3) saved.power = DEFAULTS.power;
+      // earlier defaults of the color strength (3, then 0.8) move to the current one
+      if (saved.model !== MODEL && (saved.power === 3 || saved.power === 0.8)) saved.power = DEFAULTS.power;
     } catch (e) { /* continue without storage */ }
     const all = checkDb(Object.assign({}, DEFAULTS, saved));
     // Keep to the limits of the TD stairs for older saved values as well
