@@ -218,7 +218,8 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutra
   const meanDev = (s, T) => {
     const K = 1 / s.contrast, n = s.sim.length / 3, mean = [0, 0, 0];
     for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) mean[c] += s.sim[i * 3 + c] / n;
-    return Math.hypot(mean[0] - (K + (1 - K) * T[0]), mean[1] - (K + (1 - K) * T[1]), mean[2] - (K + (1 - K) * T[2]));
+    const want = [0, 0, 0]; CL.tone(K, T[0], T[1], T[2], want, 0);
+    return Math.hypot(mean[0] - want[0], mean[1] - want[1], mean[2] - want[2]);
   };
   const combos = (s) => { const set = new Set(); for (let i = 0; i < s.bx * s.by; i++) set.add(s.counts.map(c => c[i]).join('/')); return set.size; };
   const T = [0.5, 0.3, 0.2], PM = Object.assign({}, P, { m: 1 });
@@ -242,6 +243,40 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutra
   const dO = flat([0.9, 0.9, 0.9]); dO[(16 * wM + 16) * 3 + 1] = 0.1; dO[(16 * wM + 16) * 3 + 2] = 0.1;
   const so = CL.solve({ w: wM, h: hM, data: dO }, Object.assign({}, PM, { mix: false }));
   ok(combos(so) === 1, 'Without mixing: a single deviating cell is matched to its neighbors');
+}
+
+// Scatter: single cells blur under a thick relief in the preview, and cells are only mixed where it is thick enough
+{
+  const wS = 48, hS = 48, dS = new Float32Array(wS * hS * 3);
+  for (let i = 0; i < wS * hS; i++) { dS[i * 3] = 0.25; dS[i * 3 + 1] = 0.12; dS[i * 3 + 2] = 0.05; }
+  const PS = Object.assign({}, P, { m: 2 });
+  const plain = CL.solve({ w: wS, h: hS, data: dS }, PS), sc = CL.solve({ w: wS, h: hS, data: dS }, Object.assign({}, PS, { scatter: 0.5, cell: 0.75 }));
+  const spread = (s) => { let lo = Infinity, hi = 0; for (let j = 12; j < 36; j++) for (let i = 12; i < 36; i++) { const q = (j * wS + i) * 3, m = Math.max(s.sim[q], s.sim[q + 1], s.sim[q + 2]) - Math.min(s.sim[q], s.sim[q + 1], s.sim[q + 2]); if (m < lo) lo = m; if (m > hi) hi = m; } return hi - lo; };
+  const again = CL.solve({ w: wS, h: hS, data: dS }, Object.assign({}, PS, { scatter: 0.5, cell: 0.75 }));
+  ok(sc.sim.every((v, i) => v === again.sim[i]) && sc.relief.every(v => v >= PS.tmin - 1e-6 && v <= PS.tmax + 1e-6) && sc.sim.every(v => isFinite(v)), 'Scatter: same input gives the same result, relief within its limits');
+  // a light tone has a thin relief: nothing would hide single cells there, so it is not mixed
+  const dL = new Float32Array(wS * hS * 3); for (let i = 0; i < wS * hS; i++) { dL[i * 3] = 0.85; dL[i * 3 + 1] = 0.7; dL[i * 3 + 2] = 0.75; }
+  const nCombos = (s) => { const set = new Set(); for (let i = 0; i < s.bx * s.by; i++) set.add(s.counts.map(c => c[i]).join('/')); return set.size; };
+  const light = CL.solve({ w: wS, h: hS, data: dL }, Object.assign({}, PS, { scatter: 0.5, cell: 0.75 })), lightFree = CL.solve({ w: wS, h: hS, data: dL }, PS);
+  ok(nCombos(light) === 1 && nCombos(lightFree) > 1 && nCombos(sc) > 1, 'Scatter: a light area (thin relief) is not mixed, a dark one still is');
+  const flatSide = CL.solve({ w: wS, h: hS, data: dS }, Object.assign({}, PS, { scatter: 0, cell: 0.75 }));
+  ok(flatSide.mix === false && nCombos(flatSide) === 1, 'Scatter: nothing is mixed when the smooth side faces the viewer');
+  ok(spread(sc) < spread(plain) * 0.6, 'Scatter: mixed cells blur under the relief (color spread ' + spread(sc).toFixed(3) + ' vs ' + spread(plain).toFixed(3) + ' without)');
+}
+
+// Tone mapping keeps the colorfulness: brightness is lifted into the printable range, the color neither fades nor flares
+{
+  const t = [0, 0, 0], lum = v => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2], K = 0.125;
+  CL.tone(K, 0.15, 0.08, 0.04, t, 0);
+  ok(Math.abs(lum(t) - (K + (1 - K) * lum([0.15, 0.08, 0.04]))) < 1e-9, 'Tone: brightness lands where the printable range puts it');
+  const gray = (0.15 + K) / (0.04 + K), vivid = 0.15 / 0.04;
+  ok(t[0] / t[2] > gray * 1.1 && t[0] / t[2] < vivid * 0.85, 'Tone: dark brown stays brown (red/blue ' + (t[0] / t[2]).toFixed(2) + ', between ' + gray.toFixed(2) + ' with gray mixed in and ' + vivid.toFixed(2) + ' with the channel ratio kept)');
+  CL.tone(K, 0, 0, 0, t, 0); const black = t.slice();
+  CL.tone(K, 1, 1, 1, t, 0); const white = t.slice();
+  CL.tone(K, 0.4, 0.4, 0.4, t, 0);
+  ok(black.every(v => Math.abs(v - K) < 1e-6) && white.every(v => Math.abs(v - 1) < 1e-6) && t.every(v => Math.abs(v - (K + (1 - K) * 0.4)) < 1e-6), 'Tone: black, white and gray as before');
+  CL.tone(K, 1, 0, 0, t, 0);
+  ok(Math.max.apply(null, t) <= 1 + 1e-9 && t[0] > t[1] * 5, 'Tone: a saturated color stays within range');
 }
 
 const stl = CL.stl(meshes.cyan);

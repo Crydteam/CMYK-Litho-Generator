@@ -37,6 +37,9 @@
 
   // Fine color zone: half the layer height, more layers allowed in return
   const ZONE_MAX = 10, ZONE_MAX_FINE = 14;
+  // Preview only: how far the relief spreads light sideways, as a share of its thickness (estimate, not measured).
+  // Not applied when the smooth side faces the viewer (mirrored), because the color zone is then in front.
+  const SCATTER = 0.5;
   const inputs = Array.prototype.slice.call(document.querySelectorAll('[data-p]'));
   let source = null, view = 'sim', state = null, timer = 0;
 
@@ -354,7 +357,7 @@
     const zone = g.zone;
     const f = filaments(v, zone), carrier = f.carrier, bands = f.bands, keys = f.keys;
     const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, {
-      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmax, m: g.m,
+      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmax, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER,
     });
     const zFlat = g.base + sol.zoneLayers * g.hz;
     state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, zone: zone, changes: CL.countChanges(sol), vol: volumes(g, sol, zFlat, carrier, bands), noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
@@ -938,7 +941,7 @@
       const gC = geometry(coarse), dataC = readPixels(gC, coarse);
       const params = function (g, zone, range, vv) {
         const f = filaments(vv || v, zone);
-        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m };
+        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER };
       };
       const variant = function (g, zone, range, r) {
         return { zone: zone, range: range, err: r.err, changes: r.changes, contrast: r.contrast,

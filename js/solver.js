@@ -16,6 +16,34 @@
   (CL.SOURCES = CL.SOURCES || {}).solver = crydSolver;
   const LR = CL.LUM[0], LG = CL.LUM[1], LB = CL.LUM[2];
 
+  /**
+   * Compresses a color into the printable brightness range: K is the darkest printable brightness relative
+   * to the brightest. The brightness is lifted (Y -> K + (1 - K) * Y) and the colorfulness is kept: in Oklab
+   * the lightness moves by as much as a gray of that brightness would, a and b stay. So a dark brown becomes
+   * a lighter brown. Two simpler ways both look wrong: adding K to every channel mixes gray into every dark
+   * color (the brown turns gray), keeping the channel ratio makes it far more vivid than the original (the
+   * brown turns red). A color that would leave the range is scaled back. Writes three values to out at o.
+   */
+  CL.tone = function (K, r, g, b, out, o) {
+    const Y = LR * r + LG * g + LB * b, Yt = K + (1 - K) * Y;
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s + Math.cbrt(Yt) - Math.cbrt(Y);
+    const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    const l3 = Math.pow(L + 0.3963377774 * A + 0.2158037573 * B, 3), m3 = Math.pow(L - 0.1055613458 * A - 0.0638541728 * B, 3), s3 = Math.pow(L - 0.0894841775 * A - 1.2914855480 * B, 3);
+    let tr = Math.max(0, 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3);
+    let tg = Math.max(0, -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3);
+    let tb = Math.max(0, -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3);
+    // exact brightness, then back into range if a channel overshoots
+    const y2 = LR * tr + LG * tg + LB * tb, f = y2 > 1e-9 ? Yt / y2 : 0;
+    if (f) { tr *= f; tg *= f; tb *= f; } else { tr = tg = tb = Yt; }
+    const mx = tr > tg ? (tr > tb ? tr : tb) : (tg > tb ? tg : tb);
+    if (mx > 1) { tr /= mx; tg /= mx; tb /= mx; }
+    out[o] = tr; out[o + 1] = tg; out[o + 2] = tb;
+  };
+
   /** All allowed layer combinations and their color relative to the pure carrier stack. */
   function candidates(p) {
     const aW = CL.absorb(p.carrier.hex, p.carrier.td, p.tau, p.k);
@@ -66,7 +94,7 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, soft, mix }
+   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell }
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
    *      m = edge length of a color cell in pixels, n = max. layers of the filament,
    *      soft = smoothing radius of the brightness compensation in cells (default 3, 0 = off)
@@ -84,12 +112,13 @@
     const mB = Math.max(1, p.m | 0);
     const bx = Math.ceil(w / mB), by = Math.ceil(H / mB);
     const tgt = new Float32Array(bx * by * 3), cnt = new Uint32Array(bx * by);
-    const pixY = new Float32Array(w * H);
+    const pixY = new Float32Array(w * H), tone3 = [0, 0, 0];
     for (let j = 0; j < H; j++) {
       const bj = (j / mB) | 0;
       for (let i = 0; i < w; i++) {
         const q = (j * w + i) * 3, b = bj * bx + ((i / mB) | 0);
-        const r = K + (1 - K) * data[q], g = K + (1 - K) * data[q + 1], bl = K + (1 - K) * data[q + 2];
+        CL.tone(K, data[q], data[q + 1], data[q + 2], tone3, 0);
+        const r = tone3[0], g = tone3[1], bl = tone3[2];
         tgt[b * 3] += r; tgt[b * 3 + 1] += g; tgt[b * 3 + 2] += bl; cnt[b]++;
         pixY[j * w + i] = LR * r + LG * g + LB * bl;
       }
@@ -196,7 +225,13 @@
     // see below). So each cell is chosen at the relief thickness its unmixed choice would get, and the
     // whole error is passed on, brightness included. Otherwise mixing would alternate between
     // combinations of very different density and leave a brightness ripple from cell to cell.
-    const mix = p.mix !== false && bx * by > 1;
+    //
+    // Mixed cells only look right where the relief above blurs them. With p.scatter and p.cell given, a
+    // cell therefore mixes only as far as the relief over it is thick enough: fully from a blur radius of
+    // one cell (MIX_FULL), not at all under a thin relief, where single cells would stay visible as dots.
+    // Without scatter (smooth side faces the viewer) nothing blurs, so nothing is mixed.
+    const scatterOn = p.scatter > 0 && p.cell > 0, MIX_FULL = 1;
+    const mix = p.mix !== false && bx * by > 1 && (scatterOn || p.scatter === undefined);
     const errC = mix ? new Float32Array(bx * by * 3) : null;
     const lim3 = function (x) { return x > 0.25 ? 0.25 : x < -0.25 ? -0.25 : x; };
     for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
@@ -207,10 +242,12 @@
       // relief this neighborhood gets: the one that matches the unmixed choice
       let e = Math.log(candY[k0] / (LR * r0 + LG * g0 + LB * b0)) * invA;
       if (!(e > 0)) e = 0; else if (e > E) e = E;
-      const tr = Math.max(1e-4, r0 + errC[b * 3]), tg = Math.max(1e-4, g0 + errC[b * 3 + 1]), tb = Math.max(1e-4, b0 + errC[b * 3 + 2]);
-      const k = nearest(tr, tg, tb, e);
+      // share of mixing this cell takes part in: 0 under a thin relief, 1 where the relief blurs a whole cell
+      const wm = scatterOn ? Math.min(1, p.scatter * (p.tmin + e) / p.cell / MIX_FULL) : 1;
+      const tr = Math.max(1e-4, r0 + wm * errC[b * 3]), tg = Math.max(1e-4, g0 + wm * errC[b * 3 + 1]), tb = Math.max(1e-4, b0 + wm * errC[b * 3 + 2]);
+      const k = wm > 0.02 ? nearest(tr, tg, tb, e) : k0;
       choice[b] = k;
-      const er = lim3(tr - cand[k * 3] * Math.exp(-aW[0] * e)), eg = lim3(tg - cand[k * 3 + 1] * Math.exp(-aW[1] * e)), eb = lim3(tb - cand[k * 3 + 2] * Math.exp(-aW[2] * e));
+      const er = wm * lim3(tr - cand[k * 3] * Math.exp(-aW[0] * e)), eg = wm * lim3(tg - cand[k * 3 + 1] * Math.exp(-aW[1] * e)), eb = wm * lim3(tb - cand[k * 3 + 2] * Math.exp(-aW[2] * e));
       const pass = function (x, y, f) {
         if (x < 0 || x >= bx || y >= by) return;
         const o = (y * bx + x) * 3;
@@ -318,6 +355,19 @@
     }
     if (hasKey) for (let c = 0; c < bx * by; c++) zoneY[c] -= candKey[choice[c]];
 
+    // Scatter in the preview (p.scatter and p.cell given): the relief above the color zone spreads the light
+    // sideways, the more the thicker it is. So under a thick relief (dark areas) single color cells blur
+    // into their neighbors, under a thin one they stay crisp. Modeled as an average of the zone colors
+    // over a radius of p.scatter × relief thickness; p.cell is the cell size in mm. This is an estimate,
+    // not a measured value, and it only applies when the relief faces the viewer.
+    const blurLv = [];
+    if (scatterOn) {
+      const base = new Float32Array(bx * by * 3);
+      for (let c = 0; c < bx * by; c++) { const k = choice[c] * 3; base[c * 3] = cand[k]; base[c * 3 + 1] = cand[k + 1]; base[c * 3 + 2] = cand[k + 2]; }
+      blurLv.push(base);
+      for (let r = 1; r <= 3; r++) blurLv.push(boxBlur(boxBlur(base, bx, by, r), bx, by, r));
+    }
+
     // Relief and simulation per pixel
     const relief = new Float32Array(w * H), sim = new Float32Array(w * H * 3);
     for (let j = 0; j < H; j++) {
@@ -334,13 +384,23 @@
         const tx = Math.min(1, fx - x0), ty = Math.min(1, fy - y0);
         const k00 = choice[y0 * bx + x0] * 3, k10 = choice[y0 * bx + x1] * 3, k01 = choice[y1 * bx + x0] * 3, k11 = choice[y1 * bx + x1] * 3;
         const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
-        const cr = cand[k00] * w00 + cand[k10] * w10 + cand[k01] * w01 + cand[k11] * w11;
-        const cg = cand[k00 + 1] * w00 + cand[k10 + 1] * w10 + cand[k01 + 1] * w01 + cand[k11 + 1] * w11;
-        const cbl = cand[k00 + 2] * w00 + cand[k10 + 2] * w10 + cand[k01 + 2] * w01 + cand[k11 + 2] * w11;
+        let cr = cand[k00] * w00 + cand[k10] * w10 + cand[k01] * w01 + cand[k11] * w11;
+        let cg = cand[k00 + 1] * w00 + cand[k10 + 1] * w10 + cand[k01 + 1] * w01 + cand[k11 + 1] * w11;
+        let cbl = cand[k00 + 2] * w00 + cand[k10 + 2] * w10 + cand[k01 + 2] * w01 + cand[k11 + 2] * w11;
         const zy = zoneY[y0 * bx + x0] * w00 + zoneY[y0 * bx + x1] * w10 + zoneY[y1 * bx + x0] * w01 + zoneY[y1 * bx + x1] * w11;
         let e = (zy - Math.log(Math.max(1e-5, pixY[q]))) * invA;
         if (!(e > 0)) e = 0; else if (e > E) e = E;
         relief[q] = p.tmin + e;
+        if (scatterOn) {
+          // blur radius in cells for this pixel, blended between the precomputed levels 0..3
+          let rho = p.scatter * (p.tmin + e) / p.cell;
+          if (rho > 3) rho = 3;
+          const l0 = rho | 0, l1 = l0 < 3 ? l0 + 1 : 3, f = rho - l0;
+          const A = blurLv[l0], B = blurLv[l1];
+          const o00 = (y0 * bx + x0) * 3, o10 = (y0 * bx + x1) * 3, o01 = (y1 * bx + x0) * 3, o11 = (y1 * bx + x1) * 3;
+          const at = function (L, c) { return L[o00 + c] * w00 + L[o10 + c] * w10 + L[o01 + c] * w01 + L[o11 + c] * w11; };
+          cr = at(A, 0) * (1 - f) + at(B, 0) * f; cg = at(A, 1) * (1 - f) + at(B, 1) * f; cbl = at(A, 2) * (1 - f) + at(B, 2) * f;
+        }
         sim[q * 3] = cr * Math.exp(-aW[0] * e);
         sim[q * 3 + 1] = cg * Math.exp(-aW[1] * e);
         sim[q * 3 + 2] = cbl * Math.exp(-aW[2] * e);
@@ -396,7 +456,7 @@
   }
 
   CL.rate = function (img, sol, ref) {
-    const n = img.w * img.h, cb = Math.cbrt;
+    const n = img.w * img.h, cb = Math.cbrt, tone3 = [0, 0, 0];
     const K = Math.min(1 / sol.contrast, 1 / (ref || 12));
     // Mixed cells are meant to blend: a per-pixel comparison would count the dot pattern itself as error.
     // So with mixing, image and preview are both averaged over about one cell to each side first.
@@ -409,7 +469,8 @@
     let sum = 0;
     for (let q = 0; q < n; q++) {
       const o = q * 3;
-      const tr = K + (1 - K) * data[o], tg = K + (1 - K) * data[o + 1], tb = K + (1 - K) * data[o + 2];
+      CL.tone(K, data[o], data[o + 1], data[o + 2], tone3, 0);
+      const tr = tone3[0], tg = tone3[1], tb = tone3[2];
       const sr = sim[o] > 0 ? sim[o] : 0, sg = sim[o + 1] > 0 ? sim[o + 1] : 0, sb = sim[o + 2] > 0 ? sim[o + 2] : 0;
       const l = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb) - cb(0.4122214708 * sr + 0.5363325363 * sg + 0.0514459929 * sb);
       const m = cb(0.2119034982 * tr + 0.6806995451 * tg + 0.1073969566 * tb) - cb(0.2119034982 * sr + 0.6806995451 * sg + 0.1073969566 * sb);
