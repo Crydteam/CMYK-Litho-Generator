@@ -593,6 +593,17 @@
   }
   // ---------- Slicer settings after the export ----------
   /** What has to be set in the slicer for the current print, as [label, value] rows. */
+  /**
+   * Print settings every export carries as overrides on the object (OrcaSlicer / Bambu Studio keys).
+   * Solid and even: a backlit part shows every irregularity of the infill as a brightness blotch.
+   * No flushing into the part (it would tint the colors), no ironing (it changes the relief thickness),
+   * thin walls on (color cells are only two lines wide), no brim (flat part, would only need trimming).
+   */
+  const SLICER_PRESET = {
+    sparse_infill_density: '100%', wall_loops: 1,
+    internal_solid_infill_pattern: 'monotonic', top_surface_pattern: 'monotonic', bottom_surface_pattern: 'monotonic',
+    flush_into_infill: 0, flush_into_objects: 0, ironing_type: 'no ironing', detect_thin_wall: 1, brim_type: 'no_brim',
+  };
   function printRows(file, list, is3mf) {
     const g = state.g, v = state.v, layers = g.baseLayers + state.sol.zoneLayers + Math.round(g.tmax / g.h);
     const rows = [
@@ -600,6 +611,8 @@
       [t('dlg.layer'), com(g.h) + ' mm'],
       [t('dlg.first'), com(v.first) + ' mm'],
       [t('dlg.infill'), t('dlg.infill.v')],
+      [t('dlg.walls'), '1'],
+      [t('dlg.more'), t('dlg.more.v')],
       [t('dlg.place'), t('dlg.place.v')],
     ];
     if (g.hz < g.h) rows.push([t('dlg.range'), t('dlg.range.v', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) })]);
@@ -617,6 +630,8 @@
       [t('dlg.layer'), com(0.1) + ' mm'],
       [t('dlg.first'), com(0.2) + ' mm'],
       [t('dlg.infill'), t('dlg.infill.v')],
+      [t('dlg.walls'), '1'],
+      [t('dlg.more'), t('dlg.more.v')],
       [t('dlg.place'), t('dlg.place.v')],
       [t('dlg.size'), tdSummary(card)],
     ];
@@ -656,8 +671,8 @@
           const pl = list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris, slot: p.fil.slot }; });
           // Fine color zone: pass along the height range with half the layer height for OrcaSlicer / Bambu Studio
           const fine = !cal && g.hz < g.h ? CL.ranges3mf([{ min: g.base, max: state.zFlat, layer: g.hz }]) : null;
-          // Layer height and 100 % infill travel with the object, so the slicer does not need to be set by hand
-          const settings = { layer_height: cal ? 0.1 : Math.round(g.h * 1000) / 1000, sparse_infill_density: '100%' };
+          // Print settings travel with the object, so the slicer does not need to be set by hand
+          const settings = Object.assign({ layer_height: cal ? 0.1 : Math.round(g.h * 1000) / 1000 }, SLICER_PRESET);
           const files = CL.files3mf(CL.model3mf(pl, stem), CL.config3mf(pl, stem, settings), fine);
           msg.textContent = t('exp.pack');
           for (const f of files) { const c = await deflate(f.data); if (c) f.comp = c; }

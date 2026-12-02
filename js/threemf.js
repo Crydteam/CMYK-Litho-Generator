@@ -45,7 +45,7 @@
 
   /** Part assignment for OrcaSlicer / Bambu Studio: part i → filament slot i+1 */
   // `settings`: print settings stored as overrides on the object, e.g. { layer_height: 0.1,
-  // sparse_infill_density: '100%' }. OrcaSlicer, Bambu Studio and Creality Print apply them to this
+  // sparse_infill_density: '100%', wall_loops: 1 }. OrcaSlicer, Bambu Studio and Creality Print apply them to this
   // object when the file is opened. Only settings that exist per object work here; the first layer
   // height is a global setting in these slicers and cannot be carried this way.
   // A part may carry its own slot number (p.slot); without one the parts are numbered in order.
