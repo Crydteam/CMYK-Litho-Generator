@@ -66,7 +66,7 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, soft }
+   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, soft, mix }
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
    *      m = edge length of a color cell in pixels, n = max. layers of the filament,
    *      soft = smoothing radius of the brightness compensation in cells (default 3, 0 = off)
@@ -171,13 +171,39 @@
       candLab[k * 3 + 1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
       candLab[k * 3 + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
     }
-    for (let b = 0; b < bx * by; b++) {
-      choice[b] = nearest(Math.max(1e-4, tgt[b * 3]), Math.max(1e-4, tgt[b * 3 + 1]), Math.max(1e-4, tgt[b * 3 + 2]));
+    // Mixing by neighboring cells (p.mix, default on): one layer of a strong filament is a big color step,
+    // so in-between tones such as a dark brown are not available as a single combination. The color error
+    // of every cell is therefore passed on to its neighbors (error diffusion); over a few cells the
+    // average matches the target. Only the color part of the error is passed on, the brightness is the
+    // relief's job. The light scatters in the relief above, so the single cells blend.
+    const mix = p.mix !== false && bx * by > 1;
+    const errC = mix ? new Float32Array(bx * by * 3) : null;
+    const lim3 = function (x) { return x > 0.25 ? 0.25 : x < -0.25 ? -0.25 : x; };
+    for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
+      const b = bj * bx + bi;
+      const tr = Math.max(1e-4, tgt[b * 3] + (mix ? errC[b * 3] : 0));
+      const tg = Math.max(1e-4, tgt[b * 3 + 1] + (mix ? errC[b * 3 + 1] : 0));
+      const tb = Math.max(1e-4, tgt[b * 3 + 2] + (mix ? errC[b * 3 + 2] : 0));
+      const k = nearest(tr, tg, tb);
+      choice[b] = k;
+      if (!mix) continue;
+      // what this cell delivers once the relief has matched the brightness as far as it can
+      let e = Math.log(candY[k] / (LR * tr + LG * tg + LB * tb)) * invA;
+      if (!(e > 0)) e = 0; else if (e > E) e = E;
+      let er = tr - cand[k * 3] * Math.exp(-aW[0] * e), eg = tg - cand[k * 3 + 1] * Math.exp(-aW[1] * e), eb = tb - cand[k * 3 + 2] * Math.exp(-aW[2] * e);
+      const eY = LR * er + LG * eg + LB * eb;
+      er = lim3(er - eY); eg = lim3(eg - eY); eb = lim3(eb - eY);
+      const pass = function (x, y, f) {
+        if (x < 0 || x >= bx || y >= by) return;
+        const o = (y * bx + x) * 3;
+        errC[o] += er * f; errC[o + 1] += eg * f; errC[o + 2] += eb * f;
+      };
+      pass(bi + 1, bj, 7 / 16); pass(bi - 1, bj + 1, 3 / 16); pass(bi, bj + 1, 5 / 16); pass(bi + 1, bj + 1, 1 / 16);
     }
 
-    // Match single outlier cells to their neighbors. Every deviating cell otherwise creates a
-    // bump in the relief, because the relief compensates its brightness.
-    {
+    // Without mixing: match single outlier cells to their neighbors, they would only be noise.
+    // (With mixing, deviating cells are the point; the relief is smoothed further down either way.)
+    if (!mix) {
       const src = choice.slice();
       for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
         const c = bj * bx + bi, me = src[c], nb4 = [];
