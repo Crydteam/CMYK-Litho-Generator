@@ -11,6 +11,9 @@
  *           "white", "grey", "black", "cyan", "magenta" or "yellow"
  *   hex     color as #rrggbb
  *   td      transmission distance in mm
+ *   light   optional: color of the light the filament lets through, if it differs from hex.
+ *           Whites get a warm tone by default (CL.WHITE_LIGHT in js/color.js); set this only if
+ *           you have measured your white against a backlight.
  *   note    optional: material, how it was measured, printer, anything special
  *   kit     optional: key of a set in CL.FILAMENT_KITS. Filaments with the same key can be
  *           applied in the tool for all colors with one click.

@@ -193,7 +193,15 @@
   }
 
   // ---------- Automatic settings (simple mode) ----------
-  function fil(v, n) { return { id: n, hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || label(n), slot: v[n + '_slot'] }; }
+  // `light`: what the computation uses as the filament's color in transmitted light. For white that is a
+  // warm tone, not the white the slicer shows (see CL.lightHex).
+  function fil(v, n) {
+    const f = { id: n, hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || label(n), slot: v[n + '_slot'] };
+    // a database entry may bring its own measured light color; it only counts while the entry is still selected
+    const e = dbEntry(v[n + '_db']);
+    f.light = CL.lightHex({ hex: f.hex, light: e && e.light });
+    return f;
+  }
   const SLOT_ORDER = ['white', 'cyan', 'magenta', 'yellow', 'grey', 'black'];
   let slotNow = {}, slotShape = '';
   /**
@@ -244,10 +252,10 @@
     const h = 0.1, zone = v.auto_zone >= 2 ? Math.round(v.auto_zone) : 5, target = 8; // targeted brightness range 1 : 8
     const f = filaments(v, zone);
     const P = { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: h };
-    const a = CL.absorb(f.carrier.hex, f.carrier.td, P.tau, P.k), aW = 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+    const a = CL.absorb(f.carrier.light, f.carrier.td, P.tau, P.k);
     // Relief only as thick as needed: what the color zone already darkens, the relief does not have to do.
     // At least 1.4 mm of headroom: every layer is one brightness step, below that the image gets steppy.
-    let range = Math.log(target * CL.neutralMin(P)) / Math.max(aW, 1e-6);
+    let range = CL.carrierDepth(a, 1 / (target * CL.neutralMin(P)));
     range = Math.round(Math.min(3, Math.max(1.4, range)) / h) * h;
     if (v.auto_range > 0) range = v.auto_range;
     return {
@@ -419,13 +427,13 @@
     // Cover layer: with the same lamp the whole image is darker by what the extra carrier material absorbs.
     // The solver leaves that out (it changes neither colors nor the brightness range), so the preview adds it.
     const dim = view === 'sim' && g.cover > 0
-      ? CL.absorb(state.carrier.hex, state.carrier.td, state.v.tau / 100, state.v.power).map(function (a) { return Math.exp(-a * g.cover); }) : [1, 1, 1];
+      ? CL.absorb(state.carrier.light, state.carrier.td, state.v.tau / 100, state.v.power).map(function (a) { return Math.exp(-a * g.cover); }) : [1, 1, 1];
     if (view === 'sim') frame = sol.frameSim.map(function (x, c) { return to8(x * dim[c]); });
     if (view === 'relief') frame = [0, 0, 0];
     // Without light (estimate): the carrier reflects room light in its own color; the color zone shows
     // through it only as far as light gets down to it and back, i.e. twice through whatever lies on the
     // viewer's side (the relief, or the base when mirrored).
-    const unlit = view === 'unlit', aW = unlit ? CL.absorb(state.carrier.hex, state.carrier.td, state.v.tau / 100, state.v.power) : null;
+    const unlit = view === 'unlit', aW = unlit ? CL.absorb(state.carrier.light, state.carrier.td, state.v.tau / 100, state.v.power) : null;
     const cw = unlit ? CL.hexToLin(state.carrier.hex) : null;
     if (unlit) frame = cw.map(to8);
     const vi = ['cyan', 'magenta', 'yellow'].indexOf(view);
@@ -515,8 +523,8 @@
       fact(t('info.fil'), used.map(function (f) { return '<span class="chip" style="background:' + esc(f.hex) + '"></span>' + f.slot + ' ' + esc(f.name) + ' <small>' + grams(f) + '</small>'; }).join(' '), 'wide');
     if (g.cover > 0) {
       // Brightness in transmitted light according to the computation model: the same absorption as in the solver
-      const a = CL.absorb(state.carrier.hex, state.carrier.td, state.v.tau / 100, state.v.power);
-      const keep = Math.exp(-(0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]) * g.cover);
+      const a = CL.absorb(state.carrier.light, state.carrier.td, state.v.tau / 100, state.v.power);
+      const keep = CL.carrierLum(a, g.cover);
       html += fact(t('info.cover'), t('info.cover.simple', { t: mm2(g.cover), name: esc(state.carrier.name), p: Math.round(keep * 100) }), 'simple-only') +
         fact(t('info.cover'), t('info.cover.v', { t: mm2(g.cover), name: esc(state.carrier.name), side: t(g.coverRelief ? 'side.relief' : 'side.base'), p: Math.round(keep * 100) }), 'wide pro-only');
     }

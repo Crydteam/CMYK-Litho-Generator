@@ -16,6 +16,7 @@ can be saved in the tool itself; new filaments are added by pull request.
 | `name` | Product name and color, as printed on the spool. |
 | `role` | Under which color the filament can be selected: `white`, `grey`, `black`, `cyan`, `magenta` or `yellow`. |
 | `hex` | Color as `#rrggbb`. |
+| `light` | Optional. Color of the light the filament lets through, if it differs from `hex`. Whites get a warm tone by default; set it only if you measured your white against a backlight. |
 | `td` | Transmission distance in mm. |
 | `note` | Optional: material, how the TD value was measured, printer, anything special. |
 | `kit` | Optional: key of a set. If several filaments belong together (a CMYK bundle, for example), they get the same key and can be selected together in the tool. Add new sets at the top of the file under `CL.FILAMENT_KITS` with a display name. At most one filament per `role` in a set. |

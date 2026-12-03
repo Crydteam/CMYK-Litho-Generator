@@ -19,6 +19,11 @@
  * Consequences: white, gray and black attenuate all channels equally (a = -ln(tau) / TD).
  * A cyan with a small TD absorbs red very strongly but still lets blue through.
  * A stack of several filaments is the sum a_c * d.
+ *
+ * White is the exception to "white attenuates all channels equally": a white filament scatters blue
+ * light more than red, so what comes through gets warmer with every millimeter, from cream to orange
+ * brown. A filament can therefore carry a second color, `light`: the color of the light it lets through.
+ * It replaces the filament color in the formula above (CL.lightHex).
  */
 (function crydColor(root) {
   'use strict';
@@ -44,6 +49,41 @@
       CL.srgbToLin(((n >> 8) & 255) / 255),
       CL.srgbToLin((n & 255) / 255),
     ];
+  };
+
+  // Light that a white filament lets through. Fitted to a backlit test print (eSUN PLA+ white, 0.9 to
+  // 2.7 mm of white, photo against an LED panel): with TD 4.9 and color strength 5 this gives 0.70 / 1.12 /
+  // 1.59 per mm for red / green / blue. An earlier print with Bambu Lab white showed the same warm cast.
+  CL.WHITE_LIGHT = '#ffeedc';
+  /**
+   * Color that goes into the absorption model for a filament { hex, light }: its own `light` if it has
+   * one, CL.WHITE_LIGHT for a white (bright and without a color cast), else the filament color.
+   */
+  CL.lightHex = function (f) {
+    if (f.light) return f.light;
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(f.hex).trim());
+    if (!m) return f.hex;
+    const n = parseInt(m[1], 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    const lo = Math.min(r, g, b), hi = Math.max(r, g, b);
+    return lo >= 216 && hi - lo <= 12 ? CL.WHITE_LIGHT : f.hex;
+  };
+
+  /** Brightness left behind d mm of a material with absorption a = [R,G,B] per mm. */
+  CL.carrierLum = function (a, d) {
+    return CL.LUM[0] * Math.exp(-a[0] * d) + CL.LUM[1] * Math.exp(-a[1] * d) + CL.LUM[2] * Math.exp(-a[2] * d);
+  };
+  /**
+   * Thickness in mm at which the brightness has dropped to Y (0 for Y >= 1). The inverse of CL.carrierLum.
+   * For a material that tints the light this is more than -ln(Y) / mean absorption: the channel that
+   * passes best keeps the brightness up.
+   */
+  CL.carrierDepth = function (a, Y) {
+    if (!(Y < 1)) return 0;
+    const y = Math.max(Y, 1e-9), aMin = Math.min(a[0], a[1], a[2]);
+    if (!(aMin > 1e-9)) return 0;
+    let lo = 0, hi = -Math.log(y) / aMin;
+    for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (CL.carrierLum(a, mid) > y) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
   };
 
   /** Absorption per mm for [R,G,B]. */
