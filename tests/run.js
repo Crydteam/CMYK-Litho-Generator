@@ -224,14 +224,14 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutra
   const combos = (s) => { const set = new Set(); for (let i = 0; i < s.bx * s.by; i++) set.add(s.counts.map(c => c[i]).join('/')); return set.size; };
   const T = [0.5, 0.3, 0.2], PM = Object.assign({}, P, { m: 1 });
   const imgM = { w: wM, h: hM, data: flat(T) };
-  const on = CL.solve(imgM, PM), off = CL.solve(imgM, Object.assign({}, PM, { mix: false }));
-  ok(on.mix === true && off.mix === false, 'Mixing: on by default, mix:false turns it off');
+  const on = CL.solve(imgM, Object.assign({}, PM, { mix: true })), off = CL.solve(imgM, PM);
+  ok(on.mix === true && off.mix === false, 'Mixing: off by default, mix:true turns it on');
   ok(combos(off) === 1 && combos(on) > 1, 'Mixing: one combination on a flat area without it, alternating cells with it');
   ok(meanDev(on, T) < 0.01 && meanDev(on, T) < meanDev(off, T) / 3, 'Mixing: flat in-between tone averages to the target (' + meanDev(on, T).toFixed(4) + ' vs ' + meanDev(off, T).toFixed(4) + ' without)');
   ok(CL.rate(imgM, on, 12) < CL.rate(imgM, off, 12), 'Mixing: rated better than without on a flat in-between tone (' + CL.rate(imgM, on, 12).toFixed(4) + ' vs ' + CL.rate(imgM, off, 12).toFixed(4) + ')');
   // dark brown at cell size 4: the cells must not alternate between light and dense combinations
   const TB = [0.25, 0.12, 0.05], imgB = { w: 96, h: 96, data: (() => { const d = new Float32Array(96 * 96 * 3); for (let i = 0; i < 96 * 96; i++) { d[i * 3] = TB[0]; d[i * 3 + 1] = TB[1]; d[i * 3 + 2] = TB[2]; } return d; })() };
-  const sb = CL.solve(imgB, Object.assign({}, P, { m: 4 }));
+  const sb = CL.solve(imgB, Object.assign({}, P, { m: 4, mix: true }));
   let lo = Infinity, hi = 0;
   for (let j = 24; j < 72; j++) for (let i = 24; i < 72; i++) { const y = lumOf(sb, j * 96 + i); if (y < lo) lo = y; if (y > hi) hi = y; }
   ok(hi / lo < 1.25, 'Mixing: no brightness ripple on a flat dark brown (brightest / darkest = ' + (hi / lo).toFixed(2) + ')');
@@ -249,7 +249,7 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutra
 {
   const wS = 48, hS = 48, dS = new Float32Array(wS * hS * 3);
   for (let i = 0; i < wS * hS; i++) { dS[i * 3] = 0.25; dS[i * 3 + 1] = 0.12; dS[i * 3 + 2] = 0.05; }
-  const PS = Object.assign({}, P, { m: 2 });
+  const PS = Object.assign({}, P, { m: 2, mix: true });
   const plain = CL.solve({ w: wS, h: hS, data: dS }, PS), sc = CL.solve({ w: wS, h: hS, data: dS }, Object.assign({}, PS, { scatter: 0.5, cell: 0.75 }));
   const spread = (s) => { let lo = Infinity, hi = 0; for (let j = 12; j < 36; j++) for (let i = 12; i < 36; i++) { const q = (j * wS + i) * 3, m = Math.max(s.sim[q], s.sim[q + 1], s.sim[q + 2]) - Math.min(s.sim[q], s.sim[q + 1], s.sim[q + 2]); if (m < lo) lo = m; if (m > hi) hi = m; } return hi - lo; };
   const again = CL.solve({ w: wS, h: hS, data: dS }, Object.assign({}, PS, { scatter: 0.5, cell: 0.75 }));
@@ -277,6 +277,46 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutra
   ok(black.every(v => Math.abs(v - K) < 1e-6) && white.every(v => Math.abs(v - 1) < 1e-6) && t.every(v => Math.abs(v - (K + (1 - K) * 0.4)) < 1e-6), 'Tone: black, white and gray as before');
   CL.tone(K, 1, 0, 0, t, 0);
   ok(Math.max.apply(null, t) <= 1 + 1e-9 && t[0] > t[1] * 5, 'Tone: a saturated color stays within range');
+}
+
+// Without mixing: small islands merge into their surroundings, large areas stay, colorful targets keep their color
+{
+  const wI = 40, hI = 40, dI = new Float32Array(wI * hI * 3);
+  const put = (x0, y0, x1, y1, c) => { for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) { const q = (j * wI + i) * 3; dI[q] = c[0]; dI[q + 1] = c[1]; dI[q + 2] = c[2]; } };
+  put(0, 0, wI, hI, [0.9, 0.9, 0.9]);
+  put(5, 5, 7, 6, [0.9, 0.1, 0.1]);      // 2 cells: below the island size
+  put(20, 20, 30, 30, [0.9, 0.1, 0.1]);  // 100 cells: stays
+  const PI = Object.assign({}, P, { m: 1 }), si = CL.solve({ w: wI, h: hI, data: dI }, PI);
+  const key = (s, i, j) => s.counts.map(c => c[j * s.bx + i]).join('/');
+  ok(key(si, 5, 5) === key(si, 1, 1) && key(si, 6, 5) === key(si, 1, 1), 'Islands: a patch of 2 cells takes the combination around it');
+  ok(key(si, 25, 25) !== key(si, 1, 1), 'Islands: a large patch keeps its own combination');
+  const raw = CL.solve({ w: wI, h: hI, data: dI }, Object.assign({}, PI, { island: 1 }));
+  ok(key(raw, 5, 5) !== key(raw, 1, 1), 'Islands: island: 1 keeps every cell as chosen');
+  // a muted brown between "no color" and "one layer": the color is kept rather than dropped
+  const flatOf = (c) => { const d = new Float32Array(16 * 16 * 3); for (let i = 0; i < 256; i++) { d[i * 3] = c[0]; d[i * 3 + 1] = c[1]; d[i * 3 + 2] = c[2]; } return { w: 16, h: 16, data: d }; };
+  const layers = (s) => s.counts.reduce((a, c) => a + c[0], 0), lin = (v) => CL.srgbToLin(v / 255);
+  const tan = flatOf([0.55, 0.45, 0.40]);
+  for (const exact of [false, true]) {
+    const withKeep = CL.solve(tan, Object.assign({}, PI, { exact })), noKeep = CL.solve(tan, Object.assign({}, PI, { exact, chromaKeep: 0 }));
+    ok(layers(withKeep) > layers(noKeep) && layers(noKeep) === 0, 'Color kept' + (exact ? ' (exact path)' : '') + ': a muted tone gets color layers (' + key(withKeep, 0, 0) + ', ' + key(noKeep, 0, 0) + ' without the preference)');
+  }
+  // the preference must not tint what is almost neutral, and must not add color in another hue
+  const gray = CL.solve(flatOf([lin(0x8a), lin(0x8d), lin(0x92)]), PI);
+  ok(layers(gray) === 0, 'Color kept: a slightly tinted gray stays without color (' + key(gray, 0, 0) + ')');
+  const skin = CL.solve(flatOf([lin(0xf5), lin(0xd6), lin(0xc3)]), PI);
+  ok(key(skin, 0, 0) !== '0/0/1', 'Color kept: a pale skin tone does not get a lone yellow layer (' + key(skin, 0, 0) + ')');
+  // speckle: a checkerboard of two combinations must not survive as single cells
+  const dC = new Float32Array(wI * hI * 3);
+  for (let j = 0; j < hI; j++) for (let i = 0; i < wI; i++) { const q = (j * wI + i) * 3, red = (i + j) % 2; dC[q] = 0.9; dC[q + 1] = red ? 0.1 : 0.9; dC[q + 2] = red ? 0.1 : 0.9; }
+  const sc2 = CL.solve({ w: wI, h: hI, data: dC }, PI), seen = new Int32Array(wI * hI).fill(-1);
+  let small = 0;
+  for (let c0 = 0; c0 < wI * hI; c0++) {
+    if (seen[c0] >= 0) continue;
+    const list = [c0], me = key(sc2, c0 % wI, (c0 / wI) | 0); seen[c0] = c0;
+    for (let q = 0; q < list.length; q++) { const c = list[q], ci = c % wI, cj = (c / wI) | 0; for (const d of [ci > 0 ? c - 1 : -1, ci < wI - 1 ? c + 1 : -1, cj > 0 ? c - wI : -1, cj < hI - 1 ? c + wI : -1]) if (d >= 0 && seen[d] < 0 && key(sc2, d % wI, (d / wI) | 0) === me) { seen[d] = c0; list.push(d); } }
+    if (list.length < 4) small++;
+  }
+  ok(small === 0, 'Islands: a checkerboard of single cells does not survive (' + small + ' patches below 4 cells left)');
 }
 
 const stl = CL.stl(meshes.cyan);

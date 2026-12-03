@@ -37,9 +37,12 @@
 
   // Fine color zone: half the layer height, more layers allowed in return
   const ZONE_MAX = 10, ZONE_MAX_FINE = 14;
+  // Thinnest layer a common 0.4 mm nozzle profile prints. The fine color zone never goes below it.
+  const MIN_LAYER = 0.08;
   // Preview only: how far the relief spreads light sideways, as a share of its thickness (estimate, not measured).
   // Not applied when the smooth side faces the viewer (mirrored), because the color zone is then in front.
-  const SCATTER = 0.5;
+  // 0.2: a test print still showed single 0.75 mm cells under 2 mm of relief, so the blur is well below one cell there.
+  const SCATTER = 0.2;
   const inputs = Array.prototype.slice.call(document.querySelectorAll('[data-p]'));
   let source = null, view = 'sim', state = null, timer = 0;
 
@@ -275,7 +278,7 @@
     const tmax = Math.max(tmin + h, Math.round(v.tmax / h) * h + coverRelief);
     return {
       X: X, Y: ih + 2 * F, F: F, iw: iw, ih: ih, res: res, warn: warn,
-      m: Math.max(1, Math.round(v.cell / res)), h: h, hz: v.fine ? h / 2 : h, zone: Math.max(1, Math.round(v.zone)),
+      m: Math.max(1, Math.round(v.cell / res)), h: h, hz: v.fine ? Math.min(h, Math.max(h / 2, MIN_LAYER)) : h, zone: Math.max(1, Math.round(v.zone)),
       base: v.first + (Math.round(v.baseLayers) - 1) * h + coverBase, baseLayers: Math.round(v.baseLayers) + Math.round(coverBase / h),
       cover: cover, coverRelief: coverRelief,
       tmin: tmin, tmax: tmax,
