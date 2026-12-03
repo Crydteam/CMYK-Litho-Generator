@@ -94,7 +94,7 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell }
+   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep }
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
    *      m = edge length of a color cell in pixels, n = max. layers of the filament,
    *      soft = smoothing radius of the brightness compensation in cells (default 3, 0 = off)
@@ -148,6 +148,21 @@
       const tL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
       const tA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
       const tB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+      // Colorfulness of the target. A combination that is less colorful than the target costs extra
+      // (CHROMA_KEEP): with strong filaments one layer is a big step, and where a muted color lies between
+      // "no color" and "one layer" the plain distance flips between the two from cell to cell. That leaves
+      // gray islands in a colored area. Losing color reads as a fault, a bit too much color does not.
+      // Two limits keep this from doing harm: color only counts as kept in the target's own hue (within
+      // 45 degrees), so a pale skin tone does not get a yellow layer just for being colorful; and the
+      // preference fades out for almost neutral targets (below KEEP_FROM), so a slightly tinted gray stays gray.
+      const tC = Math.sqrt(tA * tA + tB * tB);
+      const keepW = tC >= KEEP_FROM ? CHROMA_KEEP : CHROMA_KEEP * (tC / KEEP_FROM) * (tC / KEEP_FROM);
+      const keep = function (dA, dB) {
+        if (!(keepW > 0)) return 0;
+        const par = ((tA + dA) * tA + (tB + dB) * tB) / tC, perp = Math.abs(dA * tB - dB * tA) / tC;
+        const loss = tC - (par > perp ? par : 0);
+        return loss > 0 ? keepW * loss * loss : 0;
+      };
       let best = 0, bestCost = Infinity;
       let lim = Infinity;
       if (eFix !== undefined && neutral) {
@@ -155,7 +170,7 @@
         const c = cb(Math.exp(-aWY * eFix));
         for (let k = 0; k < nc; k++) {
           const dL = c * candLab[k * 3] - tL, dA = c * candLab[k * 3 + 1] - tA, dB = c * candLab[k * 3 + 2] - tB;
-          let cost = dL * dL + dA * dA + dB * dB;
+          let cost = dL * dL + dA * dA + dB * dB + keep(dA, dB);
           if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
           if (cost < bestCost) { bestCost = cost; best = k; }
         }
@@ -173,7 +188,7 @@
           if (sc > 1) sc = 1; else if (sc < sMin) sc = sMin;
           const c = cb(sc);
           const dL = c * candLab[k * 3] - tL, dA = c * candLab[k * 3 + 1] - tA, dB = c * candLab[k * 3 + 2] - tB;
-          let cost = dL * dL + dA * dA + dB * dB;
+          let cost = dL * dL + dA * dA + dB * dB + keep(dA, dB);
           if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
           pre[k] = cost;
           if (cost < min) min = cost;
@@ -195,7 +210,7 @@
         const dA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s - tA;
         const dB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s - tB;
         const d = dL * dL + dA * dA + dB * dB;
-        let cost = d;
+        let cost = d + keep(dA, dB);
         if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
         if (cost < bestCost) { bestCost = cost; best = k; }
       }
@@ -207,6 +222,7 @@
     // darkens least with key filaments: the relief does the work, key layers only add what it cannot reach.
     // The weight is far below a visible color difference, so it only decides between equal matches.
     const KEYPREF = 0.002, candKey = C.candKey, hasKey = C.hasKey;
+    const CHROMA_KEEP = p.chromaKeep >= 0 ? p.chromaKeep : 2, KEEP_FROM = 0.03;
     for (let k = 0; k < nc; k++) {
       const r = cand[k * 3], g = cand[k * 3 + 1], bl = cand[k * 3 + 2];
       const l = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
@@ -216,7 +232,7 @@
       candLab[k * 3 + 1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
       candLab[k * 3 + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
     }
-    // Mixing by neighboring cells (p.mix, default on): one layer of a strong filament is a big color step,
+    // Mixing by neighboring cells (p.mix: true; off by default): one layer of a strong filament is a big color step,
     // so in-between tones such as a dark brown are not available as a single combination. The error of
     // every cell is therefore passed on to its neighbors (error diffusion); over a few cells the average
     // matches the target. The light scatters in the relief above, so the single cells blend.
@@ -230,8 +246,11 @@
     // cell therefore mixes only as far as the relief over it is thick enough: fully from a blur radius of
     // one cell (MIX_FULL), not at all under a thin relief, where single cells would stay visible as dots.
     // Without scatter (smooth side faces the viewer) nothing blurs, so nothing is mixed.
+    //
+    // Off by default: a test print (100 mm, 0.4 mm nozzle, 0.75 mm cells) showed the mixed cells as
+    // speckle even under 2 mm of relief. The relief blurs them far less than assumed here.
     const scatterOn = p.scatter > 0 && p.cell > 0, MIX_FULL = 1;
-    const mix = p.mix !== false && bx * by > 1 && (scatterOn || p.scatter === undefined);
+    const mix = p.mix === true && bx * by > 1 && (scatterOn || p.scatter === undefined);
     const errC = mix ? new Float32Array(bx * by * 3) : null;
     const lim3 = function (x) { return x > 0.25 ? 0.25 : x < -0.25 ? -0.25 : x; };
     for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
@@ -256,24 +275,49 @@
       pass(bi + 1, bj, 7 / 16); pass(bi - 1, bj + 1, 3 / 16); pass(bi, bj + 1, 5 / 16); pass(bi + 1, bj + 1, 1 / 16);
     }
 
-    // Without mixing: match single outlier cells to their neighbors, they would only be noise.
-    // (With mixing, deviating cells are the point; the relief is smoothed further down either way.)
+    // Without mixing: merge small islands into their surroundings. A patch of fewer than ISLAND cells with
+    // its own combination is below what prints cleanly (a few nozzle widths, with a filament change for
+    // each) and shows as speckle; its color detail is lost, the brightness detail stays in the relief.
+    // Each small island takes the combination it shares the longest border with, one after another and
+    // smallest first, so a cluster of tiny ones merges step by step instead of just swapping places.
     if (!mix) {
-      const src = choice.slice();
-      for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
-        const c = bj * bx + bi, me = src[c], nb4 = [];
-        if (bi > 0) nb4.push(src[c - 1]);
-        if (bi < bx - 1) nb4.push(src[c + 1]);
-        if (bj > 0) nb4.push(src[c - bx]);
-        if (bj < by - 1) nb4.push(src[c + bx]);
-        if (nb4.indexOf(me) >= 0) continue;
-        let bestN = me, bestC = 1;
-        for (let a = 0; a < nb4.length; a++) {
-          let n = 0;
-          for (let q = 0; q < nb4.length; q++) if (nb4[q] === nb4[a]) n++;
-          if (n > bestC) { bestC = n; bestN = nb4[a]; }
+      const ISLAND = p.island >= 1 ? Math.round(p.island) : 4, N = bx * by;
+      const around = function (c, fn) {
+        const ci = c % bx, cj = (c / bx) | 0;
+        if (ci > 0) fn(c - 1);
+        if (ci < bx - 1) fn(c + 1);
+        if (cj > 0) fn(c - bx);
+        if (cj < by - 1) fn(c + bx);
+      };
+      // Every round that changes anything lowers the number of patches, so this ends; 32 is a safety cap.
+      for (let round = 0; round < 32; round++) {
+        const comp = new Int32Array(N).fill(-1), sizes = [], cells = [];
+        for (let c0 = 0; c0 < N; c0++) {
+          if (comp[c0] >= 0) continue;
+          const id = sizes.length, me = choice[c0], list = [c0];
+          comp[c0] = id;
+          for (let q = 0; q < list.length; q++) around(list[q], function (d) { if (comp[d] < 0 && choice[d] === me) { comp[d] = id; list.push(d); } });
+          sizes.push(list.length); cells.push(list.length < ISLAND ? list : null);
         }
-        choice[c] = bestN;
+        const order = [];
+        for (let id = 0; id < sizes.length; id++) if (sizes[id] < ISLAND) order.push(id);
+        order.sort(function (x, y) { return sizes[x] - sizes[y] || x - y; });
+        const grown = new Uint8Array(sizes.length);
+        let changed = false;
+        for (let o = 0; o < order.length; o++) {
+          const id = order[o], list = cells[id];
+          if (grown[id]) continue; // a neighbor merged into it this round: measure it again next round
+          const m = new Map();
+          for (let q = 0; q < list.length; q++) around(list[q], function (d) { if (comp[d] !== id) m.set(choice[d], (m.get(choice[d]) || 0) + 1); });
+          let best = -1, len = 0;
+          m.forEach(function (v, k) { if (v > len || (v === len && k < best)) { len = v; best = k; } });
+          if (best < 0) continue; // the whole image is one combination
+          // each merge takes effect at once, so later islands of this round see their new neighbors
+          for (let q = 0; q < list.length; q++) choice[list[q]] = best;
+          for (let q = 0; q < list.length; q++) around(list[q], function (d) { if (choice[d] === best) grown[comp[d]] = 1; });
+          grown[id] = 1; changed = true;
+        }
+        if (!changed) break;
       }
     }
 
