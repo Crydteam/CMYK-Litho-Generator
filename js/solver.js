@@ -44,11 +44,59 @@
     out[o] = tr; out[o + 1] = tg; out[o + 2] = tb;
   };
 
+  /**
+   * Gray scale of a carrier that lets colored light through (white: warm, see CL.WHITE_LIGHT).
+   *
+   * Such a carrier cannot show a neutral gray by thickness alone: the thicker, the warmer. Canceling
+   * that with the opposite color does not work in practice, one layer of cyan is far too strong for it
+   * and turns a gray wall teal. So the grays of the image are aimed at the carrier's own tone at that
+   * brightness instead (the print then looks like the image in the carrier's light, as a plain white
+   * lithophane does), and only real colors are corrected for what the carrier adds. In between it
+   * fades with the colorfulness of the target (ADAPT_C: Oklab chroma at which half of it is left).
+   *
+   * Returns a function that shifts a tone-mapped color [r,g,b] at out[o..o+2] in place and keeps its
+   * brightness, or null for a color-neutral carrier. E = relief range in mm.
+   */
+  const ADAPT_C = 0.03;
+  function carrierTone(aW, E) {
+    const aY = LR * aW[0] + LG * aW[1] + LB * aW[2];
+    if (!(aY > 0) || (Math.abs(aW[0] - aW[1]) <= 1e-6 * aY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aY)) return null;
+    // per brightness step: the color of pure carrier of that brightness, as factors around brightness 1
+    const STEPS = 256, tab = new Float64Array(STEPS * 3);
+    const lum = function (e) { return LR * Math.exp(-aW[0] * e) + LG * Math.exp(-aW[1] * e) + LB * Math.exp(-aW[2] * e); };
+    for (let i = 0; i < STEPS; i++) {
+      const Y = (i + 0.5) / STEPS;
+      let lo = 0, hi = E;
+      if (lum(E) >= Y) lo = E; // darker than the thickest relief: the color zone darkens, the carrier adds no more
+      else for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (lum(mid) > Y) lo = mid; else hi = mid; }
+      const y = lum(lo);
+      for (let c = 0; c < 3; c++) tab[i * 3 + c] = Math.exp(-aW[c] * lo) / y;
+    }
+    return function (out, o) {
+      const r = out[o], g = out[o + 1], b = out[o + 2], Y = LR * r + LG * g + LB * b;
+      if (!(Y > 1e-6)) return;
+      const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+      const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+      const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+      const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+      const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+      const w = 1 / (1 + (A * A + B * B) / (ADAPT_C * ADAPT_C));
+      if (w < 0.01) return;
+      const i = Math.min(STEPS - 1, (Y * STEPS) | 0) * 3;
+      let tr = r * Math.pow(tab[i], w), tg = g * Math.pow(tab[i + 1], w), tb = b * Math.pow(tab[i + 2], w);
+      const f = Y / (LR * tr + LG * tg + LB * tb);
+      tr *= f; tg *= f; tb *= f;
+      const mx = tr > tg ? (tr > tb ? tr : tb) : (tg > tb ? tg : tb);
+      if (mx > 1) { tr /= mx; tg /= mx; tb /= mx; }
+      out[o] = tr; out[o + 1] = tg; out[o + 2] = tb;
+    };
+  }
+
   /** All allowed layer combinations and their color relative to the pure carrier stack. */
   function candidates(p) {
-    const aW = CL.absorb(p.carrier.hex, p.carrier.td, p.tau, p.k);
+    const aW = CL.absorb(p.carrier.light || p.carrier.hex, p.carrier.td, p.tau, p.k);
     const nb = p.bands.length;
-    const aF = p.bands.map(function (f) { return CL.absorb(f.hex, f.td, p.tau, p.k); });
+    const aF = p.bands.map(function (f) { return CL.absorb(f.light || f.hex, f.td, p.tau, p.k); });
     const zone = p.zone > 0 ? Math.round(p.zone) : 0;
     const radix = p.bands.map(function (b) { return (zone ? Math.min(b.n, zone) : b.n) + 1; });
     let total = 1;
@@ -65,6 +113,8 @@
     // candKey: darkening by the key filaments alone, as log(brightness without them / brightness with them)
     const candKey = new Float32Array(nc), isKey = p.bands.map(function (b) { return !!b.key; });
     let neutralMin = 1; // darkest approximately neutral combination
+    const aMean = LR * aW[0] + LG * aW[1] + LB * aW[2];
+    const tinted = Math.abs(aW[0] - aW[1]) > 1e-6 * aMean || Math.abs(aW[0] - aW[2]) > 1e-6 * aMean;
     for (let k = 0; k < nc; k++) {
       let s0 = 0, s1 = 0, s2 = 0, c0 = 0, c1 = 0, c2 = 0, keyed = false;
       for (let b = 0; b < nb; b++) {
@@ -81,7 +131,20 @@
       const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
       const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
       const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
-      if (A * A + B * B < 0.03 * 0.03 && candY[k] < neutralMin) neutralMin = candY[k];
+      // Neutral = the tone a gray target gets: pure carrier of the same brightness (carrierTone). For a
+      // color-neutral carrier that is chroma 0. Key filaments alone always count, they are what grays are made of.
+      let A0 = 0, B0 = 0;
+      if (tinted && candY[k] < 1) {
+        const e = CL.carrierDepth(aW, candY[k]);
+        const r0 = Math.exp(-aW[0] * e), g0 = Math.exp(-aW[1] * e), b0 = Math.exp(-aW[2] * e);
+        const l0 = Math.cbrt(0.4122214708 * r0 + 0.5363325363 * g0 + 0.0514459929 * b0);
+        const m0 = Math.cbrt(0.2119034982 * r0 + 0.6806995451 * g0 + 0.1073969566 * b0);
+        const q0 = Math.cbrt(0.0883024619 * r0 + 0.2817188376 * g0 + 0.6299787005 * b0);
+        A0 = 1.9779984951 * l0 - 2.4285922050 * m0 + 0.4505937099 * q0;
+        B0 = 0.0259040371 * l0 + 0.7827717662 * m0 - 0.8086757660 * q0;
+      }
+      const keyOnly = keyed && c0 === 0 && c1 === 0 && c2 === 0;
+      if ((keyOnly || (A - A0) * (A - A0) + (B - B0) * (B - B0) < 0.03 * 0.03) && candY[k] < neutralMin) neutralMin = candY[k];
     }
     // The color zone may at most quadruple the tonal range. Very dense filaments
     // (tiny TD) would otherwise stretch the whole image to a range that only they reach.
@@ -94,7 +157,8 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td}, bands:[{hex,td,n}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep }
+   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt }
+   *      light = color of the light a filament lets through, if it differs from its own color (white),
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
    *      m = edge length of a color cell in pixels, n = max. layers of the filament,
    *      soft = smoothing radius of the brightness compensation in cells (default 3, 0 = off)
@@ -106,18 +170,39 @@
     const invA = aWY > 1e-9 ? 1 / aWY : 0;
     const E = Math.max(0, p.tmax - p.tmin);
     // darkest reachable neutral relative to the brightest: thickest relief + darkest neutral color zone
-    const K = Math.exp(-aWY * E) * C.neutralMin;
+    const K = CL.carrierLum(aW, E) * C.neutralMin;
+    // Relief thickness for a darkening D = -ln(brightness factor). A color-neutral carrier: D / absorption.
+    // A carrier that tints the light gets darker more slowly than its mean absorption says (the channel
+    // that passes best keeps the brightness up), so its curve is inverted from a table. Exact for cells
+    // without color layers, close for the others. Outside 0..E it continues straight; callers clamp.
+    const flatCarrier = Math.abs(aW[0] - aW[1]) <= 1e-6 * aWY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aWY;
+    let eOf = function (D) { return D * invA; };
+    if (!flatCarrier && E > 0) {
+      const TS = 512, dTab = new Float64Array(TS + 1);
+      for (let i = 0; i <= TS; i++) dTab[i] = -Math.log(CL.carrierLum(aW, E * i / TS));
+      const dMax = dTab[TS], endSlope = (E / TS) / (dTab[TS] - dTab[TS - 1]);
+      eOf = function (D) {
+        if (!(D > 0)) return D * invA;
+        if (D >= dMax) return E + (D - dMax) * endSlope;
+        let lo = 0, hi = TS;
+        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (dTab[mid] <= D) lo = mid; else hi = mid; }
+        return (lo + (D - dTab[lo]) / (dTab[hi] - dTab[lo])) * E / TS;
+      };
+    }
 
     // Target values: compress the tonal range to what is printable, then average per color cell
     const mB = Math.max(1, p.m | 0);
     const bx = Math.ceil(w / mB), by = Math.ceil(H / mB);
     const tgt = new Float32Array(bx * by * 3), cnt = new Uint32Array(bx * by);
     const pixY = new Float32Array(w * H), tone3 = [0, 0, 0];
+    // p.adapt: false = aim at the image colors as they are, also with a carrier that tints the light
+    const adapt = p.adapt === false ? null : carrierTone(aW, E);
     for (let j = 0; j < H; j++) {
       const bj = (j / mB) | 0;
       for (let i = 0; i < w; i++) {
         const q = (j * w + i) * 3, b = bj * bx + ((i / mB) | 0);
         CL.tone(K, data[q], data[q + 1], data[q + 2], tone3, 0);
+        if (adapt) adapt(tone3, 0);
         const r = tone3[0], g = tone3[1], bl = tone3[2];
         tgt[b * 3] += r; tgt[b * 3 + 1] += g; tgt[b * 3 + 2] += bl; cnt[b]++;
         pixY[j * w + i] = LR * r + LG * g + LB * bl;
@@ -133,7 +218,7 @@
     // Carrier color-neutral (all channels attenuated equally)? Then the fast path in nearest() applies.
     // p.exact forces the general path (for the comparison test).
     const neutral = !p.exact && Math.abs(aW[0] - aW[1]) <= 1e-6 * aWY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aWY;
-    const sMin = Math.exp(-aWY * E), candLab = new Float64Array(nc * 3), pre = new Float64Array(nc);
+    const sMin = CL.carrierLum(aW, E), candLab = new Float64Array(nc * 3), pre = new Float64Array(nc);
     /**
      * Nearest combination to a target color. Without eFix every combination is rated at the relief
      * thickness that would match its brightness (brightness is free). With eFix (extra relief in mm)
@@ -198,7 +283,7 @@
       for (let k = 0; k < nc; k++) {
         if (eFix === undefined && pre[k] > lim) continue;
         // Choose the relief thickness so that the brightness is right (or take the given one)
-        let e = eFix !== undefined ? eFix : Math.log(candY[k] / Yt) * invA;
+        let e = eFix !== undefined ? eFix : eOf(Math.log(candY[k] / Yt));
         if (!(e > 0)) e = 0; else if (e > E) e = E;
         const r = cand[k * 3] * Math.exp(-aW[0] * e);
         const g = cand[k * 3 + 1] * Math.exp(-aW[1] * e);
@@ -259,7 +344,7 @@
       const k0 = nearest(r0, g0, b0); // the choice without mixing
       if (!mix) { choice[b] = k0; continue; }
       // relief this neighborhood gets: the one that matches the unmixed choice
-      let e = Math.log(candY[k0] / (LR * r0 + LG * g0 + LB * b0)) * invA;
+      let e = eOf(Math.log(candY[k0] / (LR * r0 + LG * g0 + LB * b0)));
       if (!(e > 0)) e = 0; else if (e > E) e = E;
       // share of mixing this cell takes part in: 0 under a thin relief, 1 where the relief blurs a whole cell
       const wm = scatterOn ? Math.min(1, p.scatter * (p.tmin + e) / p.cell / MIX_FULL) : 1;
@@ -432,7 +517,7 @@
         let cg = cand[k00 + 1] * w00 + cand[k10 + 1] * w10 + cand[k01 + 1] * w01 + cand[k11 + 1] * w11;
         let cbl = cand[k00 + 2] * w00 + cand[k10 + 2] * w10 + cand[k01 + 2] * w01 + cand[k11 + 2] * w11;
         const zy = zoneY[y0 * bx + x0] * w00 + zoneY[y0 * bx + x1] * w10 + zoneY[y1 * bx + x0] * w01 + zoneY[y1 * bx + x1] * w11;
-        let e = (zy - Math.log(Math.max(1e-5, pixY[q]))) * invA;
+        let e = eOf(zy - Math.log(Math.max(1e-5, pixY[q])));
         if (!(e > 0)) e = 0; else if (e > E) e = E;
         relief[q] = p.tmin + e;
         if (scatterOn) {
@@ -452,7 +537,7 @@
     }
     return {
       w: w, h: H, bx: bx, by: by, m: mB, mix: mix, counts: counts, lo: lo, hi: hi, zoneLayers: zoneLayers,
-      relief: relief, sim: sim, contrast: 1 / K,
+      relief: relief, sim: sim, contrast: 1 / K, tone: adapt ? { aW: aW, E: E } : null,
       frameSim: [Math.exp(-aW[0] * E), Math.exp(-aW[1] * E), Math.exp(-aW[2] * E)],
     };
   };
@@ -510,10 +595,13 @@
       if (!img.blur || img.blur.r !== r) img.blur = { r: r, data: boxBlur(img.data, img.w, img.h, r) };
       data = img.blur.data; sim = boxBlur(sol.sim, img.w, img.h, r);
     }
+    // the same targets the solver aimed at: grays in the carrier's tone (carrierTone)
+    const adapt = sol.tone ? carrierTone(sol.tone.aW, sol.tone.E) : null;
     let sum = 0;
     for (let q = 0; q < n; q++) {
       const o = q * 3;
       CL.tone(K, data[o], data[o + 1], data[o + 2], tone3, 0);
+      if (adapt) adapt(tone3, 0);
       const tr = tone3[0], tg = tone3[1], tb = tone3[2];
       const sr = sim[o] > 0 ? sim[o] : 0, sg = sim[o + 1] > 0 ? sim[o + 1] : 0, sb = sim[o + 2] > 0 ? sim[o + 2] : 0;
       const l = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb) - cb(0.4122214708 * sr + 0.5363325363 * sg + 0.0514459929 * sb);

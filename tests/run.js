@@ -81,6 +81,64 @@ ok(light.counts.every(c => c[0] === 0), 'light target -> no key band');
 ok(dark.contrast > sol.contrast * 2, 'Key bands extend the brightness range (1:' + dark.contrast.toFixed(0) + ' instead of 1:' + sol.contrast.toFixed(1) + ')');
 ok(CL.absorb('#000000', 0.6, 0.05, 3).every((a, i, arr) => Math.abs(a - arr[0]) < 1e-9), 'Black acts neutral');
 
+// White lets warm light through: more red than green than blue, and still TD-correct in brightness
+{
+  ok(CL.lightHex({ hex: '#ffffff' }) === CL.WHITE_LIGHT && CL.lightHex({ hex: '#f4f4f4' }) === CL.WHITE_LIGHT, 'White light: a white filament gets the warm light color');
+  ok(CL.lightHex({ hex: '#808080' }) === '#808080' && CL.lightHex({ hex: '#000000' }) === '#000000' && CL.lightHex({ hex: '#fff014' }) === '#fff014' && CL.lightHex({ hex: '#00a3ff' }) === '#00a3ff',
+    'White light: gray, black and colors keep their own color');
+  ok(CL.lightHex({ hex: '#ffffff', light: '#fff8f0' }) === '#fff8f0', 'White light: a filament can bring its own light color');
+  const a = CL.absorb(CL.WHITE_LIGHT, 4.9, 0.01, 5);
+  ok(a[0] < a[1] && a[1] < a[2], 'White light: red passes best, blue worst');
+  const lum = CL.LUM[0] * Math.exp(-a[0] * 4.9) + CL.LUM[1] * Math.exp(-a[1] * 4.9) + CL.LUM[2] * Math.exp(-a[2] * 4.9);
+  ok(Math.abs(lum - 0.01) < 1e-4, 'White light: at d = TD the brightness is still tau');
+  // the solver takes `light` over `hex`: a thick white-only area comes out warm, not gray
+  const flat = { w: 6, h: 6, data: new Float32Array(6 * 6 * 3).fill(0.05) };
+  const P = { carrier: { hex: '#ffffff', td: 4.9, light: CL.WHITE_LIGHT }, bands: [{ hex: '#fff014', td: 4.3, n: 2 }], zone: 2, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 2.4, m: 3 };
+  const s = CL.solve(flat, P);
+  ok(s.sim[0] > s.sim[1] * 1.15 && s.sim[1] > s.sim[2] * 1.15, 'White light: the preview shows thick white as warm (R > G > B)');
+  const s0 = CL.solve(flat, Object.assign({}, P, { carrier: { hex: '#ffffff', td: 4.9 } }));
+  ok(Math.abs(s0.sim[0] - s0.sim[2]) < 1e-6, 'White light: without `light` the solver keeps the filament color');
+}
+
+// Carrier that tints the light: grays follow the carrier's tone, colors are still corrected
+{
+  const warm = { hex: '#ffffff', td: 4.9, light: CL.WHITE_LIGHT };
+  const mk = (h, extra) => Object.assign({ carrier: warm, bands: [{ hex: '#00a3ff', td: 1.4, n: 4 }, { hex: '#ff37af', td: 2.5, n: 4 }, { hex: '#fff014', td: 4.3, n: 4 }], zone: 4, tau: 0.01, k: 5, h: h, tmin: 0.2, tmax: 2.2, m: 1 }, extra || {});
+  // a gray ramp from white to black, one pixel per step
+  const n = 16, ramp = { w: n, h: 1, data: new Float32Array(n * 3) };
+  for (let i = 0; i < n; i++) ramp.data.fill(1 - i / (n - 1), i * 3, i * 3 + 3);
+  const P = mk(0.1, { island: 1 }), s = CL.solve(ramp, P);
+  let colored = 0, warmOk = true, worst = 0;
+  const aW = CL.absorb(CL.WHITE_LIGHT, 4.9, 0.01, 5), Kr = 1 / s.contrast, t3 = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    if (s.counts.some(c => c[i] > 0)) colored++;
+    if (i > n / 2 && !(s.sim[i * 3] > s.sim[i * 3 + 1] && s.sim[i * 3 + 1] > s.sim[i * 3 + 2])) warmOk = false;
+    const v = ramp.data[i * 3]; CL.tone(Kr, v, v, v, t3, 0);
+    const Y = CL.LUM[0] * s.sim[i * 3] + CL.LUM[1] * s.sim[i * 3 + 1] + CL.LUM[2] * s.sim[i * 3 + 2];
+    const Yt = CL.LUM[0] * t3[0] + CL.LUM[1] * t3[1] + CL.LUM[2] * t3[2];
+    worst = Math.max(worst, Math.abs(Y / Yt - 1));
+  }
+  ok(colored === 0, 'Carrier tone: a gray ramp on warm white gets no color layers (' + colored + ' of ' + n + ' colored)');
+  ok(warmOk, 'Carrier tone: the dark grays come out in the warm tone of the white');
+  ok(worst < 0.04, 'Carrier tone: the relief hits the brightness of each gray (worst ' + (worst * 100).toFixed(1) + ' %, one layer is a step)');
+  ok(Math.abs(s.contrast - 1 / CL.carrierLum(aW, 2.0)) < 0.01 * s.contrast, 'Carrier tone: the stated contrast is what the thickest relief really gives (1 : ' + s.contrast.toFixed(2) + ')');
+  ok(s.tone && CL.rate(ramp, s, 8) < 0.02, 'Carrier tone: the rating measures against the same targets (' + CL.rate(ramp, s, 8).toFixed(4) + ')');
+  ok(CL.rate(ramp, Object.assign({}, s, { tone: null }), 8) > 2 * CL.rate(ramp, s, 8), 'Carrier tone: without it the rating would count the warm grays as errors');
+  const off = CL.solve(ramp, mk(0.1, { island: 1, adapt: false }));
+  ok(off.tone === null && off.counts[0].some(c => c > 0), 'Carrier tone: adapt = false aims at neutral gray again and brings cyan in');
+  ok(CL.solve(ramp, mk(0.1, { carrier: { hex: '#ffffff', td: 4.9 } })).tone === null, 'Carrier tone: not used for a color-neutral carrier');
+  // a real color is not pulled toward the carrier
+  const blue = { w: 1, h: 1, data: Float32Array.from([0.1, 0.3, 0.6]) };
+  const b1 = CL.solve(blue, mk(0.1)), b0 = CL.solve(blue, mk(0.1, { adapt: false }));
+  ok(b1.counts.every((c, i) => c[0] === b0.counts[i][0]) && b1.sim[2] > 2 * b1.sim[0], 'Carrier tone: a saturated blue gets the same layers with and without it');
+  // the range the color zone adds must not depend on the layer height by chance
+  ok(CL.neutralMin(mk(0.1)) === CL.neutralMin(mk(0.08)), 'Carrier tone: the neutral range is the same at 0.1 and 0.08 mm layers (' + CL.neutralMin(mk(0.1)) + ' / ' + CL.neutralMin(mk(0.08)) + ')');
+  const gk = extra => CL.neutralMin(Object.assign(mk(0.1), { bands: [{ hex: '#808080', td: 2.0, n: 4, key: true }] }, extra));
+  ok(gk() < 0.75, 'Carrier tone: a gray key still extends the range on warm white (' + gk().toFixed(3) + ')');
+  // depth and brightness are inverse to each other
+  ok(Math.abs(CL.carrierLum(aW, CL.carrierDepth(aW, 0.2)) - 0.2) < 1e-6 && CL.carrierDepth(aW, 1) === 0, 'Carrier tone: carrierDepth inverts carrierLum');
+}
+
 // Meshes (with 5 bands)
 const solK = CL.solve({ w, h, data }, Object.assign({}, PK, { m: 4 }));
 const bandN = PK.bands.map(b => b.n);
