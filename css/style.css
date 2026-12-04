@@ -126,6 +126,11 @@ body.noimage #export3mf, body.noimage #exportZip, body.noimage #optimise { curso
 #canvasWrap { flex: 1; min-height: 0; position: relative; background: var(--stage); margin: 6px 4px; overflow: hidden; }
 #view { position: absolute; left: 16px; top: 16px; width: calc(100% - 32px); height: calc(100% - 32px); object-fit: contain; cursor: grab; touch-action: none; }
 #view.dragging { cursor: grabbing; }
+#view.online { cursor: ew-resize; }
+#splitRow { display: flex; align-items: center; gap: 10px; padding: 6px 18px 0; color: var(--dim); font-size: 13px; }
+#splitRow[hidden] { display: none; }
+#splitRow input { flex: 1; max-width: 420px; }
+body.noimage #splitRow { display: none; }
 /* Progress note while the optimization runs: over the preview, where one looks, without blocking anything */
 #busy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center;
   min-width: 240px; max-width: calc(100% - 28px); padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -157,6 +162,7 @@ body.noimage #export3mf, body.noimage #exportZip, body.noimage #optimise { curso
   body.noimage #empty { order: -3; flex: none; overflow: visible; max-width: none; padding: 24px 18px; background: var(--stage); border-bottom: 1px solid var(--line); }
   #views { order: -3; flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; height: 54px; padding: 8px 18px 10px; position: sticky; top: 0; z-index: 2; background: var(--stage); }
   #views button { flex: none; }
+  #splitRow { order: -2; flex: none; padding-bottom: 6px; background: var(--stage); }
   /* Gradient at the right edge shows that the bar continues */
   #views::after { content: ""; flex: none; position: sticky; right: -18px; width: 36px; margin-left: -8px; align-self: stretch; background: linear-gradient(to right, transparent, var(--stage)); pointer-events: none; }
   #view { left: 8px; top: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
@@ -181,6 +187,46 @@ dialog h2 { font-size: 16px; margin-bottom: 12px; }
 dialog dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 0 16px; font-size: 13px; }
 dialog dt { color: var(--dim); }
 dialog dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#slicerBody section { margin-bottom: 16px; }
+#slicerBody h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); margin: 0 0 6px; }
+#slicerBody dl { margin: 0 0 6px; }
+#slicerBody p { margin: 0; font-size: 12px; color: var(--dim); line-height: 1.45; }
+#slicerBody section.big { border: 1px solid var(--accent); border-radius: 6px; padding: 12px 14px; }
+#slicerBody section.big h3 { color: var(--accent); }
+#slicerBody section.big dl { font-size: 18px; font-weight: 600; }
+#slicerBody section.big dt { color: var(--text); }
 .dlgbtns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .dlgbtns button.primary { width: auto; padding: 7px 18px; }
 @media (max-width: 480px) { dialog dl { grid-template-columns: 1fr; gap: 0; } dialog dd { margin-bottom: 8px; } }
+
+/* Color calibration: a white light table for the printed card, the patch to match next to it */
+#cardDlg { width: min(860px, calc(100vw - 32px)); }
+#cardDlg section p { margin: 0 0 10px; font-size: 13px; }
+#cardSteps { display: flex; gap: 18px; list-style: none; padding: 0; margin: 0 0 14px; font-size: 12px; color: var(--dim); counter-reset: cardstep; }
+#cardSteps li { counter-increment: cardstep; }
+#cardSteps li::before { content: counter(cardstep) ". "; }
+#cardSteps li.on { color: var(--text); font-weight: 600; }
+#cardHow { margin: 0 0 10px; padding-left: 20px; font-size: 13px; }
+#cardHow li { margin-bottom: 4px; }
+#cardStageBox { background: #000; border-radius: 6px; padding: 10px; overflow: auto; margin: 8px 0 12px; }
+#cardStage { position: relative; margin: 0 auto; background: #000; }
+#cardStage div { position: absolute; }
+#cardStage .dot { border-radius: 50%; }
+#cardStage .slot { outline: 1px dashed #777; color: #999; display: grid; place-items: center; font-size: 13px; }
+#cardCanvas { display: block; max-width: 100%; max-height: 62vh; margin: 0 auto 12px; cursor: crosshair; }
+#cardPhotoMsg { font-weight: 600; }
+#cardSmall { color: var(--warn); }
+#cardStage .grip { outline-style: dotted; font-size: 11px; }
+#cardDlg button:disabled { cursor: not-allowed; }
+.cardrow { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+.cardrow input { width: 100%; accent-color: var(--accent); }
+#cardPairs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+#cardPairs figure { margin: 0; font-size: 11px; color: var(--dim); text-align: center; }
+#cardPairs .pair { display: flex; height: 34px; border: 1px solid var(--line); margin-bottom: 3px; }
+#cardPairs .pair span { flex: 1; }
+@media (max-width: 480px) { #cardPairs { grid-template-columns: repeat(2, 1fr); } }
+.cal { display: grid; gap: 2px; }
+.cal > span { color: var(--text); }
+.cal small { color: var(--dim); font-size: 11.5px; }
+#cardVals .chip { margin-left: 0; }
+#cardVals { margin: 4px 0 8px; }

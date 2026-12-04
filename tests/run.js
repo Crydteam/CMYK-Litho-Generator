@@ -102,14 +102,15 @@ ok(CL.absorb('#000000', 0.6, 0.05, 3).every((a, i, arr) => Math.abs(a - arr[0]) 
 
 // Carrier that tints the light: grays follow the carrier's tone, colors are still corrected
 {
-  const warm = { hex: '#ffffff', td: 4.9, light: CL.WHITE_LIGHT };
+  // a fixed, clearly warm light color, so the block does not depend on how warm CL.WHITE_LIGHT is set
+  const WARM = '#ffeedc', warm = { hex: '#ffffff', td: 4.9, light: WARM };
   const mk = (h, extra) => Object.assign({ carrier: warm, bands: [{ hex: '#00a3ff', td: 1.4, n: 4 }, { hex: '#ff37af', td: 2.5, n: 4 }, { hex: '#fff014', td: 4.3, n: 4 }], zone: 4, tau: 0.01, k: 5, h: h, tmin: 0.2, tmax: 2.2, m: 1 }, extra || {});
   // a gray ramp from white to black, one pixel per step
   const n = 16, ramp = { w: n, h: 1, data: new Float32Array(n * 3) };
   for (let i = 0; i < n; i++) ramp.data.fill(1 - i / (n - 1), i * 3, i * 3 + 3);
   const P = mk(0.1, { island: 1 }), s = CL.solve(ramp, P);
   let colored = 0, warmOk = true, worst = 0;
-  const aW = CL.absorb(CL.WHITE_LIGHT, 4.9, 0.01, 5), Kr = 1 / s.contrast, t3 = [0, 0, 0];
+  const aW = CL.absorb(WARM, 4.9, 0.01, 5), Kr = 1 / s.contrast, t3 = [0, 0, 0];
   for (let i = 0; i < n; i++) {
     if (s.counts.some(c => c[i] > 0)) colored++;
     if (i > n / 2 && !(s.sim[i * 3] > s.sim[i * 3 + 1] && s.sim[i * 3 + 1] > s.sim[i * 3 + 2])) warmOk = false;
@@ -122,11 +123,29 @@ ok(CL.absorb('#000000', 0.6, 0.05, 3).every((a, i, arr) => Math.abs(a - arr[0]) 
   ok(warmOk, 'Carrier tone: the dark grays come out in the warm tone of the white');
   ok(worst < 0.04, 'Carrier tone: the relief hits the brightness of each gray (worst ' + (worst * 100).toFixed(1) + ' %, one layer is a step)');
   ok(Math.abs(s.contrast - 1 / CL.carrierLum(aW, 2.0)) < 0.01 * s.contrast, 'Carrier tone: the stated contrast is what the thickest relief really gives (1 : ' + s.contrast.toFixed(2) + ')');
-  ok(s.tone && CL.rate(ramp, s, 8) < 0.02, 'Carrier tone: the rating measures against the same targets (' + CL.rate(ramp, s, 8).toFixed(4) + ')');
-  ok(CL.rate(ramp, Object.assign({}, s, { tone: null }), 8) > 2 * CL.rate(ramp, s, 8), 'Carrier tone: without it the rating would count the warm grays as errors');
-  const off = CL.solve(ramp, mk(0.1, { island: 1, adapt: false }));
-  ok(off.tone === null && off.counts[0].some(c => c > 0), 'Carrier tone: adapt = false aims at neutral gray again and brings cyan in');
-  ok(CL.solve(ramp, mk(0.1, { carrier: { hex: '#ffffff', td: 4.9 } })).tone === null, 'Carrier tone: not used for a color-neutral carrier');
+  // the rating measures against the image itself, so warm grays count as an error
+  const flatP = mk(0.1, { island: 1, carrier: { hex: '#ffffff', td: 4.9 } }), sFlat = CL.solve(ramp, flatP);
+  ok(sFlat.toned === false && CL.rate(ramp, sFlat, 8) < 0.015, 'Carrier tone: not used for a color-neutral carrier, its grays rate as close (' + sFlat.toned + ', ' + CL.rate(ramp, sFlat, 8).toFixed(4) + ')');
+  ok(s.toned === true && CL.rate(ramp, s, 8) > 3 * CL.rate(ramp, sFlat, 8), 'Carrier tone: warm grays count as an error in the rating (' + CL.rate(ramp, s, 8).toFixed(4) + ')');
+  // adapt = false always aims at neutral: with coarse layers a single layer of cyan comes in (teal)
+  const mk2 = (h, zone, extra) => Object.assign(mk(h, extra), { zone: zone, tmax: 2.4, bands: mk(h).bands.map(b => Object.assign({}, b, { n: zone })) });
+  const coarse = CL.solve(ramp, mk2(0.1, 2, { island: 1 })), coarseOff = CL.solve(ramp, mk2(0.1, 2, { island: 1, adapt: false }));
+  const only = (sol, i) => sol.counts.map(c => c[i]).join('');
+  ok(coarseOff.toned === false && only(coarseOff, n - 1) === '100', 'Carrier tone: adapt = false brings a lone cyan layer into the darkest gray (' + only(coarseOff, n - 1) + ')');
+  ok(coarse.counts.every(c => c.every(x => x === 0)), 'Carrier tone: with two coarse layers the grays stay pure carrier instead');
+  // thinner layers: one layer each of C, M and Y cancels the cast in the darkest gray
+  const chroma = (sol, i) => {
+    const r = sol.sim[i * 3], g = sol.sim[i * 3 + 1], b = sol.sim[i * 3 + 2];
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return Math.hypot(1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * q, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * q);
+  };
+  // by default grays stay pure carrier at 0.08 mm too: mixing them from colors needs measured strengths
+  ok(CL.solve(ramp, mk2(0.08, 3, { island: 1 })).counts.every(c => c.every(x => x === 0)), 'Carrier tone: grays are not mixed from colors unless grayMix is set');
+  const fine = CL.solve(ramp, mk2(0.08, 3, { island: 1, grayMix: true }));
+  ok(only(fine, n - 1) === '111' && chroma(fine, n - 1) < 0.5 * chroma(coarse, n - 1),
+    'Carrier tone: with grayMix at 0.08 mm the darkest gray gets C+M+Y and less than half the cast (' + chroma(fine, n - 1).toFixed(3) + ' vs ' + chroma(coarse, n - 1).toFixed(3) + ')');
+  ok(CL.grayMiss(mk2(0.08, 3)) < CL.grayMiss(mk2(0.1, 3)) - 0.1 && CL.grayMiss(flatP) === 0,
+    'Carrier tone: grayMiss sees that 0.08 mm layers get more dark grays neutral (' + CL.grayMiss(mk2(0.08, 3)).toFixed(2) + ' vs ' + CL.grayMiss(mk2(0.1, 3)).toFixed(2) + ')');
   // a real color is not pulled toward the carrier
   const blue = { w: 1, h: 1, data: Float32Array.from([0.1, 0.3, 0.6]) };
   const b1 = CL.solve(blue, mk(0.1)), b0 = CL.solve(blue, mk(0.1, { adapt: false }));
@@ -267,6 +286,236 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutra
   check('TD stairs 13 steps', sm.carrier);
   const one = CL.tdStairs({ from: 3, to: 3, step: 1 });
   check('TD stairs 1 step', CL.buildMeshes({ X: one.X, Y: one.Y, res: one.res, F: 0, sol: one.sol, h: 0.1, base: 0, tmax: 0 }).carrier);
+}
+
+// Color card: ten fields of known layers, and the absorptions read back from what they let through
+{
+  const card = CL.colorCard(), s = card.sol, F = CL.CARD_FIELDS, zoneTop = card.base + s.zoneLayers * card.h;
+  ok(card.X * card.res === 75 && card.Y * card.res === 46 && card.grip === 12 && F.length === 10, 'Color card: 75 x 46 mm, 10 fields on 75 x 34 mm and a 12 mm grip below');
+  { // the grip carries no color and no field, and the stage keeps everything out from under the hand
+    let colored = 0, st = CL.CARD_STAGE;
+    for (let q = 34 * card.sol.bx; q < card.sol.bx * card.sol.by; q++) colored += card.sol.counts[0][q] + card.sol.counts[1][q] + card.sol.counts[2][q];
+    const low = st.card[1] + st.card[3];
+    ok(colored === 0 && st.grays.concat(st.colors).every(p => p.at[1] + p.at[3] < st.card[1]) && st.whites.every(a => a[1] + a[3] <= low) && st.dots.every(d => d[1] - st.dotR > 0 && d[1] + st.dotR < st.h && (d[0] + st.dotR < st.white[0] || d[0] - st.dotR > st.white[0] + st.white[2])),
+      'Color card: nothing to read lies on the grip or below the card, the dots sit beside the white');
+  }
+  ok(F.slice(0, 3).every((f, i) => f.white === i + 1 && f.n.join('') === '000') && F.slice(3).every(f => f.thick === 1 && Math.abs(f.white + 0.1 * (f.n[0] + f.n[1] + f.n[2]) - 1) < 1e-9),
+    'Color card: three white fields of 1, 2, 3 mm, seven color fields of 1 mm');
+  ok(['200', '020', '002', '011', '101', '110', '111'].every((k, i) => F[i + 3].n.join('') === k), 'Color card: each color alone, each pair, all three');
+  // per field: the layers in the mesh data are the listed ones, stacked, and the measuring area is flat at the listed thickness
+  let fine = true, labelled = 0;
+  F.forEach((f, i) => {
+    const x0 = (i % 5) * 60, y0 = ((i / 5) | 0) * 68;
+    for (let j = 4; j < 52; j++) for (let k = 4; k < 56; k++) {
+      const q = (((y0 + j) / s.m) | 0) * s.bx + (((x0 + k) / s.m) | 0);
+      let at = 0;
+      for (let c = 0; c < 3; c++) { if (s.counts[c][q] !== f.n[c] || s.lo[c][q] !== at || s.hi[c][q] !== at + f.n[c]) fine = false; at += f.n[c]; }
+      if (Math.abs(zoneTop + s.relief[(y0 + j) * s.w + x0 + k] - f.thick) > 1e-6) fine = false;
+    }
+    let raised = 0;
+    for (let j = 56; j < 68; j++) for (let k = 0; k < 60; k++) if (s.relief[(y0 + j) * s.w + x0 + k] > 1 - zoneTop + 1e-6) raised++;
+    if (raised >= 20) labelled++;
+  });
+  ok(fine, 'Color card: every measuring area has the listed layers and thickness, without lettering');
+  ok(labelled === 10, 'Color card: every field is numbered below its frame');
+  let outside = 0;
+  for (let q = 0; q < s.bx * s.by; q++) if (s.counts[0][q] + s.counts[1][q] + s.counts[2][q] > 0 && ((q % s.bx) % 15 === 0 || (q % s.bx) % 15 === 14)) outside++;
+  ok(outside === 0, 'Color card: white between the fields');
+  const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: s, h: card.h, base: card.base, tmax: 0 });
+  let vol = check('Color card white', m.carrier);
+  m.bands.forEach((b, c) => { const v = check('Color card color ' + c, b); vol += v; ok(Math.abs(v - 5 * 13 * 12 * 0.1) < 0.01, 'Color card: color ' + c + ' has 5 layers of 13 x 12 mm (' + v.toFixed(1) + ' mm³)'); });
+  ok(Math.abs(vol - card.volume) < 0.01 * card.volume, 'Color card: parts fill the card (' + (vol / 1000).toFixed(2) + ' cm³)');
+
+  // reading it back
+  const truth = { white: [0.6, 0.9, 1.4], cyan: [18, 4, 1.5], magenta: [2, 20, 7], yellow: [0.4, 2.5, 15] };
+  const seen = (loss, noise) => F.map((f, i) => CL.cardExpect(f, truth).map((t, ch) => t * loss * (noise ? 1 + noise * Math.sin(7 * i + 3 * ch) : 1)));
+  const worst = r => Math.max(...Object.keys(truth).map(k => Math.max(...truth[k].map((a, ch) => Math.abs(r.abs[k][ch] - a) / Math.max(1, a)))));
+  const exact = CL.cardFit(seen(0.7));
+  ok(exact.ok && exact.used === 10 && worst(exact) < 1e-6 && exact.rms < 1e-9, 'Color card: exact readings give back the absorptions, whatever all fields lose alike');
+  const noisy = CL.cardFit(seen(0.8, 0.08));
+  ok(noisy.ok && worst(noisy) < 0.35 && noisy.rms > 0.01 && noisy.rms < 0.1, 'Color card: readings 8 % off stay close (worst ' + (worst(noisy) * 100).toFixed(0) + ' %, deviation ' + noisy.rms.toFixed(3) + ')');
+  const drop = (r, ids) => r.map((t, i) => ids.indexOf(i + 1) >= 0 ? null : t);
+  const part = CL.cardFit(drop(seen(0.7), [3, 10]));
+  ok(part.ok && part.used === 8 && worst(part) < 1e-6, 'Color card: skipped fields are left out, the rest still gives the result');
+  ok(CL.cardFit(drop(seen(0.7), [2, 3])).why === 'few' && CL.cardFit(drop(seen(0.7), [4, 8, 9, 10])).why === 'few' && CL.cardFit(drop(seen(1), [1, 2, 3, 4, 5, 6])).why === 'few',
+    'Color card: not enough fields to tell white, or a color, apart is refused');
+  ok(CL.cardFit(F.map(() => [0.5, 0.5, 0.5])).why === 'weak', 'Color card: all fields alike is refused');
+  // a reading that would need a negative absorption: held at zero, the others still fitted
+  const odd = seen(0.7); odd[5] = odd[5].map((t, ch) => ch === 0 ? t * 1.6 : t);
+  const held = CL.cardFit(odd);
+  ok(held.ok && Object.keys(held.abs).every(k => held.abs[k].every(a => a >= 0)), 'Color card: no negative absorption comes out (yellow, red: ' + held.abs.yellow[0].toFixed(2) + ')');
+  ok(exact.spare === 5 && CL.cardFit(drop(seen(0.7, 0.3), [2, 7, 8, 9, 10])).spare === 0 && CL.cardFit(drop(seen(0.7, 0.3), [2, 7, 8, 9, 10])).ok, 'Color card: five fields give a result, flagged as unchecked (nothing left to compare the readings with)');
+  { // the stated deviation is the error of the readings, however many fields were read
+    const rnd = (() => { let x = 12345; return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; }; })();
+    const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2831853 * rnd());
+    let s10 = 0, s7 = 0, runs = 300;
+    for (let k = 0; k < runs; k++) {
+      const rd = F.map(f => CL.cardExpect(f, truth).map(t => t * Math.exp(0.12 * gauss())));
+      s10 += CL.cardFit(rd).rms ** 2; s7 += CL.cardFit(drop(rd, [3, 9, 10])).rms ** 2;
+    }
+    const e10 = Math.sqrt(s10 / runs), e7 = Math.sqrt(s7 / runs);
+    ok(Math.abs(e10 - 0.12) < 0.02 && Math.abs(e7 - 0.12) < 0.03, 'Color card: readings 12 % off are reported as about 12 % (10 fields: ' + (e10 * 100).toFixed(1) + ' %, 7 fields: ' + (e7 * 100).toFixed(1) + ' %)');
+  }
+  { // a color so dense that its field reads as black in one channel: that reading is left out, not taken as a value
+    const dense = Object.assign({}, truth, { cyan: [40, 4, 1.5] });
+    const rd = F.map(f => CL.cardExpect(f, dense).map(t => Math.max(t * 0.7, 0)));
+    ok(rd[3][0] < CL.CARD_T_MIN, 'Color card: two layers of a dense cyan read below the floor in red (' + rd[3][0].toExponential(1) + ')');
+    const r = CL.cardFit(rd);
+    ok(r.ok && Math.abs(r.abs.cyan[0] - 40) < 0.5 && Math.abs(r.abs.magenta[0] - 2) < 0.1 && Math.abs(r.abs.white[0] - 0.6) < 0.05, 'Color card: the dense cyan is still found from its mixes (red: ' + r.abs.cyan[0].toFixed(1) + ' per mm), the others stay right');
+  }
+  const near = (a, b, e) => a.every((x, i) => Math.abs(x - b[i]) <= e);
+  // reading the card from a photo: a photo is made up here from the stage, the card and a camera
+  {
+    const st = CL.CARD_STAGE;
+    const inBox = (a, x, y) => x >= a[0] && x < a[0] + a[2] && y >= a[1] && y < a[1] + a[3];
+    // what the screen plus card send out at a point of the stage, linear [R,G,B]
+    const scene = (x, y, tr) => {
+      if (inBox(st.card, x, y)) {
+        const fx = x - st.card[0], fy = y - st.card[1], i = Math.min(4, (fx / 15) | 0) + 5 * Math.min(1, (fy / 17) | 0), u = fx % 15, v = fy % 17;
+        if (u >= 1 && u < 14 && v >= 1 && v < 13) return CL.cardExpect(F[i], tr);
+        return CL.cardExpect({ white: 1, n: [0, 0, 0] }, tr);
+      }
+      if (inBox(st.white, x, y)) return [1, 1, 1];
+      for (const d of st.dots) if ((x - d[0]) ** 2 + (y - d[1]) ** 2 < st.dotR ** 2) return [1, 0, 1];
+      for (const g of st.grays) if (inBox(g.at, x, y)) return [g.lv, g.lv, g.lv];
+      for (const c of st.colors) if (inBox(c.at, x, y)) return c.rgb.map(v => v * c.lv);
+      return [0, 0, 0];
+    };
+    // o: { quad: where the stage's corners (0,0),(w,0),(w,h),(0,h) land in the photo, W, H, gain, mix, gamma, noise, shade, tr }
+    const shoot = o => {
+      const back = CL.homography(o.quad, [[0, 0], [st.w, 0], [st.w, st.h], [0, st.h]]), data = new Uint8ClampedArray(o.W * o.H * 4);
+      let seed = 7;
+      const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 - 0.5; };
+      const K = o.mix || [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+      for (let py = 0; py < o.H; py++) for (let px = 0; px < o.W; px++) {
+        const p = CL.project(back, px + 0.5, py + 0.5);
+        let c = [0.02, 0.02, 0.02]; // the room around the screen
+        if (p[0] >= 0 && p[0] < st.w && p[1] >= 0 && p[1] < st.h) {
+          const g = o.glow || [0, 0, 0], onCard = inBox(st.card, p[0], p[1]), tw = onCard ? scene(p[0], p[1], o.tr || truth) : null;
+          const s0 = scene(p[0], p[1], o.tr || truth), s = onCard ? s0 : inBox(st.grip, p[0], p[1]) ? [0, 0, 0] : s0.map((v, ch) => g[ch] + (1 - g[ch]) * v), sh = 1 + (o.shade || 0) * (p[0] / st.w - 0.5) + (o.shade || 0) * 0.5 * (p[1] / st.h - 0.5);
+          c = s.map(v => v * sh + (o.room && (inBox(st.card, p[0], p[1]) || inBox(st.grip, p[0], p[1])) ? o.room : 0));
+        }
+        const q = (py * o.W + px) * 4;
+        for (let ch = 0; ch < 3; ch++) {
+          const v = (K[ch][0] * c[0] + K[ch][1] * c[1] + K[ch][2] * c[2]) * (o.gain || 0.9) + 0.004;
+          data[q + ch] = Math.round(255 * Math.pow(Math.min(1, Math.max(0, v)), 1 / (o.gamma || 2.2)) + (o.noise || 0) * rnd());
+        }
+        data[q + 3] = 255;
+      }
+      return { data, width: o.W, height: o.H };
+    };
+    const want = (tr) => F.map(f => CL.cardExpect(f, tr || truth));
+    // worst error of the readings, as a share, over everything a photo can tell from black
+    const off = (r, tr) => { let w = 0; want(tr).forEach((t, i) => t.forEach((x, ch) => { if (x > 0.02) w = Math.max(w, Math.abs(r.readings[i][ch] - x) / x); })); return w; };
+    ok(near(CL.project(CL.homography([[0, 0], [4, 0], [4, 2], [0, 2]], [[10, 10], [50, 14], [46, 40], [8, 30]]), 4, 2), [46, 40], 1e-9) && CL.homography([[0, 0], [1, 1], [2, 2], [3, 3]], [[0, 0], [1, 0], [1, 1], [0, 1]]) === null,
+      'Photo: four points fix the view, four on a line are refused');
+    const straight = [[60, 40], [860, 40], [860, 660], [60, 660]];
+    const plain = shoot({ quad: straight, W: 920, H: 700 });
+    const dots = CL.photoDots(plain);
+    ok(dots && dots.every((p, i) => Math.hypot(p[0] - CL.project(CL.homography([[0, 0], [st.w, 0], [st.w, st.h], [0, st.h]], straight), st.dots[i][0], st.dots[i][1])[0], p[1] - CL.project(CL.homography([[0, 0], [st.w, 0], [st.w, st.h], [0, st.h]], straight), st.dots[i][0], st.dots[i][1])[1]) < 2),
+      'Photo: the four corner dots are found, not the magenta field of the card');
+    const r0 = CL.photoRead(plain, dots);
+    ok(r0.ok && !r0.clipped && off(r0) < 0.04, 'Photo: a straight, clean photo gives back what the fields let through (worst ' + (off(r0) * 100).toFixed(1) + ' %)');
+    { const dn = Object.assign({}, truth, { cyan: [40, 4, 1.5] }), pd = shoot({ quad: straight, W: 920, H: 700, tr: dn }), rd = CL.photoRead(pd, CL.photoDots(pd)), fd = CL.cardFit(rd.readings, CL.PHOTO_FLOOR, rd.caps);
+      ok(rd.ok && rd.readings[3][0] === 0 && fd.ok && Math.abs(fd.abs.cyan[0] - 40) < 6, 'Photo: a field too dark to tell from black reads as 0 and is left out of the fit (dense cyan, red: ' + fd.abs.cyan[0].toFixed(1) + ' per mm)'); }
+    const f0 = CL.cardFit(r0.readings);
+    ok(f0.ok && worst(f0) < 0.12 && f0.rms < 0.05, 'Photo: the absorptions come back from the photo (worst ' + (worst(f0) * 100).toFixed(0) + ' %, deviation ' + f0.rms.toFixed(3) + ')');
+    // a real one: taken at an angle, the camera's own brightness curve, colors bleeding into each other, uneven light, noise
+    const hard = { quad: [[130, 90], [820, 40], [870, 640], [70, 600]], W: 940, H: 700, gain: 0.8, gamma: 1.9, noise: 6, shade: 0.25, mix: [[0.8, 0.15, 0.05], [0.1, 0.8, 0.1], [0.03, 0.17, 0.8]] };
+    const ph = shoot(hard), r1 = CL.photoRead(ph, CL.photoDots(ph));
+    ok(r1.ok && off(r1) < 0.12, 'Photo: angle, camera curve, bleeding colors, uneven light and noise cost at most ' + (r1.ok ? (off(r1) * 100).toFixed(0) : '?') + ' %');
+    const f1 = CL.cardFit(r1.readings);
+    ok(f1.ok && worst(f1) < 0.4 && f1.rms < 0.1, 'Photo: the absorptions from that photo stay close (worst ' + (worst(f1) * 100).toFixed(0) + ' %, deviation ' + f1.rms.toFixed(3) + ')');
+    // the same without the camera correction would be far off: the gray patches and colors are what make it work
+    const raw = st.fields.map(at => { const p = CL.project(r1.h, at[0] + 3, at[1] + 3), o = ((p[1] | 0) * ph.width + (p[0] | 0)) * 4; return [0, 1, 2].map(ch => CL.srgbToLin(ph.data[o + ch] / 255)); });
+    ok(off({ readings: raw }) > 3 * off(r1), 'Photo: taking the pixels as they are would be several times worse');
+    // photo turned on its side or upside down: the patches say which way is up
+    const turned = n => { let q = hard.quad.map(p => p.slice()), W = hard.W, H = hard.H; for (let k = 0; k < n; k++) { q = q.map(p => [H - p[1], p[0]]); const t = W; W = H; H = t; } return shoot(Object.assign({}, hard, { quad: q, W, H })); };
+    ok([1, 2, 3].every(n => { const p = turned(n), r = CL.photoRead(p, CL.photoDots(p)); return r.ok && off(r) < 0.12; }), 'Photo: turned by 90, 180 or 270 degrees it reads the same');
+    // tapped by hand: any order, roughly on the dots
+    const tapped = [2, 0, 3, 1].map(i => { const d = CL.photoDots(ph)[i]; return CL.photoSnap(ph, d[0] + 9, d[1] - 7); });
+    const r2 = CL.photoRead(ph, tapped);
+    ok(r2.ok && off(r2) < 0.12, 'Photo: four taps near the dots, in any order, do as well');
+    ok(CL.photoSnap(ph, 470, 350).join() === '470,350', 'Photo: a tap far from any dot stays where it is');
+    ok(CL.photoRead(ph, [[100, 100], [500, 120], [480, 400], [90, 380]]).why === 'refs' && CL.photoRead(ph, [[1, 1], [2, 2], [3, 3], [4, 4]]).ok === false && CL.photoRead(ph, null).why === 'dots',
+      'Photo: points that are not the dots are refused');
+    const over = shoot(Object.assign({}, hard, { gain: 1.6 })), r3 = CL.photoRead(over, CL.photoDots(over));
+    ok(r3.ok && r3.clipped, 'Photo: an overexposed photo is flagged');
+    const night = shoot(Object.assign({}, hard, { gain: 0.03 }));
+    ok(!CL.photoDots(night) || !CL.photoRead(night, CL.photoDots(night)).ok, 'Photo: a photo far too dark is refused');
+    ok(CL.photoDots({ data: new Uint8ClampedArray(200 * 100 * 4), width: 200, height: 100 }) === null, 'Photo: no dots in a black picture');
+    // a room that is not dark: the card throws light back, seen alone on the grip (which lies on black) and taken off
+    const lit = shoot(Object.assign({}, hard, { room: 0.08 })), r5 = CL.photoRead(lit, CL.photoDots(lit));
+    ok(r5.ok && Math.abs(r5.room - 0.08) < 0.015 && off(r5) < 0.15 && r1.room < 0.01, 'Photo: room light on the card is measured on the grip (' + (r5.room * 100).toFixed(1) + ' %) and taken off the fields (worst ' + (off(r5) * 100).toFixed(0) + ' %)');
+    { // without that, the white fields would look almost alike and the white far too clear
+      const st2 = r5.readings.map(t => t.map(x => x + r5.room)), f5 = CL.cardFit(r5.readings, CL.PHOTO_FLOOR), f6 = CL.cardFit(st2, CL.PHOTO_FLOOR);
+      ok(f5.ok && worst(f5) < 0.3 && (!f6.ok || (f6.abs.white[0] < 0.9 * truth.white[0] && worst(f6) > 1.5 * worst(f5))), 'Photo: with the room light left in, the white would come out much too clear (' + (f6.ok ? f6.abs.white[0].toFixed(2) : 'refused') + ' instead of ' + truth.white[0] + ' per mm in red)');
+    }
+    { // a yellow that lets no blue through in any of its fields: no refusal, it is at least as dense as the floor allows
+      const dn = Object.assign({}, truth, { yellow: [0.4, 2.5, 70] }), rd = F.map(f => CL.cardExpect(f, dn).map(t => t < CL.PHOTO_FLOOR ? 0 : t)), fd = CL.cardFit(rd, CL.PHOTO_FLOOR);
+      ok([5, 6, 7, 9].every(i => rd[i][2] === 0) && fd.ok && fd.abs.yellow[2] > 25 && Math.abs(fd.abs.yellow[1] - 2.5) < 0.1 && Math.abs(fd.abs.white[2] - 1.4) < 0.1 && Math.abs(fd.abs.cyan[2] - 1.5) < 0.2,
+        'Color card: a yellow that is black in blue in all its fields comes out as at least that dense (' + (fd.ok ? fd.abs.yellow[2].toFixed(0) : '?') + ' per mm), the rest stays right');
+    }
+    { // a phone that pushes colors apart (pure red redder than the red in white) and a screen whose black glows blue
+      const vivid = shoot(Object.assign({}, hard, { mix: [[1.5, -0.3, -0.2], [-0.25, 1.45, -0.2], [-0.1, -0.4, 1.5]], glow: [0.001, 0.006, 0.03] })), rv = CL.photoRead(vivid, CL.photoDots(vivid));
+      const fv = rv.ok ? CL.cardFit(rv.readings, CL.PHOTO_FLOOR, rv.caps) : { ok: false };
+      
+      const offv = (() => { let w = 0; want().forEach((t, i) => t.forEach((x, ch) => { if (x > 0.02 && !rv.caps[i][ch]) w = Math.max(w, Math.abs(rv.readings[i][ch] - x) / x); })); return w; })();
+      // blue is cut off in half the fields there, so only red and green can be expected to come back well
+      const rg = fv.ok ? Math.max(...Object.keys(truth).map(k => Math.max(...[0, 1].map(ch => Math.abs(fv.abs[k][ch] - truth[k][ch]) / Math.max(1, truth[k][ch]))))) : 9;
+      ok(rv.ok && offv < 0.2 && fv.ok && rg < 0.3 && fv.abs.yellow[2] > 5 && rv.caps.some(c => c[2] > 0), 'Photo: a color-boosting phone and a glowing black are taken out (uncut readings worst ' + (offv * 100).toFixed(0) + ' %, absorptions in red and green worst ' + (rg * 100).toFixed(0) + ' %)');
+    }
+    { // a photo of the earlier stage, with three color patches at full brightness in other places: still read
+      const now = st.colors; st.colors = st.colors3;
+      const oldShot = shoot(hard); st.colors = now;
+      const ro = CL.photoRead(oldShot, CL.photoDots(oldShot));
+      ok(ro.ok && ro.colors === st.colors3 && off(ro) < 0.12 && r1.colors === st.colors, 'Photo: a photo of the earlier stage (three color patches) is recognized and read as well (worst ' + (ro.ok ? (off(ro) * 100).toFixed(0) : '?') + ' %)');
+    }
+    { // a Sony raw file, made up here: blocks of one value each, stored the way the camera does
+      const W = 128, H = 72, dataOff = 512, buf = new Uint8Array(dataOff + W * H), dv = new DataView(buf.buffer);
+      buf[0] = buf[1] = 0x49; dv.setUint16(2, 42, true); dv.setUint32(4, 8, true);
+      const put = (off, tags) => { dv.setUint16(off, tags.length, true); let ext = off + 2 + tags.length * 12 + 4; tags.forEach((tg, i) => { const e = off + 2 + i * 12; dv.setUint16(e, tg[0], true); dv.setUint16(e + 2, tg[1], true); dv.setUint32(e + 4, tg[2].length, true); const size = tg[1] === 3 ? 2 : 4; let vo = e + 8; if (size * tg[2].length > 4) { vo = ext; dv.setUint32(e + 8, ext, true); ext += size * tg[2].length; } tg[2].forEach((v, k) => size === 2 ? dv.setUint16(vo + 2 * k, v, true) : dv.setUint32(vo + 4 * k, v, true)); }); };
+      put(8, [[0x14a, 4, [64]]]);
+      put(64, [[0x100, 3, [W]], [0x101, 3, [H]], [0x103, 3, [32767]], [0x111, 4, [dataOff]], [0x7010, 3, [8000, 10400, 12900, 14100]], [0x7310, 3, [512, 512, 512, 512]], [0x7313, 3, [2048, 1024, 1024, 1536]], [0x828e, 3, [0, 1, 1, 2]], [0xc61d, 3, [16383]]]);
+      // stored value v (11 bit) for sixteen pixels of one color: largest at place 0, smallest at place 1, the rest "smallest + 0"
+      const block = (o, v) => dv.setUint32(o, (v | v << 11 | 0 << 22 | 1 << 26) >>> 0, true);
+      // left half: red 300, green 600, blue 150; right half: all 40 (near black, which is 512 / 4 / 2 = 64 stored... below it)
+      for (let row = 0; row < H; row++) for (let b = 0; b < W / 16; b++) {
+        const left = b < W / 32, firstColor = b % 2 === 0, red = row % 2 === 0;
+        block(dataOff + row * W + b * 16, !left ? 70 : red ? (firstColor ? 300 : 600) : (firstColor ? 600 : 150));
+      }
+      const im = CL.arwDecode(buf.buffer), px = (x, y) => Array.from(im.data.slice((y * im.width + x) * 4, (y * im.width + x) * 4 + 3));
+      // stored 300 -> sensor 600 (curve is 1:1 up to 2000, then doubled index), minus black 512, of 15871; times white balance 2 / 1 / 1.5
+      const lin = (v, wb) => (v * 2 - 512) / (16383 - 512) * wb, exp = [lin(300, 2), lin(600, 1), lin(150, 1.5)], g = 0.85 / (Math.round(lin(600, 1) * 1023) / 1023);
+      const want8 = exp.map(v => Math.round(255 * CL.linToSrgb(Math.max(0, Math.min(1, v * g)))));
+      ok(im && im.width === 32 && im.height === 18 && px(3, 5).every((v, c) => Math.abs(v - want8[c]) <= 1) && px(28, 5).every(v => v < 12),
+        'Sony raw: stored values come back as picture, white balanced and exposed (' + (im ? px(3, 5).join(',') : '?') + ' for ' + want8.join(',') + ')');
+      const bad = buf.slice(); bad[64 + 2 + 2 * 12 + 8] = 1; // "uncompressed"
+      ok(CL.arwDecode(bad.buffer) === null && CL.arwDecode(new Uint8Array(100).buffer) === null && CL.arwDecode(buf.buffer.slice(0, 2000)) === null, 'Sony raw: other kinds of file, and cut-off ones, are refused');
+    }
+    // other filaments, e.g. a much clearer white: still read right
+    const clear = { white: [0.25, 0.3, 0.4], cyan: [9, 2, 0.8], magenta: [1, 11, 4], yellow: [0.2, 1.2, 8] };
+    const pc = shoot(Object.assign({}, hard, { tr: clear })), r4 = CL.photoRead(pc, CL.photoDots(pc));
+    ok(r4.ok && off(r4, clear) < 0.12, 'Photo: lighter filaments read as well (worst ' + (r4.ok ? (off(r4, clear) * 100).toFixed(0) : '?') + ' %)');
+  }
+  // the library the measured values are kept in
+  ok(CL.cardKey('cyan', ' #00A3FF', '1.40') === 'cyan|#00a3ff|1.4' && CL.cardKey('white', '#ffffff', 4.9) !== CL.cardKey('white', '#ffffff', 5), 'Color card: one entry per role, color and TD value');
+  const lib = CL.cardLibClean({ 'cyan|#00a3ff|1.4': [22.123456, 6, 1], 'grey|#808080|2': [1, 1, 1], 'cyan|#00a3ff|x': [1, 1, 1], 'magenta|#ff37af|2.5': [1, NaN, 1], 'yellow|#fff014|4.3': [1, 2], '__proto__': [1, 2, 3] });
+  ok(Object.keys(lib).join() === 'cyan|#00a3ff|1.4' && lib['cyan|#00a3ff|1.4'][0] === 22.1235 && Object.keys(CL.cardLibClean(null)).length === 0 && Object.keys(CL.cardLibClean('x')).length === 0, 'Color card: a stored library keeps only well-formed entries');
+  // thickness for a brightness also when the white lets one channel through completely
+  ok(Math.abs(CL.carrierLum([0, 0.5, 0.9], CL.carrierDepth([0, 0.5, 0.9], 0.4)) - 0.4) < 1e-6 && CL.carrierDepth([0, 0, 0], 0.5) === 0 && isFinite(CL.carrierDepth([0, 0.5, 0.9], 0.01)), 'Color card: carrierDepth works for a measured white with a channel at zero');
+  const dark = CL.cardFit(seen(0.7).map(t => t.map(x => x * 1e-6)));
+  ok(!dark.ok || Object.keys(dark.abs).every(k => dark.abs[k].every(isFinite)), 'Color card: black readings give a refusal or finite values, never NaN');
+  // measured absorptions take the place of color and TD value in the calculation
+  const a = CL.absorb('#00a3ff', 1.4, 0.01, 5);
+  ok(CL.absorbOf({ hex: '#00a3ff', td: 1.4 }, 0.01, 5).every((x, i) => x === a[i]) && CL.absorbOf({ hex: '#ffffff', td: 9, abs: [1, 2, 3] }, 0.01, 5).join() === '1,2,3', 'Color card: a filament with measured absorption uses it, others the model');
+  const img = { w: 4, h: 1, data: Float32Array.from([0.8, 0.2, 0.2, 0.2, 0.7, 0.3, 0.2, 0.3, 0.8, 0.5, 0.5, 0.5]) };
+  const P = bands => ({ carrier: { hex: '#ffffff', td: 4.9 }, bands, zone: 4, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 2.2, m: 1, island: 1 });
+  const B = [['#00a3ff', 1.4], ['#ff37af', 2.5], ['#fff014', 4.3]];
+  const s1 = CL.solve(img, P(B.map(b => ({ hex: b[0], td: b[1], n: 4 })))), s2 = CL.solve(img, P(B.map(b => ({ hex: '#888888', td: 50, n: 4, abs: CL.absorb(b[0], b[1], 0.01, 5) }))));
+  ok(s1.counts.every((c, i) => c.join() === s2.counts[i].join()) && s1.sim.join() === s2.sim.join(), 'Color card: the solver gets the same result from measured absorptions as from the model they came from');
+  const s3 = CL.solve(img, P(B.map((b, i) => ({ hex: b[0], td: b[1], n: 4, abs: [truth.cyan, truth.magenta, truth.yellow][i] }))));
+  ok(s3.sim.join() !== s1.sim.join(), 'Color card: other measured absorptions change the preview');
 }
 
 // Mixing by neighboring cells: a flat in-between tone averages to the target, and the brightness does not ripple

@@ -51,10 +51,13 @@
     ];
   };
 
-  // Light that a white filament lets through. Fitted to a backlit test print (eSUN PLA+ white, 0.9 to
-  // 2.7 mm of white, photo against an LED panel): with TD 4.9 and color strength 5 this gives 0.70 / 1.12 /
-  // 1.59 per mm for red / green / blue. An earlier print with Bambu Lab white showed the same warm cast.
-  CL.WHITE_LIGHT = '#ffeedc';
+  // Light that a white filament lets through: with TD 4.9 and color strength 5 this gives 0.77 / 1.01 /
+  // 1.26 per mm for red / green / blue. Set between two backlit test prints of eSUN PLA+ white, measured
+  // against the layers read from their 3MF files. A phone photo of the first (1.1 to 3.3 mm of white) showed
+  // a strong orange cast, about twice this; one of the second (0.9 to 2.8 mm) showed almost none, and to the
+  // eye 2.8 mm of white looked gray there. Phone cameras bend both contrast and saturation, so neither
+  // photo is a measurement. An earlier print with Bambu Lab white was warm as well.
+  CL.WHITE_LIGHT = '#fff6ed';
   /**
    * Color that goes into the absorption model for a filament { hex, light }: its own `light` if it has
    * one, CL.WHITE_LIGHT for a white (bright and without a color cast), else the filament color.
@@ -79,11 +82,21 @@
    */
   CL.carrierDepth = function (a, Y) {
     if (!(Y < 1)) return 0;
-    const y = Math.max(Y, 1e-9), aMin = Math.min(a[0], a[1], a[2]);
-    if (!(aMin > 1e-9)) return 0;
-    let lo = 0, hi = -Math.log(y) / aMin;
-    for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (CL.carrierLum(a, mid) > y) lo = mid; else hi = mid; }
+    const y = Math.max(Y, 1e-9);
+    if (!(Math.max(a[0], a[1], a[2]) > 1e-9)) return 0; // absorbs nothing at all
+    // bracket by doubling: a measured absorption may be zero in one channel, then no channel alone gives a bound
+    let lo = 0, hi = 1;
+    while (hi < 1e4 && CL.carrierLum(a, hi) > y) hi *= 2;
+    for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (CL.carrierLum(a, mid) > y) lo = mid; else hi = mid; }
     return (lo + hi) / 2;
+  };
+
+  /**
+   * Absorption per mm of a filament { hex, light, td, abs }: its measured one (`abs`, from the color card)
+   * if it has one, else what the model makes of color and TD value.
+   */
+  CL.absorbOf = function (f, tau, k) {
+    return f.abs ? [f.abs[0], f.abs[1], f.abs[2]] : CL.absorb(f.light || f.hex, f.td, tau, k);
   };
 
   /** Absorption per mm for [R,G,B]. */

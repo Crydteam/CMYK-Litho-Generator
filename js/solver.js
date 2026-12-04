@@ -47,18 +47,26 @@
   /**
    * Gray scale of a carrier that lets colored light through (white: warm, see CL.WHITE_LIGHT).
    *
-   * Such a carrier cannot show a neutral gray by thickness alone: the thicker, the warmer. Canceling
-   * that with the opposite color does not work in practice, one layer of cyan is far too strong for it
-   * and turns a gray wall teal. So the grays of the image are aimed at the carrier's own tone at that
-   * brightness instead (the print then looks like the image in the carrier's light, as a plain white
-   * lithophane does), and only real colors are corrected for what the carrier adds. In between it
-   * fades with the colorfulness of the target (ADAPT_C: Oklab chroma at which half of it is left).
+   * Such a carrier cannot show a neutral gray by thickness alone: the thicker, the warmer. So a gray is
+   * aimed at the carrier's own tone at that brightness: the print then looks like the image in the
+   * carrier's light, as a plain white lithophane does, and the eye takes that tone for gray. This only
+   * applies to grays; it fades out with the colorfulness of the target (ADAPT_C: Oklab chroma at which
+   * half of it is left), real colors are always corrected for what the carrier adds.
+   *
+   * mixGray (p.grayMix, off by default) tries to do better: less carrier and a little of every color
+   * below it, so that the color layers cancel the cast. Per brightness, `reach` is how close to neutral
+   * the best combination gets (Oklab chroma, each combination at the relief that gives this brightness);
+   * below REACH_OK grays are aimed at as they are in the image, above REACH_OFF they fall back to the
+   * carrier's tone. It is off because it stands or falls with how exactly the strengths of cyan, magenta
+   * and yellow are known: a test print (eSUN PLA+, 0.08 mm layers, one layer each under 1.1 mm of white)
+   * came out purple where the model promised gray. It needs measured strengths before it can be used.
    *
    * Returns a function that shifts a tone-mapped color [r,g,b] at out[o..o+2] in place and keeps its
-   * brightness, or null for a color-neutral carrier. E = relief range in mm.
+   * brightness, or null where nothing is to shift (color-neutral carrier, or neutral in reach everywhere).
+   * E = relief range in mm, C = candidates(p), eOf = relief for a darkening (see CL.solve).
    */
-  const ADAPT_C = 0.03;
-  function carrierTone(aW, E) {
+  const ADAPT_C = 0.1, REACH_OK = 0.02, REACH_OFF = 0.05;
+  function carrierTone(aW, E, C, eOf, mixGray) {
     const aY = LR * aW[0] + LG * aW[1] + LB * aW[2];
     if (!(aY > 0) || (Math.abs(aW[0] - aW[1]) <= 1e-6 * aY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aY)) return null;
     // per brightness step: the color of pure carrier of that brightness, as factors around brightness 1
@@ -72,7 +80,48 @@
       const y = lum(lo);
       for (let c = 0; c < 3; c++) tab[i * 3 + c] = Math.exp(-aW[c] * lo) / y;
     }
-    return function (out, o) {
+    // per brightness: 0 = a combination gets neutral there, 1 = none does (fall back to the carrier's tone)
+    const RS = 64, fall = new Float64Array(RS + 1), part = new Float64Array(RS + 1), sMin = lum(E);
+    let any = false;
+    for (let i = 0; i <= RS; i++) {
+      const Y = Math.max(i / RS, 0.5 / RS);
+      let best = Infinity, same = Infinity;
+      // the pure carrier's tone at this brightness (Oklab a, b)
+      const ti = Math.min(STEPS - 1, (Y * STEPS) | 0) * 3;
+      const l0 = Math.cbrt(Y * (0.4122214708 * tab[ti] + 0.5363325363 * tab[ti + 1] + 0.0514459929 * tab[ti + 2]));
+      const m0 = Math.cbrt(Y * (0.2119034982 * tab[ti] + 0.6806995451 * tab[ti + 1] + 0.1073969566 * tab[ti + 2]));
+      const q0 = Math.cbrt(Y * (0.0883024619 * tab[ti] + 0.2817188376 * tab[ti + 1] + 0.6299787005 * tab[ti + 2]));
+      const A0 = 1.9779984951 * l0 - 2.4285922050 * m0 + 0.4505937099 * q0, B0 = 0.0259040371 * l0 + 0.7827717662 * m0 - 0.8086757660 * q0, n0 = A0 * A0 + B0 * B0;
+      for (let k = 0; k < C.nc; k++) {
+        const s = Y / C.candY[k];
+        if (s > 1.02 || s < sMin * 0.98) continue; // this brightness is out of the relief's range for k
+        let e = eOf(-Math.log(s));
+        if (e < 0) e = 0; else if (e > E) e = E;
+        const r = C.cand[k * 3] * Math.exp(-aW[0] * e), g = C.cand[k * 3 + 1] * Math.exp(-aW[1] * e), b = C.cand[k * 3 + 2] * Math.exp(-aW[2] * e);
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        const q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * q, B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * q;
+        const ch = A * A + B * B;
+        if (ch < best) best = ch;
+        // same hue as the carrier, only less of it (gray key layers under less carrier)
+        if (ch < same && A * A0 + B * B0 > 0.9 * Math.sqrt(ch * n0)) same = ch;
+      }
+      part[i] = same < n0 ? Math.sqrt(same / n0) : 1;
+      // nothing reaches this brightness at all (darker than every stack): the value of the step above stands in
+      fall[i] = best === Infinity ? -1 : Math.min(1, Math.max(0, (Math.sqrt(best) - REACH_OK) / (REACH_OFF - REACH_OK)));
+    }
+    for (let i = RS; i >= 0; i--) if (fall[i] < 0) fall[i] = i < RS ? fall[i + 1] : 1;
+    if (!mixGray) fall.fill(1);
+    // With a gray key the fallback aims no further than the least tinted combination of the carrier's hue:
+    // gray layers under less carrier are warm too, only less so, and must not be dropped for pure carrier.
+    for (let i = 0; i <= RS; i++) { fall[i] *= part[i]; if (fall[i] > 0) any = true; }
+    if (!any) return null;
+    // share of the dark grays that falls back: from the darkest pure carrier up to three times its brightness.
+    // That is where the carrier is thick and its cast strongest; light grays are thin carrier and barely tinted.
+    let miss = 0, steps = 0;
+    for (let i = Math.ceil(sMin * RS); i <= Math.min(RS, Math.ceil(3 * sMin * RS)); i++) { miss += fall[i]; steps++; }
+    const shift = function (out, o) {
       const r = out[o], g = out[o + 1], b = out[o + 2], Y = LR * r + LG * g + LB * b;
       if (!(Y > 1e-6)) return;
       const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
@@ -80,7 +129,8 @@
       const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
       const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
       const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
-      const w = 1 / (1 + (A * A + B * B) / (ADAPT_C * ADAPT_C));
+      const fy = Math.min(RS, Y * RS), f0 = fy | 0, f1 = f0 < RS ? f0 + 1 : RS;
+      const w = (fall[f0] + (fall[f1] - fall[f0]) * (fy - f0)) / (1 + (A * A + B * B) / (ADAPT_C * ADAPT_C));
       if (w < 0.01) return;
       const i = Math.min(STEPS - 1, (Y * STEPS) | 0) * 3;
       let tr = r * Math.pow(tab[i], w), tg = g * Math.pow(tab[i + 1], w), tb = b * Math.pow(tab[i + 2], w);
@@ -90,13 +140,48 @@
       if (mx > 1) { tr /= mx; tg /= mx; tb /= mx; }
       out[o] = tr; out[o + 1] = tg; out[o + 2] = tb;
     };
+    shift.miss = steps ? miss / steps : 0;
+    return shift;
   }
+
+  /**
+   * Relief thickness for a darkening D = -ln(brightness factor), as a function. A color-neutral carrier:
+   * D / absorption. A carrier that tints the light gets darker more slowly than its mean absorption says
+   * (the channel that passes best keeps the brightness up), so its curve is inverted from a table. Exact
+   * for cells without color layers, close for the others. Outside 0..E it continues straight; callers clamp.
+   */
+  function reliefOf(aW, E) {
+    const aWY = LR * aW[0] + LG * aW[1] + LB * aW[2], invA = aWY > 1e-9 ? 1 / aWY : 0;
+    const flat = Math.abs(aW[0] - aW[1]) <= 1e-6 * aWY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aWY;
+    if (flat || !(E > 0)) return function (D) { return D * invA; };
+    const TS = 512, dTab = new Float64Array(TS + 1);
+    for (let i = 0; i <= TS; i++) dTab[i] = -Math.log(CL.carrierLum(aW, E * i / TS));
+    const dMax = dTab[TS], endSlope = (E / TS) / (dTab[TS] - dTab[TS - 1]);
+    return function (D) {
+      if (!(D > 0)) return D * invA;
+      if (D >= dMax) return E + (D - dMax) * endSlope;
+      let lo = 0, hi = TS;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (dTab[mid] <= D) lo = mid; else hi = mid; }
+      return (lo + (D - dTab[lo]) / (dTab[hi] - dTab[lo])) * E / TS;
+    };
+  }
+
+  /**
+   * For p.grayMix: how much of the dark grays these filaments and layers cannot print neutrally: 0 = every dark gray
+   * has a combination that cancels the carrier's cast, 1 = none has (they come out in the carrier's
+   * tone). Needs no image. p as for CL.solve.
+   */
+  CL.grayMiss = function (p) {
+    const C = candidates(p), E = Math.max(0, p.tmax - p.tmin);
+    const tone = carrierTone(C.aW, E, C, reliefOf(C.aW, E), true);
+    return tone ? tone.miss : 0;
+  };
 
   /** All allowed layer combinations and their color relative to the pure carrier stack. */
   function candidates(p) {
-    const aW = CL.absorb(p.carrier.light || p.carrier.hex, p.carrier.td, p.tau, p.k);
+    const aW = CL.absorbOf(p.carrier, p.tau, p.k);
     const nb = p.bands.length;
-    const aF = p.bands.map(function (f) { return CL.absorb(f.light || f.hex, f.td, p.tau, p.k); });
+    const aF = p.bands.map(function (f) { return CL.absorbOf(f, p.tau, p.k); });
     const zone = p.zone > 0 ? Math.round(p.zone) : 0;
     const radix = p.bands.map(function (b) { return (zone ? Math.min(b.n, zone) : b.n) + 1; });
     let total = 1;
@@ -157,7 +242,7 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt }
+   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix }
    *      light = color of the light a filament lets through, if it differs from its own color (white),
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
    *      m = edge length of a color cell in pixels, n = max. layers of the filament,
@@ -171,32 +256,16 @@
     const E = Math.max(0, p.tmax - p.tmin);
     // darkest reachable neutral relative to the brightest: thickest relief + darkest neutral color zone
     const K = CL.carrierLum(aW, E) * C.neutralMin;
-    // Relief thickness for a darkening D = -ln(brightness factor). A color-neutral carrier: D / absorption.
-    // A carrier that tints the light gets darker more slowly than its mean absorption says (the channel
-    // that passes best keeps the brightness up), so its curve is inverted from a table. Exact for cells
-    // without color layers, close for the others. Outside 0..E it continues straight; callers clamp.
-    const flatCarrier = Math.abs(aW[0] - aW[1]) <= 1e-6 * aWY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aWY;
-    let eOf = function (D) { return D * invA; };
-    if (!flatCarrier && E > 0) {
-      const TS = 512, dTab = new Float64Array(TS + 1);
-      for (let i = 0; i <= TS; i++) dTab[i] = -Math.log(CL.carrierLum(aW, E * i / TS));
-      const dMax = dTab[TS], endSlope = (E / TS) / (dTab[TS] - dTab[TS - 1]);
-      eOf = function (D) {
-        if (!(D > 0)) return D * invA;
-        if (D >= dMax) return E + (D - dMax) * endSlope;
-        let lo = 0, hi = TS;
-        while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (dTab[mid] <= D) lo = mid; else hi = mid; }
-        return (lo + (D - dTab[lo]) / (dTab[hi] - dTab[lo])) * E / TS;
-      };
-    }
+    const eOf = reliefOf(aW, E);
 
     // Target values: compress the tonal range to what is printable, then average per color cell
     const mB = Math.max(1, p.m | 0);
     const bx = Math.ceil(w / mB), by = Math.ceil(H / mB);
     const tgt = new Float32Array(bx * by * 3), cnt = new Uint32Array(bx * by);
     const pixY = new Float32Array(w * H), tone3 = [0, 0, 0];
-    // p.adapt: false = aim at the image colors as they are, also with a carrier that tints the light
-    const adapt = p.adapt === false ? null : carrierTone(aW, E);
+    // p.adapt: false = always aim at the image colors as they are; p.grayMix: true = cancel the carrier's
+    // cast in grays with color layers where the model says that works (see carrierTone)
+    const adapt = p.adapt === false ? null : carrierTone(aW, E, C, eOf, p.grayMix === true);
     for (let j = 0; j < H; j++) {
       const bj = (j / mB) | 0;
       for (let i = 0; i < w; i++) {
@@ -482,6 +551,14 @@
       }
       zoneY = out;
     }
+    // A step far larger than one color layer (gray: no layers next to one of each color) has to reach the
+    // relief, or the cells on both sides of it come out much too bright and too dark. So the smoothing may
+    // move a cell's value only by SOFT_MAX (ln brightness).
+    const SOFT_MAX = 0.25;
+    if (soft > 0) for (let c = 0; c < bx * by; c++) {
+      const raw = Math.log(candY[choice[c]]) + candKey[choice[c]];
+      if (zoneY[c] > raw + SOFT_MAX) zoneY[c] = raw + SOFT_MAX; else if (zoneY[c] < raw - SOFT_MAX) zoneY[c] = raw - SOFT_MAX;
+    }
     if (hasKey) for (let c = 0; c < bx * by; c++) zoneY[c] -= candKey[choice[c]];
 
     // Scatter in the preview (p.scatter and p.cell given): the relief above the color zone spreads the light
@@ -537,7 +614,7 @@
     }
     return {
       w: w, h: H, bx: bx, by: by, m: mB, mix: mix, counts: counts, lo: lo, hi: hi, zoneLayers: zoneLayers,
-      relief: relief, sim: sim, contrast: 1 / K, tone: adapt ? { aW: aW, E: E } : null,
+      relief: relief, sim: sim, contrast: 1 / K, toned: !!adapt,
       frameSim: [Math.exp(-aW[0] * E), Math.exp(-aW[1] * E), Math.exp(-aW[2] * E)],
     };
   };
@@ -595,13 +672,12 @@
       if (!img.blur || img.blur.r !== r) img.blur = { r: r, data: boxBlur(img.data, img.w, img.h, r) };
       data = img.blur.data; sim = boxBlur(sol.sim, img.w, img.h, r);
     }
-    // the same targets the solver aimed at: grays in the carrier's tone (carrierTone)
-    const adapt = sol.tone ? carrierTone(sol.tone.aW, sol.tone.E) : null;
+    // Measured against the image as it is, not against the carrier-toned grays the solver may have had to
+    // aim at (carrierTone): a setting that gets the grays neutral has to rate better than one that cannot.
     let sum = 0;
     for (let q = 0; q < n; q++) {
       const o = q * 3;
       CL.tone(K, data[o], data[o + 1], data[o + 2], tone3, 0);
-      if (adapt) adapt(tone3, 0);
       const tr = tone3[0], tg = tone3[1], tb = tone3[2];
       const sr = sim[o] > 0 ? sim[o] : 0, sg = sim[o + 1] > 0 ? sim[o + 1] : 0, sb = sim[o + 2] > 0 ? sim[o + 2] : 0;
       const l = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb) - cb(0.4122214708 * sr + 0.5363325363 * sg + 0.0514459929 * sb);
