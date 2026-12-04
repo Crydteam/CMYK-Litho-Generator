@@ -45,6 +45,11 @@
   const SCATTER = 0.2;
   const inputs = Array.prototype.slice.call(document.querySelectorAll('[data-p]'));
   let source = null, view = 'sim', state = null, timer = 0;
+  // Compare view: share of the width (0..1) that shows the original, left of the dividing line
+  let split = 0.5;
+  // For checks from the browser console and for comparing a print photo with what was computed: the current result
+  // ({ v, g, data, sol, carrier, bands, ... }) or null.
+  CL.peek = function () { return state; };
 
   // ---------- Settings ----------
   function load() {
@@ -124,7 +129,7 @@
     DB.filter(function (e) { return e.kit === kitSel.value; }).forEach(function (e) {
       a[e.role + '_db'] = e.id; a[e.role + '_hex'] = e.hex; a[e.role + '_td'] = e.td; a[e.role + '_name'] = partName(e);
     });
-    apply(a); syncKit(); clearOpt(); schedule();
+    apply(a); syncKit(); clearOpt(); schedule(); cardStatus();
   });
   /** (Re)builds the option lists in the current language and keeps what is selected. */
   function relabelLists() {
@@ -168,7 +173,7 @@
     });
     kitSel.value = found;
   }
-  document.querySelectorAll('[data-role]').forEach(function (el) { el.addEventListener('input', function () { syncKit(); clearOpt(); }); });
+  document.querySelectorAll('[data-role]').forEach(function (el) { el.addEventListener('input', function () { syncKit(); clearOpt(); cardStatus(); }); });
 
   /** Keep the saved selection only if color and TD still match the database entry. */
   function checkDb(v) {
@@ -195,11 +200,106 @@
   // ---------- Automatic settings (simple mode) ----------
   // `light`: what the computation uses as the filament's color in transmitted light. For white that is a
   // warm tone, not the white the slicer shows (see CL.lightHex).
+  // ---------- Color card calibration ----------
+  // What the color card measured: absorption per filament, kept under role, color and TD value (CL.cardKey).
+  // It is stored in this browser, and in data/calibration.json when the page comes from the local server
+  // (node tools/serve.js): that file survives clearing the browser data and is shared by all browsers here.
+  const CARD_STORE = 'crydlitho.card.v2', CARD_ROLES = ['white', 'cyan', 'magenta', 'yellow'];
+  let cardLib = {}, cardFile = false, cardStamp = 0; // cardStamp: counts changes, so results that depend on it are redone
+  try {
+    cardLib = CL.cardLibClean(JSON.parse(localStorage.getItem(CARD_STORE) || 'null'));
+    // the first version kept one set only: { abs: { role: [3] }, sig: { role: 'hex|td' } }
+    const old = JSON.parse(localStorage.getItem('crydlitho.card.v1') || 'null');
+    if (old && old.abs && old.sig) {
+      const add = {};
+      CARD_ROLES.forEach(function (r) { if (typeof old.sig[r] === 'string') add[r + '|' + old.sig[r]] = old.abs[r]; });
+      cardLib = Object.assign(CL.cardLibClean(add), cardLib);
+      localStorage.setItem(CARD_STORE, JSON.stringify(cardLib));
+      localStorage.removeItem('crydlitho.card.v1');
+    }
+  } catch (e) { /* no calibration then */ }
+  const cardSig = function (v, n) { return CL.cardKey(n, v[n + '_hex'], v[n + '_td']); };
+  const cardAbs = function (v, n) { return cardLib[cardSig(v, n)] || null; };
+  const cardLocal = /^https?:$/.test(location.protocol) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  // Changes the file does not have yet: { set: { key: abs }, remove: [key] }. Kept across reloads, so a
+  // change made while the server was not running reaches the file the next time it is.
+  const CARD_PEND = 'crydlitho.card.pending', CARD_SYNCED = 'crydlitho.card.synced';
+  let cardPend = { set: {}, remove: [] };
+  try {
+    const p = JSON.parse(localStorage.getItem(CARD_PEND) || 'null');
+    if (p) cardPend = { set: CL.cardLibClean(p.set), remove: (Array.isArray(p.remove) ? p.remove : []).filter(function (k) { return typeof k === 'string'; }) };
+  } catch (e) { /* nothing pending then */ }
+  const cardStore = function () {
+    try { localStorage.setItem(CARD_STORE, JSON.stringify(cardLib)); if (cardLocal) localStorage.setItem(CARD_PEND, JSON.stringify(cardPend)); } catch (e) { /* does not matter */ }
+  };
+  /** The file's library replaces this browser's (the file is what all tabs and browsers share). */
+  function cardAdopt(lib) {
+    const before = JSON.stringify(cardLib);
+    cardLib = lib;
+    if (JSON.stringify(cardLib) !== before) { cardStamp++; clearOpt(); schedule(); }
+  }
+  /** Sends the pending changes; the server merges them into the file and answers with the whole library. */
+  function cardFlush() {
+    if (!cardLocal || typeof fetch !== 'function') return;
+    // a copy: cardPend goes on changing while the request is on its way
+    const sent = { set: Object.assign({}, cardPend.set), remove: cardPend.remove.slice() };
+    // nothing to send: only read, so that opening the page does not write the file
+    const idle = !Object.keys(sent.set).length && !sent.remove.length;
+    fetch('api/calibration', idle ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent) })
+      .then(function (r) { if (!r.ok) throw new Error('save'); return r.json(); })
+      .then(function (d) {
+        // what was changed while the request was on its way stays pending and goes on top
+        const set = {}, remove = cardPend.remove.filter(function (k) { return sent.remove.indexOf(k) < 0; });
+        Object.keys(cardPend.set).forEach(function (k) { if (sent.set[k] !== cardPend.set[k]) set[k] = cardPend.set[k]; });
+        cardPend = { set: set, remove: remove };
+        const lib = CL.cardLibClean(d && d.filaments);
+        Object.keys(set).forEach(function (k) { lib[k] = set[k]; });
+        remove.forEach(function (k) { delete lib[k]; });
+        cardAdopt(lib); cardFile = true;
+        try { localStorage.setItem(CARD_SYNCED, '1'); } catch (e) { /* does not matter */ }
+        cardStore(); cardStatus();
+        if (Object.keys(set).length || remove.length) cardFlush();
+      })
+      .catch(function () { cardFile = false; cardStatus(); });
+  }
+  /** A change of the library: set = { key: abs } to add, remove = [key] to delete. */
+  function cardChanged(set, remove) {
+    Object.keys(set).forEach(function (k) { cardLib[k] = set[k]; cardPend.set[k] = set[k]; cardPend.remove = cardPend.remove.filter(function (x) { return x !== k; }); });
+    remove.forEach(function (k) { delete cardLib[k]; delete cardPend.set[k]; if (cardPend.remove.indexOf(k) < 0) cardPend.remove.push(k); });
+    cardLib = CL.cardLibClean(cardLib);
+    cardStamp++;
+    // a running optimization would mix absorptions from before and after: start it again
+    if (optRun) { optRun.cancel = true; optRun.silent = true; if (optRun.pool) optRun.pool.close(); queueAuto(true); }
+    cardStore();
+    cardFlush();
+  }
+  /** At the start, with the local server: bring this browser and the file together. */
+  function cardSync() {
+    if (!cardLocal || typeof fetch !== 'function') return;
+    // the first time, what this browser already holds goes into the file; after that the file leads,
+    // so an entry removed in another browser stays removed
+    let first = true;
+    try { first = !localStorage.getItem(CARD_SYNCED); } catch (e) { /* treat as first */ }
+    if (first) Object.keys(cardLib).forEach(function (k) { if (!cardPend.set[k]) cardPend.set[k] = cardLib[k]; });
+    cardFlush();
+  }
   function fil(v, n) {
     const f = { id: n, hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || label(n), slot: v[n + '_slot'] };
+    const measured = cardAbs(v, n);
+    if (measured) f.abs = measured;
     // a database entry may bring its own measured light color; it only counts while the entry is still selected
     const e = dbEntry(v[n + '_db']);
     f.light = CL.lightHex({ hex: f.hex, light: e && e.light });
+    // Gray and black are not on the card. Next to a measured white they keep the ratio their TD values give,
+    // on the scale of the measurement: the model's scale (set by the residual transmission) and a measured
+    // one are unrelated, and the solver works with the difference between a filament and the white.
+    const mw = (n === 'grey' || n === 'black') ? cardAbs(v, 'white') : null;
+    if (mw) {
+      const ew = dbEntry(v.white_db), tau = v.tau / 100, L = CL.LUM;
+      const model = CL.absorb(CL.lightHex({ hex: v.white_hex, light: ew && ew.light }), v.white_td, tau, v.power);
+      const s = (L[0] * mw[0] + L[1] * mw[1] + L[2] * mw[2]) / Math.max(1e-9, L[0] * model[0] + L[1] * model[1] + L[2] * model[2]);
+      f.abs = CL.absorb(f.light, f.td, tau, v.power).map(function (a) { return a * s; });
+    }
     return f;
   }
   const SLOT_ORDER = ['white', 'cyan', 'magenta', 'yellow', 'grey', 'black'];
@@ -249,10 +349,11 @@
   /** Derives all detail settings from nozzle, color buildup and TD values. */
   function autoSettings(v) {
     // auto_zone / auto_range: result of the optimization for the current image (0 = rule of thumb below)
-    const h = 0.1, zone = v.auto_zone >= 2 ? Math.round(v.auto_zone) : 5, target = 8; // targeted brightness range 1 : 8
+    const zone = v.auto_zone >= 2 ? Math.round(v.auto_zone) : 5, target = 8; // targeted brightness range 1 : 8
     const f = filaments(v, zone);
+    const h = 0.1;
     const P = { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: h };
-    const a = CL.absorb(f.carrier.light, f.carrier.td, P.tau, P.k);
+    const a = CL.absorbOf(f.carrier, P.tau, P.k);
     // Relief only as thick as needed: what the color zone already darkens, the relief does not have to do.
     // At least 1.4 mm of headroom: every layer is one brightness step, below that the image gets steppy.
     let range = CL.carrierDepth(a, 1 / (target * CL.neutralMin(P)));
@@ -260,7 +361,8 @@
     if (v.auto_range > 0) range = v.auto_range;
     return {
       mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.25, cell: Math.round(v.nozzle * 20) / 10,
-      layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((0.2 + range) * 10) / 10, fine: false, cover: 0.6,
+      // tmax from the tmin that geometry() rounds to (0.24 mm at 0.08 and 0.12 mm layers), so the range survives the round trip
+      layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((Math.max(1, Math.round(0.2 / h)) * h + range) * 1000) / 1000, fine: false, cover: 0.6,
     };
   }
   // ---------- Computation ----------
@@ -426,20 +528,36 @@
     let frame = [40, 42, 48];
     // Cover layer: with the same lamp the whole image is darker by what the extra carrier material absorbs.
     // The solver leaves that out (it changes neither colors nor the brightness range), so the preview adds it.
-    const dim = view === 'sim' && g.cover > 0
-      ? CL.absorb(state.carrier.light, state.carrier.td, state.v.tau / 100, state.v.power).map(function (a) { return Math.exp(-a * g.cover); }) : [1, 1, 1];
-    if (view === 'sim') frame = sol.frameSim.map(function (x, c) { return to8(x * dim[c]); });
+    const compare = view === 'compare';
+    const dim = (view === 'sim' || compare) && g.cover > 0
+      ? CL.absorbOf(state.carrier, state.v.tau / 100, state.v.power).map(function (a) { return Math.exp(-a * g.cover); }) : [1, 1, 1];
+    if (view === 'sim' || compare) frame = sol.frameSim.map(function (x, c) { return to8(x * dim[c]); });
+    // dividing line in canvas pixels, kept inside the image (the frame is the same on both sides)
+    const lineX = compare ? g.F + Math.round(split * g.iw) : 0;
     if (view === 'relief') frame = [0, 0, 0];
     // Without light (estimate): the carrier reflects room light in its own color; the color zone shows
     // through it only as far as light gets down to it and back, i.e. twice through whatever lies on the
     // viewer's side (the relief, or the base when mirrored).
-    const unlit = view === 'unlit', aW = unlit ? CL.absorb(state.carrier.light, state.carrier.td, state.v.tau / 100, state.v.power) : null;
+    const unlit = view === 'unlit', aW = unlit ? CL.absorbOf(state.carrier, state.v.tau / 100, state.v.power) : null;
     const cw = unlit ? CL.hexToLin(state.carrier.hex) : null;
     if (unlit) frame = cw.map(to8);
     const vi = ['cyan', 'magenta', 'yellow'].indexOf(view);
     const tint = vi >= 0 ? CL.hexToLin(state.bands[vi].hex) : null;
     const cnt = tint ? sol.counts[vi] : null;
-    for (let j = 0; j < g.Y; j++) for (let i = 0; i < g.X; i++) {
+    // Compare: both sides are computed once per result (state is new after every computation), moving the
+    // line only copies them. The full loop on every pointer move would stall on large images.
+    if (compare && !state.cmp) state.cmp = [state.data, sol.sim].map(function (src, side) {
+      const m = ctx.createImageData(g.X, g.Y), e = m.data, k = side ? dim : [1, 1, 1];
+      for (let j = 0; j < g.Y; j++) for (let i = 0; i < g.X; i++) {
+        const o = (j * g.X + i) * 4, ii = i - g.F, jj = j - g.F;
+        let r = frame[0], gr = frame[1], b = frame[2];
+        if (ii >= 0 && jj >= 0 && ii < g.iw && jj < g.ih) { const q = (jj * g.iw + ii) * 3; r = to8(src[q] * k[0]); gr = to8(src[q + 1] * k[1]); b = to8(src[q + 2] * k[2]); }
+        e[o] = r; e[o + 1] = gr; e[o + 2] = b; e[o + 3] = 255;
+      }
+      return m;
+    });
+    if (compare) { ctx.putImageData(state.cmp[0], 0, 0); ctx.putImageData(state.cmp[1], 0, 0, lineX, 0, g.X - lineX, g.Y); }
+    else for (let j = 0; j < g.Y; j++) for (let i = 0; i < g.X; i++) {
       const o = (j * g.X + i) * 4, ii = i - g.F, jj = j - g.F;
       let r = frame[0], gr = frame[1], b = frame[2];
       if (ii >= 0 && jj >= 0 && ii < g.iw && jj < g.ih) {
@@ -463,7 +581,19 @@
       }
       d[o] = r; d[o + 1] = gr; d[o + 2] = b; d[o + 3] = 255;
     }
-    ctx.putImageData(im, 0, 0);
+    if (!compare) ctx.putImageData(im, 0, 0);
+    if (compare) {
+      // line and handle in screen pixels: u = canvas pixels per screen pixel
+      const u = 1 / Math.max(1e-6, Math.min(cv.clientWidth / g.X, cv.clientHeight / g.Y) || 1), cy = g.Y / 2, R = 13 * u;
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(lineX - 2 * u, 0, 4 * u, g.Y);
+      ctx.fillStyle = '#fff'; ctx.fillRect(lineX - u, 0, 2 * u, g.Y);
+      ctx.beginPath(); ctx.arc(lineX, cy, R, 0, 2 * Math.PI); ctx.fill();
+      ctx.lineWidth = 1.5 * u; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.stroke();
+      ctx.fillStyle = '#222'; ctx.beginPath();
+      ctx.moveTo(lineX - 9 * u, cy); ctx.lineTo(lineX - 3 * u, cy - 5 * u); ctx.lineTo(lineX - 3 * u, cy + 5 * u); ctx.closePath();
+      ctx.moveTo(lineX + 9 * u, cy); ctx.lineTo(lineX + 3 * u, cy - 5 * u); ctx.lineTo(lineX + 3 * u, cy + 5 * u); ctx.closePath();
+      ctx.fill();
+    }
     // Scale simulation and original smoothly, layer maps show the real cells
     cv.style.imageRendering = tint ? 'pixelated' : 'auto';
   }
@@ -523,11 +653,13 @@
       fact(t('info.fil'), used.map(function (f) { return '<span class="chip" style="background:' + esc(f.hex) + '"></span>' + f.slot + ' ' + esc(f.name) + ' <small>' + grams(f) + '</small>'; }).join(' '), 'wide');
     if (g.cover > 0) {
       // Brightness in transmitted light according to the computation model: the same absorption as in the solver
-      const a = CL.absorb(state.carrier.light, state.carrier.td, state.v.tau / 100, state.v.power);
+      const a = CL.absorbOf(state.carrier, state.v.tau / 100, state.v.power);
       const keep = CL.carrierLum(a, g.cover);
       html += fact(t('info.cover'), t('info.cover.simple', { t: mm2(g.cover), name: esc(state.carrier.name), p: Math.round(keep * 100) }), 'simple-only') +
         fact(t('info.cover'), t('info.cover.v', { t: mm2(g.cover), name: esc(state.carrier.name), side: t(g.coverRelief ? 'side.relief' : 'side.base'), p: Math.round(keep * 100) }), 'wide pro-only');
     }
+    // which values the colors are calculated with, so a calibration can be seen to be in use
+    html += fact(t('cal.title'), calLines([state.carrier].concat(state.bands), state.v), 'wide');
     // Details for pro mode
     html += fact(t('info.relief'), t('info.relief.v', { a: mm(g.tmin), b: mm(g.tmax), x: g.X, y: g.Y }), 'pro-only') +
       fact(t('info.cells'), t('info.cells.v', { x: sol.bx, y: sol.by, s: dec(Math.round(sol.m * g.res * 100) / 100) }), 'pro-only') +
@@ -563,6 +695,243 @@
     const v = read(), card = CL.tdStairs({ from: v.td_from, to: v.td_to, step: v.td_step });
     const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: card.sol, h: 0.1, base: 0, tmax: 0 });
     return { list: [{ fil: { id: 'td-stairs', name: t('td.name'), hex: '#cccccc' }, tris: m.carrier }], card: card };
+  }
+  /** Color card: white, cyan, magenta and yellow as chosen, independent of the image. */
+  function mixParts() {
+    const v = read(), card = CL.colorCard();
+    const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: card.sol, h: card.h, base: card.base, tmax: 0 });
+    syncSlots(v);
+    const fils = CARD_ROLES.map(function (n) { return fil(v, n); });
+    // the same slot numbers as for the picture; only a white that is not in use there takes the first free one
+    const taken = fils.slice(1).map(function (f) { return f.slot; });
+    if (!v.white_on && (v.grey_on || v.black_on)) { let s = 1; while (taken.indexOf(s) >= 0) s++; fils[0].slot = s; }
+    const list = fils.map(function (f, i) { return { fil: f, tris: i ? m.bands[i - 1] : m.carrier }; });
+    return { list: list.sort(function (a, b) { return a.fil.slot - b.fil.slot; }), card: card };
+  }
+  function mixSummary(c) {
+    return t('mix.summary', { w: c.X * c.res, h: c.Y * c.res, t: de(c.maxHeight), g: Math.max(1, Math.round(c.volume / 1000 * 1.24)) });
+  }
+  /**
+   * One entry per filament: how much red, green and blue light it lets through (white: 1 mm, colors: one
+   * layer of 0.1 mm), and whether that was measured with the color card or follows from color and TD value.
+   */
+  function calLines(fils, v) {
+    const pct = function (x) { const p = Math.exp(-x) * 100; return p < 10 ? dec(Math.round(p * 10) / 10) : String(Math.round(p)); };
+    return '<span class="cal"><small>' + t('cal.head') + '</small>' + fils.map(function (f, i) {
+      const ab = CL.absorbOf(f, v.tau / 100, v.power), d = i ? 0.1 : 1;
+      return '<span><span class="chip" style="background:' + esc(f.hex) + '"></span>' + esc(f.name) + ' <small>' + t('cal.line', { d: dec(d), r: pct(ab[0] * d), g: pct(ab[1] * d), b: pct(ab[2] * d) }) + ' · ' + t(f.abs ? 'cal.measured' : 'cal.model') + '</small></span>';
+    }).join('') + '</span>';
+  }
+  /** Says below the button which filaments run on measured values, and offers to remove them. */
+  function cardStatus() {
+    const v = read(), on = CARD_ROLES.filter(function (r) { return cardAbs(v, r); }), off = CARD_ROLES.filter(function (r) { return !cardAbs(v, r); });
+    const names = function (l) { return l.map(label).join(', '); };
+    $('cardState').textContent = !on.length ? '' : (off.length ? t('card.state.part', { names: names(on), lost: names(off) }) : t('card.state.all', { names: names(on) })) + ' ' + t(cardFile ? 'card.saved.file' : 'card.saved.browser');
+    $('cardClear').hidden = !on.length;
+    $('cardVals').innerHTML = on.length ? calLines(CARD_ROLES.map(function (r) { return fil(v, r); }), v) : '';
+  }
+
+  // The guided calibration: print the card, photograph it on the screen, apply what the photo says.
+  // cw.photo = the chosen photo (pixels), cw.read = what CL.photoRead made of it, cw.taps = corner dots set by hand
+  let cw = null;
+  const CARD_SCALE = 'crydlitho.card.scale';
+  const css = function (lin) { return 'rgb(' + lin.map(function (x) { return Math.round(CL.linToSrgb(Math.max(0, Math.min(1, x))) * 255); }).join(',') + ')'; };
+  const cardKey = function (v) { return CARD_ROLES.map(function (r) { return cardSig(v, r); }).join('/'); };
+  function cardStart() {
+    const v = read();
+    // a photo belongs to the filaments it was taken for
+    if (!cw || cw.key !== cardKey(v)) {
+      let k = 96 / 25.4; // CSS pixels per millimeter if the screen were what the browser assumes; the slider sets the real value
+      try { const s = parseFloat(localStorage.getItem(CARD_SCALE)); if (s >= 2.4 && s <= 8) k = s; } catch (e) { /* does not matter */ }
+      cw = { key: cardKey(v), step: 1, fit: null, scale: k, photo: null, read: null, taps: [], note: '', load: 0 };
+    }
+    cardShow();
+    const dlg = $('cardDlg');
+    if (typeof dlg.showModal === 'function' && !dlg.open) dlg.showModal();
+  }
+  /** Draws what gets photographed: white under the card, gray and color patches, a dot in each corner. */
+  function cardStageDraw() {
+    const st = CL.CARD_STAGE, k = cw.scale, el = $('cardStage');
+    el.textContent = '';
+    el.style.width = st.w * k + 'px'; el.style.height = st.h * k + 'px';
+    const box = function (at, bg, cls) {
+      const d = document.createElement('div');
+      d.style.left = at[0] * k + 'px'; d.style.top = at[1] * k + 'px'; d.style.width = at[2] * k + 'px'; d.style.height = at[3] * k + 'px';
+      if (bg) d.style.background = bg;
+      if (cls) d.className = cls;
+      el.appendChild(d);
+      return d;
+    };
+    box(st.white, '#fff');
+    box(st.card, '', 'slot').textContent = t('card.here');
+    box(st.grip, '', 'slot grip').textContent = t('card.grip');
+    // the dialog grows with the stage; if even the window is too small, say so
+    const need = Math.ceil(st.w * k) + 70;
+    $('cardDlg').style.width = 'min(calc(100vw - 32px), ' + Math.max(860, need) + 'px)';
+    $('cardSmall').hidden = need <= window.innerWidth - 32 && st.h * k + 40 <= window.innerHeight;
+    st.grays.forEach(function (g) { box(g.at, css([g.lv, g.lv, g.lv])); });
+    st.colors.forEach(function (p) { box(p.at, css(p.rgb.map(function (v) { return v * p.lv; }))); });
+    st.dots.forEach(function (p) { box([p[0] - st.dotR, p[1] - st.dotR, 2 * st.dotR, 2 * st.dotR], '#f0f', 'dot'); });
+  }
+  /** Takes a chosen picture file: reads its pixels and tries to find the dots and read the card right away. */
+  function cardLoad(file) {
+    if (!cw || !file) return;
+    // of several pictures chosen quickly the last one counts, whichever is decoded first
+    const mine = cw, id = ++cw.load;
+    const take = function (pixels) {
+      cw.step = 2;
+      cw.photo = pixels;
+      cw.taps = []; cw.read = null; cw.fit = null; cw.note = '';
+      const dots = CL.photoDots(cw.photo), r = dots ? CL.photoRead(cw.photo, dots) : null;
+      if (r && r.ok) cw.read = r;
+      cardShow();
+    };
+    const refuse = function (note) { cw.step = 2; cw.photo = null; cw.read = null; cw.fit = null; cw.note = note; cardShow(); };
+    // a camera's raw file: read here, the browser cannot (so far Sony ARW)
+    if (/\.arw$/i.test(file.name || '')) {
+      const rd = new FileReader();
+      rd.onload = function () {
+        if (cw !== mine || cw.load !== id) return;
+        let p = null;
+        try { p = CL.arwDecode(rd.result); } catch (e) { p = null; }
+        if (p) take(new ImageData(p.data, p.width, p.height)); else refuse('card.photo.raw');
+      };
+      rd.onerror = function () { if (cw === mine && cw.load === id) refuse('card.photo.format'); };
+      rd.readAsArrayBuffer(file);
+      return;
+    }
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = function () {
+      URL.revokeObjectURL(url);
+      if (cw !== mine || cw.load !== id) return;
+      const k = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(im.naturalWidth * k)); cv.height = Math.max(1, Math.round(im.naturalHeight * k));
+      const ctx = cv.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(im, 0, 0, cv.width, cv.height);
+      take(ctx.getImageData(0, 0, cv.width, cv.height));
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); if (cw === mine && cw.load === id) refuse('card.photo.format'); };
+    im.src = url;
+  }
+  /** The photo with what was read marked on it, or the dots tapped so far. */
+  function cardPaint() {
+    const p = cw.photo, cv = $('cardCanvas'), st = CL.CARD_STAGE;
+    cv.width = p.width; cv.height = p.height;
+    const ctx = cv.getContext('2d'), lw = Math.max(2, p.width / 450);
+    ctx.putImageData(p, 0, 0);
+    const mark = function (at, h) {
+      const q = [[at[0], at[1]], [at[0] + at[2], at[1]], [at[0] + at[2], at[1] + at[3]], [at[0], at[1] + at[3]]].map(function (c) { return CL.project(h, c[0], c[1]); });
+      ['#000', '#fff'].forEach(function (col, n) {
+        ctx.strokeStyle = col; ctx.lineWidth = n ? lw : lw * 2.2;
+        ctx.beginPath(); q.forEach(function (c, i) { if (i) ctx.lineTo(c[0], c[1]); else ctx.moveTo(c[0], c[1]); }); ctx.closePath(); ctx.stroke();
+      });
+    };
+    if (cw.read) {
+      st.fields.forEach(function (at) { mark(at, cw.read.h); });
+      st.whites.forEach(function (at) { mark(at, cw.read.h); });
+      st.room.forEach(function (at) { mark(at, cw.read.h); });
+      st.grays.forEach(function (g) { mark(g.at, cw.read.h); });
+      cw.read.colors.forEach(function (g) { mark(g.at, cw.read.h); });
+      $('cardPhotoMsg').textContent = t(cw.read.clipped ? 'card.photo.clip' : 'card.photo.ok') + (cw.read.room > 0.03 ? ' ' + t('card.photo.room', { p: Math.round(cw.read.room * 100) }) : '');
+    } else {
+      cw.taps.forEach(function (c) {
+        ['#000', '#fff'].forEach(function (col, n) { ctx.strokeStyle = col; ctx.lineWidth = n ? lw : lw * 2.2; ctx.beginPath(); ctx.arc(c[0], c[1], lw * 6, 0, 6.2832); ctx.stroke(); });
+      });
+      $('cardPhotoMsg').textContent = (cw.note ? t(cw.note) + ' ' : '') + t('card.photo.tap', { n: cw.taps.length });
+    }
+  }
+  /** A click on the photo sets one corner dot by hand; with four the card is read. */
+  function cardTap(ev) {
+    if (!cw || !cw.photo || cw.read) return;
+    const cv = $('cardCanvas'), b = cv.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    const p = CL.photoSnap(cw.photo, (ev.clientX - b.left) / b.width * cv.width, (ev.clientY - b.top) / b.height * cv.height);
+    // the same dot twice (a double click): not a second corner
+    if (cw.taps.some(function (q) { return Math.hypot(q[0] - p[0], q[1] - p[1]) < cv.width * 0.02; })) return;
+    cw.taps.push(p);
+    cw.note = '';
+    if (cw.taps.length === 4) {
+      const r = CL.photoRead(cw.photo, cw.taps);
+      if (r.ok) cw.read = r; else cw.note = 'card.photo.miss';
+      cw.taps = [];
+    }
+    cardShow();
+  }
+  function cardShow() {
+    if (cw.step === 3 && !cw.read) cw.step = 2; // nothing read (any more): back to the photo
+    const st = cw.step;
+    if (st !== 2 || cw.photo) $('cardDlg').style.width = '';
+    [1, 2, 3].forEach(function (n) { $('cardP' + n).hidden = n !== st; });
+    Array.prototype.forEach.call($('cardSteps').children, function (li, n) { li.classList.toggle('on', n === st - 1); if (n === st - 1) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+    $('cardBack').hidden = st === 1;
+    $('cardNext').hidden = false;
+    $('cardNext').disabled = false;
+    if (st === 1) $('cardNext').textContent = t('card.printed');
+    if (st === 2) {
+      $('cardShot').hidden = !!cw.photo; $('cardPhoto').hidden = !cw.photo;
+      $('cardNext').textContent = t('card.finish');
+      $('cardNext').disabled = !cw.read;
+      if (cw.photo) cardPaint();
+      else { $('cardScale').value = cw.scale; cardStageDraw(); $('cardShotMsg').textContent = cw.note ? t(cw.note) : ''; }
+    }
+    if (st === 3) {
+      const readings = cw.read.readings, r = CL.cardFit(readings, CL.PHOTO_FLOOR, cw.read.caps);
+      cw.fit = r.ok ? r : null;
+      const pairs = $('cardPairs');
+      pairs.textContent = '';
+      $('cardNext').textContent = t('card.apply');
+      $('cardNext').disabled = !r.ok;
+      if (!r.ok) { $('cardResult').textContent = t(r.why === 'weak' ? 'card.weak' : 'card.few'); return; }
+      const p = Math.round(r.rms * 100);
+      // fields that contradict each other this much give values worse than the built-in ones: not offered for use
+      const bad = r.spare >= 1 && r.rms > 0.4;
+      if (bad) { cw.fit = null; $('cardNext').disabled = true; }
+      $('cardResult').textContent = t(bad ? 'card.bad' : r.spare < 2 ? 'card.thin' : r.rms > 0.25 ? 'card.rough' : 'card.good', { n: r.used, p: p });
+      // the fit explains each field up to a common factor (what all fields lose alike): scale it to the readings
+      let k = 0, cnt = 0;
+      CL.CARD_FIELDS.forEach(function (fd, n) {
+        const e = CL.cardExpect(fd, r.abs);
+        for (let ch = 0; ch < 3; ch++) { if (readings[n][ch] <= CL.CARD_T_MIN) continue; k += Math.log(readings[n][ch] / Math.max(1e-6, e[ch])); cnt++; }
+      });
+      k = Math.exp(k / Math.max(1, cnt));
+      CL.CARD_FIELDS.forEach(function (fd, n) {
+        const fig = document.createElement('figure'), pair = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span'), cap = document.createElement('figcaption');
+        pair.className = 'pair';
+        a.style.background = css(readings[n]);
+        b.style.background = css(CL.cardExpect(fd, r.abs).map(function (x) { return x * k; }));
+        cap.textContent = fd.id + ' · ' + t('card.f.' + fd.id);
+        pair.appendChild(a); pair.appendChild(b); fig.appendChild(pair); fig.appendChild(cap); pairs.appendChild(fig);
+      });
+    }
+  }
+  function cardNext() {
+    if (cw.step === 1) cw.step = 2;
+    else if (cw.step === 2) { if (!cw.read) return; cw.step = 3; }
+    else if (cw.fit) {
+      const v = read();
+      // the filaments were changed behind the open dialog: this photo is not theirs
+      if (cardKey(v) !== cw.key) { cw = null; $('cardDlg').close(); cardStatus(); return; }
+      const set = {};
+      CARD_ROLES.forEach(function (r) { set[cardSig(v, r)] = cw.fit.abs[r]; });
+      cardChanged(set, []);
+      cw = null; // used up: the next card starts fresh
+      $('cardDlg').close();
+      cardStatus(); clearOpt(); schedule();
+      return;
+    }
+    cardShow();
+  }
+  /** Back to the stage for another photo. */
+  function cardRetake() { cw.photo = null; cw.read = null; cw.fit = null; cw.taps = []; cw.note = ''; cardShow(); }
+  function cardBack() {
+    if (cw.step === 3) cw.step = 2;
+    else if (cw.step === 2) {
+      // a dot set by hand is taken back first, then the photo
+      if (cw.photo && !cw.read && cw.taps.length) { cw.taps.pop(); cw.note = ''; cardShow(); return; }
+      if (cw.photo) { cardRetake(); return; }
+      cw.step = 1; cw.note = '';
+    }
+    cardShow();
   }
   const de = function (n) { return n.toFixed(1).replace('.', DEC()); };
   const com = function (n) { return String(Math.round(n * 100) / 100).replace('.', DEC()); };
@@ -618,49 +987,55 @@
     internal_solid_infill_pattern: 'monotonic', top_surface_pattern: 'monotonic', bottom_surface_pattern: 'monotonic',
     flush_into_infill: 0, flush_into_objects: 0, ironing_type: 'no ironing', detect_thin_wall: 1, brim_type: 'no_brim',
   };
-  function printRows(file, list, is3mf) {
-    const g = state.g, v = state.v, layers = g.baseLayers + state.sol.zoneLayers + Math.round(g.tmax / g.h);
-    const rows = [
-      [t('dlg.file'), file],
-      [t('dlg.layer'), com(g.h) + ' mm'],
-      [t('dlg.first'), com(v.first) + ' mm'],
-      [t('dlg.infill'), t('dlg.infill.v')],
-      [t('dlg.walls'), '1'],
-      [t('dlg.more'), t('dlg.more.v')],
-      [t('dlg.place'), t('dlg.place.v')],
-    ];
-    if (g.hz < g.h) rows.push([t('dlg.range'), t('dlg.range.v', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) })]);
-    list.forEach(function (p) {
-      rows.push([t('dlg.slot', { n: p.fil.slot }), t('dlg.slot.v', { name: p.fil.name, td: dec(p.fil.td), hex: String(p.fil.hex).toUpperCase(), g: grams(p.fil) })]);
-    });
-    rows.push([t('dlg.changes'), t('dlg.changes.v', { c: state.changes.changes, l: state.changes.layers, m: state.changes.most, d: changeTime(), s: v.swap })]);
-    rows.push([t('dlg.size'), t('dlg.size.v', { w: dec(Math.round(g.X * g.res * 10) / 10), h: dec(Math.round(g.Y * g.res * 10) / 10), t: dec(Math.round((state.zFlat + g.tmax) * 10) / 10), l: layers })]);
-    rows.push([t('dlg.note'), t(is3mf ? 'dlg.note.3mf' : 'dlg.note.stl')]);
-    return rows;
+  /**
+   * What the window after an export shows: only what has to be done in the slicer.
+   * o: { first, layer: mm, slots: [{ fil }] or null, range: text or '', is3mf }
+   * A 3MF carries its settings on the object, not in the general print settings, and the first layer
+   * height does not exist per object: that one is the only value to set by hand, so it stands first and big.
+   * Returns sections { title, note, big, rows: [[label, value]] }.
+   */
+  function slicerSections(o) {
+    const first = [t('dlg.first'), com(o.first) + ' mm'], layer = [t('dlg.layer'), com(o.layer) + ' mm'];
+    const fixed = [layer, [t('dlg.infill'), t('dlg.infill.v')], [t('dlg.walls'), '1']].concat(o.range ? [[t('dlg.range'), o.range]] : []);
+    const slots = (o.slots || []).map(function (p) { return [t('dlg.slot', { n: p.fil.slot }), p.fil.name]; });
+    const out = [];
+    if (o.is3mf) {
+      out.push({ title: t('dlg.hand'), note: t('dlg.first.note'), big: true, rows: [first] });
+      if (slots.length) out.push({ title: t('dlg.load'), note: '', rows: slots });
+      out.push({ title: t('dlg.check'), note: t('dlg.check.note'), rows: fixed });
+    } else {
+      out.push({ title: t('dlg.hand'), note: t('dlg.note.stl'), big: true, rows: [first].concat(fixed, [[t('dlg.more'), t('dlg.more.v')]]) });
+      if (slots.length) out.push({ title: t('dlg.assign'), note: '', rows: slots });
+    }
+    return out;
   }
-  function stairsRows(file, card) {
-    return [
-      [t('dlg.file'), file],
-      [t('dlg.layer'), com(0.1) + ' mm'],
-      [t('dlg.first'), com(0.2) + ' mm'],
-      [t('dlg.infill'), t('dlg.infill.v')],
-      [t('dlg.walls'), '1'],
-      [t('dlg.more'), t('dlg.more.v')],
-      [t('dlg.place'), t('dlg.place.v')],
-      [t('dlg.size'), tdSummary(card)],
-    ];
+  function printRows(list, is3mf) {
+    const g = state.g;
+    return slicerSections({ first: state.v.first, layer: g.h, slots: list, is3mf: is3mf,
+      range: g.hz < g.h ? t('dlg.range.v', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) }) : '' });
   }
   let slicerText = '', slicerStem = '';
-  /** Opens the window with the slicer settings; the same rows go into the text file. */
-  function showSlicer(rows, stem) {
-    const dlg = $('slicerDlg'), dl = $('slicerList');
-    dl.textContent = '';
-    rows.forEach(function (r) {
-      const dt = document.createElement('dt'), dd = document.createElement('dd');
-      dt.textContent = r[0]; dd.textContent = r[1];
-      dl.appendChild(dt); dl.appendChild(dd);
+  /** Opens the window with the slicer settings; the same sections go into the text file. */
+  function showSlicer(sections, stem) {
+    const dlg = $('slicerDlg'), body = $('slicerBody'), lines = ['CrydLitho – ' + t('dlg.title'), ''];
+    body.textContent = '';
+    sections.forEach(function (sec) {
+      const box = document.createElement('section'), h = document.createElement('h3'), dl = document.createElement('dl');
+      if (sec.big) box.className = 'big';
+      h.textContent = sec.title; box.appendChild(h);
+      lines.push(sec.title.toUpperCase());
+      sec.rows.forEach(function (r) {
+        const dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = r[0]; dd.textContent = r[1];
+        dl.appendChild(dt); dl.appendChild(dd);
+        lines.push('  ' + r[0] + ': ' + r[1]);
+      });
+      box.appendChild(dl);
+      if (sec.note) { const p = document.createElement('p'); p.textContent = sec.note; box.appendChild(p); lines.push('  ' + sec.note); }
+      lines.push('');
+      body.appendChild(box);
     });
-    slicerText = ['CrydLitho – ' + t('dlg.title'), ''].concat(rows.map(function (r) { return r[0] + ': ' + r[1]; })).join('\r\n') + '\r\n';
+    slicerText = lines.join('\r\n');
     slicerStem = stem;
     if (typeof dlg.showModal === 'function') { if (!dlg.open) dlg.showModal(); }
   }
@@ -668,17 +1043,17 @@
   $('slicerClose').addEventListener('click', function () { $('slicerDlg').close(); });
 
   function runExport(kind) {
-    const cal = kind === 'cal';
+    const mix = kind === 'mix', cal = kind === 'cal' || mix; // cal: a calibration print, needs no image
     if (!state && !cal) return;
-    const msg = $(cal ? 'tdMsg' : 'exportMsg'), btns = document.querySelectorAll('#export3mf, #exportZip, #exportCal');
+    const msg = $(mix ? 'mixMsg' : cal ? 'tdMsg' : 'exportMsg'), btns = document.querySelectorAll('#export3mf, #exportZip, #exportCal, #exportMix');
     btns.forEach(function (b) { b.disabled = true; });
     msg.textContent = t('exp.mesh');
     setTimeout(async function () {
       try {
-        const g = cal ? null : state.g, stairs = cal ? stairsParts() : null, all = cal ? stairs.list : parts();
+        const g = cal ? null : state.g, stairs = mix ? mixParts() : cal ? stairsParts() : null, all = cal ? stairs.list : parts();
         const list = all.filter(function (p) { return p.tris.length; });
         const skipped = all.filter(function (p) { return !p.tris.length; }).map(function (p) { return p.fil.name; });
-        const stem = cal ? t('td.stem') : 'crydlitho_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
+        const stem = mix ? t('mix.stem') : cal ? t('td.stem') : 'crydlitho_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
         let tris = 0;
         list.forEach(function (p) { tris += p.tris.length / 9; });
         if (kind === '3mf' || cal) {
@@ -698,12 +1073,12 @@
         }
         if (cal) {
           const c = stairs.card;
-          msg.textContent = t('exp.done.cal', { sum: tdSummary(c), tris: tris.toLocaleString(CL.locale()) });
+          msg.textContent = t('exp.done.cal', { sum: mix ? mixSummary(c) : tdSummary(c), tris: tris.toLocaleString(CL.locale()) });
         } else {
           msg.textContent = t('exp.done', { slots: list.map(function (p) { return p.fil.slot + ' = ' + p.fil.name; }).join(', '), tris: tris.toLocaleString(CL.locale()) }) +
             (g.hz < g.h ? t('exp.fine', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) }) : '') + (skipped.length ? t('exp.skipped', { names: skipped.join(', ') }) : '');
         }
-        showSlicer(cal ? stairsRows(stem + '.3mf', stairs.card) : printRows(stem + (kind === '3mf' ? '.3mf' : '.zip'), list, kind === '3mf'), stem);
+        showSlicer(cal ? slicerSections({ first: 0.2, layer: 0.1, slots: mix ? stairs.list : null, range: '', is3mf: true }) : printRows(list, kind === '3mf'), stem);
       } catch (e) {
         msg.textContent = t('exp.fail', { msg: e.message });
       }
@@ -746,7 +1121,7 @@
   // Not the goal: one run yields the suggestions for all three goals.
   const OPT_KEYS = ['zoom', 'rot', 'offX', 'offY', 'width', 'height', 'nozzle', 'tau', 'power', 'autolevel', 'white_on', 'grey_on', 'black_on']
     .concat(ROLES.map(function (r) { return r + '_hex'; }), ROLES.map(function (r) { return r + '_td'; }));
-  function optSignature(v) { return imageSerial + '|' + OPT_KEYS.map(function (k) { return v[k]; }).join('|'); }
+  function optSignature(v) { return imageSerial + '|' + cardStamp + '|' + OPT_KEYS.map(function (k) { return v[k]; }).join('|'); }
   /**
    * Starts the optimization by itself shortly after the last change; a running one is restarted.
    * In beginner mode after every change the result depends on; with anyMode also in pro mode
@@ -1139,9 +1514,26 @@
   $('fit').addEventListener('click', function () { fitToImage(); compute(); });
   (function () {
     const cv = $('view'), unit = function (n) { return Math.max(-1, Math.min(1, n)); };
-    let last = null;
-    cv.addEventListener('pointerdown', function (e) { if (!state) return; last = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); cv.classList.add('dragging'); });
+    let last = null, onLine = false;
+    // Compare view: position of the pointer as a share of the image width, and whether it is on the dividing line
+    const lineAt = function (e) {
+      const g = state.g, box = cv.getBoundingClientRect(), sc = Math.min(box.width / g.X, box.height / g.Y);
+      const x = (e.clientX - box.left - (box.width - g.X * sc) / 2) / sc; // canvas pixels
+      return { share: Math.max(0, Math.min(1, (x - g.F) / g.iw)), hit: Math.abs(x - (g.F + split * g.iw)) * sc <= 16 };
+    };
+    const setSplit = function (s) { split = s; $('split').value = Math.round(s * 100); render(); };
+    cv.addEventListener('pointerdown', function (e) {
+      if (!state) return;
+      cv.setPointerCapture(e.pointerId);
+      if (view === 'compare' && lineAt(e).hit) { onLine = true; return; }
+      last = { x: e.clientX, y: e.clientY }; cv.classList.add('dragging');
+    });
     cv.addEventListener('pointermove', function (e) {
+      if (state && view === 'compare') {
+        const p = lineAt(e);
+        if (onLine) { setSplit(p.share); return; }
+        cv.classList.toggle('online', p.hit && !last);
+      } else cv.classList.remove('online');
       if (!last || !state) return;
       const g = state.g, sc = Math.min(cv.clientWidth / g.X, cv.clientHeight / g.Y);
       let dx = (e.clientX - last.x) / sc; const dy = (e.clientY - last.y) / sc;
@@ -1155,7 +1547,8 @@
       });
       schedule(25);
     });
-    const end = function () { last = null; cv.classList.remove('dragging'); };
+    const end = function () { last = null; onLine = false; cv.classList.remove('dragging'); };
+    $('split').addEventListener('input', function () { split = $('split').value / 100; if (state) render(); });
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('wheel', function (e) {
       e.preventDefault();
@@ -1189,6 +1582,7 @@
   document.querySelectorAll('#views button').forEach(function (b) {
     b.addEventListener('click', function () {
       view = b.dataset.view;
+      $('splitRow').hidden = view !== 'compare';
       document.querySelectorAll('#views button').forEach(function (o) { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', String(o === b)); });
       if (state) render();
     });
@@ -1217,18 +1611,44 @@
   $('export3mf').addEventListener('click', function () { runExport('3mf'); });
   $('exportZip').addEventListener('click', function () { runExport('zip'); });
   $('exportCal').addEventListener('click', function () { runExport('cal'); });
+  $('exportMix').addEventListener('click', function () { runExport('mix'); });
+  $('cardOpen').addEventListener('click', cardStart);
+  $('cardNext').addEventListener('click', cardNext);
+  $('cardBack').addEventListener('click', cardBack);
+  $('cardCancel').addEventListener('click', function () { $('cardDlg').close(); });
+  $('cardScale').addEventListener('input', function () { cw.scale = parseFloat($('cardScale').value); try { localStorage.setItem(CARD_SCALE, String(cw.scale)); } catch (e) { /* does not matter */ } cardStageDraw(); });
+  $('cardPick').addEventListener('click', function () { $('cardFile').click(); });
+  $('cardFile').addEventListener('change', function () { const f = $('cardFile').files[0]; $('cardFile').value = ''; cardLoad(f); });
+  $('cardAgain').addEventListener('click', cardRetake);
+  $('cardCanvas').addEventListener('click', cardTap);
+  // the photo may also be dropped onto the dialog or pasted
+  // Dropped or pasted pictures belong to the dialog while it is open: they must not reach the page behind
+  // it, which would take them as the picture to print.
+  $('cardDlg').addEventListener('dragover', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
+  $('cardDlg').addEventListener('drop', function (ev) {
+    ev.preventDefault(); ev.stopPropagation();
+    const f = ev.dataTransfer && ev.dataTransfer.files[0];
+    if (cw && cw.step === 2 && f) cardLoad(f);
+  });
+  $('cardDlg').addEventListener('paste', function (ev) {
+    ev.stopPropagation();
+    if (!cw || cw.step !== 2 || !ev.clipboardData) return;
+    const f = Array.prototype.filter.call(ev.clipboardData.files || [], function (x) { return /^image\//.test(x.type); })[0];
+    if (f) { ev.preventDefault(); cardLoad(f); }
+  });
+  $('cardClear').addEventListener('click', function () { const v = read(); cw = null; cardChanged({}, CARD_ROLES.map(function (r) { return cardSig(v, r); })); cardStatus(); clearOpt(); schedule(); });
   ['td_from', 'td_to', 'td_step'].forEach(function (id) { $(id).addEventListener('input', tdInfo); });
   $('nozzle').addEventListener('input', function () { if (document.body.classList.contains('pro')) apply({ cell: Math.round(parseFloat($('nozzle').value) * 20) / 10 }); });
-  $('reset').addEventListener('click', function () { dropAlt(); $('optMsg').textContent = ''; apply(DEFAULTS); syncKit(); tdInfo(); fitToImage(); compute(); });
+  $('reset').addEventListener('click', function () { dropAlt(); $('optMsg').textContent = ''; apply(DEFAULTS); syncKit(); cardStatus(); tdInfo(); fitToImage(); compute(); });
   window.addEventListener('resize', function () { if (state) render(); });
 
   // ---------- Language ----------
   /** Everything that is not plain markup: lists, default part names, status lines, the facts below the preview. */
   function refreshLanguage() {
     document.querySelectorAll('.lang button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === CL.LANG)); });
-    relabelLists(); syncNames(); showFileName(); showRanges(); tdInfo();
+    relabelLists(); cardStatus(); if (cw && $('cardDlg').open) cardShow(); syncNames(); showFileName(); showRanges(); tdInfo();
     // status lines were written in the previous language
-    $('optMsg').textContent = ''; $('exportMsg').textContent = ''; $('tdMsg').textContent = ''; dropAlt();
+    $('optMsg').textContent = ''; $('exportMsg').textContent = ''; $('tdMsg').textContent = ''; $('mixMsg').textContent = ''; dropAlt();
     if (optRun) $('optimise').textContent = t('opt.cancel');
   }
   document.querySelectorAll('.lang button').forEach(function (b) {
@@ -1244,6 +1664,7 @@
   CL.applyI18n();
   load();
   refreshLanguage();
+  cardSync();
   syncKit();
   window.addEventListener('pageshow', function () { load(); syncNames(); syncKit(); tdInfo(); compute(); });
   syncAspect();

@@ -97,6 +97,14 @@
         <p class="hint" data-i18n-html="td.printline"><strong>Print:</strong> layer height 0.1 mm, first layer 0.2 mm, 100% infill.</p>
         <p id="tdMsg" class="hint" role="status"></p>
       </details>
+      <details class="tdbox">
+        <summary data-i18n="mix.q">Colors come out wrong?</summary>
+        <p class="hint" data-i18n="card.intro">A small test print shows how your filaments really mix. You print a card, lay it on the screen and take a photo of it. After that the preview uses your filaments as they are.</p>
+        <button id="cardOpen" class="wide" type="button" data-i18n="card.open">Calibrate colors with a test print</button>
+        <p id="cardState" class="hint" role="status"></p>
+        <div id="cardVals" class="hint"></div>
+        <button id="cardClear" class="wide" type="button" data-i18n="card.clear" hidden>Remove calibration</button>
+      </details>
       <details class="pro-only">
         <summary data-i18n="adv">Advanced</summary>
         <div class="row"><span class="lab"><label for="tau" data-i18n="lab.tau">Residual transmission</label><button type="button" class="q" aria-expanded="false" aria-controls="h_tau" data-i18n-aria="explain:lab.tau" aria-label="Explanation: Residual transmission">?</button></span><input type="number" id="tau" autocomplete="off" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
@@ -165,12 +173,14 @@
     <div id="views" role="group" data-i18n-aria="views.aria" aria-label="View">
       <button type="button" data-view="sim" class="on" aria-pressed="true" data-i18n="view.sim">Preview (backlit)</button>
       <button type="button" data-view="orig" aria-pressed="false" data-i18n="view.orig">Original</button>
+      <button type="button" data-view="compare" aria-pressed="false" data-i18n="view.compare">Compare</button>
       <button type="button" data-view="cyan" aria-pressed="false"><span class="chip"></span><span data-i18n="fil.cyan">Cyan</span></button>
       <button type="button" data-view="magenta" aria-pressed="false"><span class="chip"></span><span data-i18n="fil.magenta">Magenta</span></button>
       <button type="button" data-view="yellow" aria-pressed="false"><span class="chip"></span><span data-i18n="fil.yellow">Yellow</span></button>
       <button type="button" data-view="relief" aria-pressed="false" data-i18n="view.relief">Thickness</button>
       <button type="button" data-view="unlit" aria-pressed="false" data-i18n="view.unlit">Without light (estimate)</button>
     </div>
+    <div id="splitRow" hidden><span data-i18n="view.orig">Original</span><input type="range" id="split" autocomplete="off" min="0" max="100" step="1" value="50" data-i18n-aria="split.aria" aria-label="Dividing line between original and preview"><span data-i18n="split.sim">Preview</span></div>
     <div id="canvasWrap">
       <div id="busy" role="status" hidden><span id="busyText"></span><progress id="busyBar" max="100" value="0"></progress><button type="button" id="busyCancel" class="link" data-i18n="opt.cancel">Cancel</button></div>
       <canvas id="view" role="img" data-i18n-aria="canvas.aria" aria-label="Preview of the lithophane. Drag with the mouse to move the crop, zoom with the mouse wheel."></canvas></div>
@@ -180,10 +190,51 @@
 
 <dialog id="slicerDlg" aria-labelledby="slicerTitle">
   <h2 id="slicerTitle" data-i18n="dlg.title">Slicer settings</h2>
-  <dl id="slicerList"></dl>
+  <div id="slicerBody"></div>
   <div class="dlgbtns">
     <button type="button" id="slicerSave" data-i18n="dlg.save">Save as text file</button>
     <button type="button" id="slicerClose" class="primary" data-i18n="dlg.close" autofocus>Close</button>
+  </div>
+</dialog>
+
+<dialog id="cardDlg" aria-labelledby="cardTitle">
+  <h2 id="cardTitle" data-i18n="card.open">Calibrate colors with a test print</h2>
+  <ol id="cardSteps"><li data-i18n="card.s1">Print</li><li data-i18n="card.s2">Photograph</li><li data-i18n="card.s3">Apply</li></ol>
+  <section id="cardP1">
+    <p data-i18n="card.p1">The card has ten numbered fields: white in three thicknesses, each color alone, and the colors mixed. It needs white, cyan, magenta and yellow, the same spools you print your pictures with.</p>
+    <button id="exportMix" class="wide" type="button" data-i18n="mix.download">Download color card (3MF)</button>
+    <p class="hint" data-i18n-html="mix.printline"><strong>Print:</strong> white, cyan, magenta and yellow, layer height 0.1 mm, first layer 0.2 mm, 100% infill.</p>
+    <p id="mixMsg" class="hint" role="status"></p>
+  </section>
+  <section id="cardP2" hidden>
+    <div id="cardShot">
+      <p id="cardSmall" class="hint" data-i18n="card.small" hidden>This screen is too small for the card and the patches around it (about 13 × 10 cm are needed). Use a monitor, laptop or tablet.</p>
+      <ol id="cardHow">
+        <li data-i18n="card.how1">Make the room dark: lamp off, curtain closed. Light falling on the card from the front makes every field look brighter than it is. Screen at full brightness, night mode and automatic brightness off.</li>
+        <li data-i18n="card.how2">Hold the card by the strip at its bottom and put it against the dashed frame. Move the slider until the frame is as wide as the card. Numbers readable, your hand coming from below so that it covers none of the pink dots. A card without the strip is held by a piece of tape.</li>
+        <li data-i18n="card.how3">Take a photo, straight from the front, from about 30 cm, without flash. All four pink dots must be in the picture. A camera is better than a phone: phones brighten shadows and push colors, which costs accuracy. Best of all is a raw file from a Sony camera (ARW).</li>
+        <li data-i18n="card.how4">Get the photo onto this device (for example by mail to yourself, or by cable) and choose it below.</li>
+      </ol>
+      <div class="cardrow"><label for="cardScale" data-i18n="card.scale">Size of the frame</label><input type="range" id="cardScale" autocomplete="off" min="2.4" max="8" step="0.02"></div>
+      <div id="cardStageBox"><div id="cardStage"></div></div>
+      <button id="cardPick" class="wide" type="button" data-i18n="card.pick">Choose photo</button>
+      <input type="file" id="cardFile" accept="image/*,.arw" hidden>
+      <p id="cardShotMsg" class="hint" role="status"></p>
+    </div>
+    <div id="cardPhoto" hidden>
+      <p id="cardPhotoMsg" role="status"></p>
+      <canvas id="cardCanvas"></canvas>
+      <button id="cardAgain" class="wide" type="button" data-i18n="card.again">Use another photo</button>
+    </div>
+  </section>
+  <section id="cardP3" hidden>
+    <p id="cardResult" role="status"></p>
+    <div id="cardPairs"></div>
+  </section>
+  <div class="dlgbtns">
+    <button type="button" id="cardCancel" data-i18n="card.cancel">Close</button>
+    <button type="button" id="cardBack" data-i18n="card.back">Back</button>
+    <button type="button" id="cardNext" class="primary" data-i18n="card.next">Next</button>
   </div>
 </dialog>
 
