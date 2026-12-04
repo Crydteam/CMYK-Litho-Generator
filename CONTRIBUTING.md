@@ -16,6 +16,7 @@ can be saved in the tool itself; new filaments are added by pull request.
 | `name` | Product name and color, as printed on the spool. |
 | `role` | Under which color the filament can be selected: `white`, `grey`, `black`, `cyan`, `magenta` or `yellow`. |
 | `hex` | Color as `#rrggbb`. |
+| `abs` | Optional. Measured absorption per mm for red, green and blue light, `[r, g, b]`, as the color card in the tool gives it (shown under the preview as "Colors in the calculation"). With it the tool computes with the measurement instead of the estimate from `hex` and `td`. Give all four filaments of a set from the same card. |
 | `light` | Optional. Color of the light the filament lets through, if it differs from `hex`. Whites get a warm tone by default; set it only if you measured your white against a backlight. |
 | `td` | Transmission distance in mm. |
 | `note` | Optional: material, how the TD value was measured, printer, anything special. |

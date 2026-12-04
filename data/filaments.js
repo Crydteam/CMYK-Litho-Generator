@@ -14,6 +14,9 @@
  *   light   optional: color of the light the filament lets through, if it differs from hex.
  *           Whites get a warm tone by default (CL.WHITE_LIGHT in js/color.js); set this only if
  *           you have measured your white against a backlight.
+ *   abs     optional: measured absorption per mm for red, green and blue light, [r, g, b], as the color
+ *           card gives it (photo of the printed card on a screen). With it the tool computes with the
+ *           measurement instead of the estimate from hex and td. Give all four of a set from one card.
  *   note    optional: material, how it was measured, printer, anything special
  *   kit     optional: key of a set in CL.FILAMENT_KITS. Filaments with the same key can be
  *           applied in the tool for all colors with one click.
@@ -47,10 +50,10 @@
 
     // eSUN PLA+ CMYK. TD values provided by the project owner. The colors are the slicer colors
     // from his print profile, not measured.
-    { id: 'esun-pla-plus-cmyk-white', brand: 'eSUN', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 4.9, note: 'PLA+', kit: 'esun-pla-plus-cmyk' },
-    { id: 'esun-pla-plus-cmyk-cyan', brand: 'eSUN', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3ff', td: 1.4, note: 'PLA+', kit: 'esun-pla-plus-cmyk' },
-    { id: 'esun-pla-plus-cmyk-magenta', brand: 'eSUN', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#ff37af', td: 2.5, note: 'PLA+', kit: 'esun-pla-plus-cmyk' },
-    { id: 'esun-pla-plus-cmyk-yellow', brand: 'eSUN', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff014', td: 4.3, note: 'PLA+', kit: 'esun-pla-plus-cmyk' },
+    { id: 'esun-pla-plus-cmyk-white', brand: 'eSUN', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 4.9, abs: [0.43, 0.54, 0.84], note: 'PLA+; abs from a color card, 0.1 mm layers, raw photo on a screen', kit: 'esun-pla-plus-cmyk' },
+    { id: 'esun-pla-plus-cmyk-cyan', brand: 'eSUN', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3ff', td: 1.4, abs: [17.82, 7.75, 4.35], note: 'PLA+; abs from a color card', kit: 'esun-pla-plus-cmyk' },
+    { id: 'esun-pla-plus-cmyk-magenta', brand: 'eSUN', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#ff37af', td: 2.5, abs: [0.46, 21.39, 8.68], note: 'PLA+; abs from a color card', kit: 'esun-pla-plus-cmyk' },
+    { id: 'esun-pla-plus-cmyk-yellow', brand: 'eSUN', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff014', td: 4.3, abs: [0, 0, 15.61], note: 'PLA+; abs from a color card (blue: at least this much, the fields were black there)', kit: 'esun-pla-plus-cmyk' },
 
     // SUNLU CMYK Lithophane PLA+ (amazon.de/dp/B0F439NBX4). TD values provided by the project owner.
     // The colors are the tool's standard CMY tones, not measured.

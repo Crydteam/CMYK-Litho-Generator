@@ -198,6 +198,9 @@
     // candKey: darkening by the key filaments alone, as log(brightness without them / brightness with them)
     const candKey = new Float32Array(nc), isKey = p.bands.map(function (b) { return !!b.key; });
     let neutralMin = 1; // darkest approximately neutral combination
+    // darkY: the stack that a black is printed with when the relief follows the image (p.follow): the least
+    // colorful one among those that leave at most a quarter of the light (colorfulness relative to lightness)
+    let darkY = 1, darkScore = Infinity;
     const aMean = LR * aW[0] + LG * aW[1] + LB * aW[2];
     const tinted = Math.abs(aW[0] - aW[1]) > 1e-6 * aMean || Math.abs(aW[0] - aW[2]) > 1e-6 * aMean;
     for (let k = 0; k < nc; k++) {
@@ -229,12 +232,16 @@
         B0 = 0.0259040371 * l0 + 0.7827717662 * m0 - 0.8086757660 * q0;
       }
       const keyOnly = keyed && c0 === 0 && c1 === 0 && c2 === 0;
+      if (candY[k] <= 0.25 && candY[k] >= 0.005) {
+        const sc = Math.sqrt(A * A + B * B) / (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s);
+        if (sc < darkScore) { darkScore = sc; darkY = candY[k]; }
+      }
       if ((keyOnly || (A - A0) * (A - A0) + (B - B0) * (B - B0) < 0.03 * 0.03) && candY[k] < neutralMin) neutralMin = candY[k];
     }
     // The color zone may at most quadruple the tonal range. Very dense filaments
     // (tiny TD) would otherwise stretch the whole image to a range that only they reach.
     neutralMin = Math.max(neutralMin, 0.25);
-    return { aW: aW, nb: nb, nc: nc, digits: digits, cand: cand, candY: candY, candKey: candKey, hasKey: isKey.indexOf(true) >= 0, neutralMin: neutralMin, zone: zone };
+    return { aW: aW, nb: nb, nc: nc, digits: digits, cand: cand, candY: candY, candKey: candKey, hasKey: isKey.indexOf(true) >= 0, neutralMin: neutralMin, darkY: darkY < 1 ? darkY : neutralMin, zone: zone };
   }
 
   /** How much the color zone alone can darken neutrally (1 = not at all). */
@@ -242,7 +249,7 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix }
+   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL }
    *      light = color of the light a filament lets through, if it differs from its own color (white),
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
    *      m = edge length of a color cell in pixels, n = max. layers of the filament,
@@ -255,8 +262,15 @@
     const invA = aWY > 1e-9 ? 1 / aWY : 0;
     const E = Math.max(0, p.tmax - p.tmin);
     // darkest reachable neutral relative to the brightest: thickest relief + darkest neutral color zone
-    const K = CL.carrierLum(aW, E) * C.neutralMin;
+    // p.follow: the relief follows the image alone (thick where the image is dark), the color layers are
+    // chosen under it. Without it the relief makes up for what the color layers of each cell darken: more
+    // exact by the numbers, but the relief then has a step wherever the layers change, and every error of
+    // the model shows as a patch. With p.follow a black is the thickest relief over the dark stack.
+    const follow = p.follow === true, FOLLOW_L = p.followL >= 0 ? p.followL : 0.25, FOLLOW_FIX = p.followFix >= 0 ? p.followFix : Infinity;
+    const K = CL.carrierLum(aW, E) * (follow ? C.darkY : C.neutralMin);
     const eOf = reliefOf(aW, E);
+    const fE1 = E * (p.followKnee >= 0 ? p.followKnee : 0.7), fD1 = -Math.log(CL.carrierLum(aW, fE1)), fBlack = [0, 0, 0];
+    const pixE = follow ? new Float32Array(w * H) : null, cellE = follow ? new Float32Array(Math.ceil(w / Math.max(1, p.m | 0)) * Math.ceil(H / Math.max(1, p.m | 0))) : null;
 
     // Target values: compress the tonal range to what is printable, then average per color cell
     const mB = Math.max(1, p.m | 0);
@@ -266,6 +280,10 @@
     // p.adapt: false = always aim at the image colors as they are; p.grayMix: true = cancel the carrier's
     // cast in grays with color layers where the model says that works (see carrierTone)
     const adapt = p.adapt === false ? null : carrierTone(aW, E, C, eOf, p.grayMix === true);
+    // the darkest tone there is (a black of the image) gets the whole relief
+    CL.tone(K, 0, 0, 0, fBlack, 0);
+    if (adapt) adapt(fBlack, 0);
+    const fDmax = Math.max(fD1 + 1e-6, -Math.log(Math.max(1e-5, fBlack[0], fBlack[1], fBlack[2])));
     for (let j = 0; j < H; j++) {
       const bj = (j / mB) | 0;
       for (let i = 0; i < w; i++) {
@@ -275,6 +293,16 @@
         const r = tone3[0], g = tone3[1], bl = tone3[2];
         tgt[b * 3] += r; tgt[b * 3 + 1] += g; tgt[b * 3 + 2] += bl; cnt[b]++;
         pixY[j * w + i] = LR * r + LG * g + LB * bl;
+        if (follow) {
+          // Thickness by the strongest channel: a pure color stays thin, the color layers take away what the
+          // other channels have too much. Light tones get exactly the thickness that dims the white to
+          // them. Below the knee the rest of the relief is spread over all darker tones, so the dark parts of
+          // the image keep their drawing in the relief; their darkness comes from the color layers.
+          const D = -Math.log(Math.max(1e-5, r > g ? (r > bl ? r : bl) : (g > bl ? g : bl)));
+          let e = D <= fD1 ? eOf(D) : fE1 + (E - fE1) * (D - fD1) / (fDmax - fD1);
+          if (!(e > 0)) e = 0; else if (e > E) e = E;
+          pixE[j * w + i] = e; cellE[b] += e;
+        }
       }
     }
     for (let b = 0; b < bx * by; b++) {
@@ -282,12 +310,16 @@
       tgt[b * 3] *= inv; tgt[b * 3 + 1] *= inv; tgt[b * 3 + 2] *= inv;
     }
 
+    if (follow && p.followBlur !== 0 && bx > 2 && by > 2) {
+      const bl = boxBlur(tgt, bx, by, 1), f = p.followBlur > 0 ? p.followBlur : 0.5;
+      for (let q = 0; q < tgt.length; q++) tgt[q] = (1 - f) * tgt[q] + f * bl[q];
+    }
     const choice = new Uint32Array(bx * by);
     const cb = Math.cbrt;
     // Carrier color-neutral (all channels attenuated equally)? Then the fast path in nearest() applies.
     // p.exact forces the general path (for the comparison test).
     const neutral = !p.exact && Math.abs(aW[0] - aW[1]) <= 1e-6 * aWY && Math.abs(aW[0] - aW[2]) <= 1e-6 * aWY;
-    const sMin = CL.carrierLum(aW, E), candLab = new Float64Array(nc * 3), pre = new Float64Array(nc);
+    const sMin = CL.carrierLum(aW, E), candLab = new Float64Array(nc * 3), candLE = new Float64Array(nc), pre = new Float64Array(nc);
     /**
      * Nearest combination to a target color. Without eFix every combination is rated at the relief
      * thickness that would match its brightness (brightness is free). With eFix (extra relief in mm)
@@ -319,12 +351,33 @@
       };
       let best = 0, bestCost = Infinity;
       let lim = Infinity;
+      // p.follow: the relief is given, so a stack cannot be made lighter or darker by it. The hue decides:
+      // stack and target are compared at the same lightness, and how far the lightness is off counts less.
+      // Otherwise a dark yellow (brass) would get a brown stack for being dark, where yellow under the
+      // relief it has anyway is the better print.
+      // An (almost) gray target stays gray: for it the lightness counts even less (down to a tenth below
+      // GRAY_TO), so it gets the bare carrier or the dark stack with the wrong lightness, not a blue-green or
+      // reddish stack with the right one. A color cast in a gray reads as a fault, a lightness step does not.
+      // Not for dark targets (below GRAY_DARK): everything dark has little color, and there the lightness is
+      // what counts, a black must come out black.
+      const hue = eFix !== undefined && follow && p.followHue !== false, gf = p.followGray === false ? 1 : Math.max(0.1, Math.min(1, tC * tC / (GRAY_TO * GRAY_TO)), Math.min(1, (GRAY_DARK - tL) / 0.05)), wL = eFix !== undefined && follow ? FOLLOW_L * gf : 1;
+      // and it needs nothing denser than the dark stack that stands for black (the tone range ends there)
+      const grayT = eFix !== undefined && follow && gf < 1, grayY = C.darkY * 0.999;
+      // What the relief cannot darken counts in full: the relief evens out the lightness of every pixel, but a
+      // stack that stays lighter than the target even under the full relief shows that in the print. A black
+      // with a warm tinge would otherwise get a brown stack for its hue and come out brown instead of black.
+      // Only for dark targets with little color (below GRAY_DARK and REACH_C): a dark but colorful one, such as
+      // brass, keeps its hue (see p.follow above).
+      const wU = eFix !== undefined && follow && p.followReach !== false ? Math.max(0, Math.min(1, (GRAY_DARK - tL) / 0.05)) * Math.max(0, Math.min(1, (REACH_C - tC) / (REACH_C / 2))) : 0; // hardly at all for a gray of medium lightness, see above
+      const reach = function (k) { const u = tL < candLE[k] ? candLE[k] - tL : 0; return wU * u * u; };
       if (eFix !== undefined && neutral) {
         // color-neutral carrier at a fixed relief: every combination is just scaled, no exp / cube root per combination
         const c = cb(Math.exp(-aWY * eFix));
         for (let k = 0; k < nc; k++) {
-          const dL = c * candLab[k * 3] - tL, dA = c * candLab[k * 3 + 1] - tA, dB = c * candLab[k * 3 + 2] - tB;
-          let cost = dL * dL + dA * dA + dB * dB + keep(dA, dB);
+          if (grayT && candY[k] < grayY) continue;
+          const cL = c * candLab[k * 3], hs = hue && cL > 1e-6 ? tL / cL : 1;
+          const dL = cL - tL, dA = hs * c * candLab[k * 3 + 1] - tA, dB = hs * c * candLab[k * 3 + 2] - tB;
+          let cost = wL * dL * dL + dA * dA + dB * dB + keep(dA, dB) + (wU ? reach(k) : 0);
           if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
           if (cost < bestCost) { bestCost = cost; best = k; }
         }
@@ -342,7 +395,7 @@
           if (sc > 1) sc = 1; else if (sc < sMin) sc = sMin;
           const c = cb(sc);
           const dL = c * candLab[k * 3] - tL, dA = c * candLab[k * 3 + 1] - tA, dB = c * candLab[k * 3 + 2] - tB;
-          let cost = dL * dL + dA * dA + dB * dB + keep(dA, dB);
+          let cost = wL * dL * dL + dA * dA + dB * dB + keep(dA, dB);
           if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
           pre[k] = cost;
           if (cost < min) min = cost;
@@ -351,6 +404,7 @@
       }
       for (let k = 0; k < nc; k++) {
         if (eFix === undefined && pre[k] > lim) continue;
+        if (grayT && candY[k] < grayY) continue;
         // Choose the relief thickness so that the brightness is right (or take the given one)
         let e = eFix !== undefined ? eFix : eOf(Math.log(candY[k] / Yt));
         if (!(e > 0)) e = 0; else if (e > E) e = E;
@@ -360,11 +414,12 @@
         l = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
         m = cb(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl);
         s = cb(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
-        const dL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s - tL;
-        const dA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s - tA;
-        const dB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s - tB;
-        const d = dL * dL + dA * dA + dB * dB;
-        let cost = d + keep(dA, dB);
+        const cL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, hs = hue && cL > 1e-6 ? tL / cL : 1;
+        const dL = cL - tL;
+        const dA = hs * (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s) - tA;
+        const dB = hs * (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s) - tB;
+        const d = wL * dL * dL + dA * dA + dB * dB;
+        let cost = d + keep(dA, dB) + (wU ? reach(k) : 0);
         if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
         if (cost < bestCost) { bestCost = cost; best = k; }
       }
@@ -376,7 +431,7 @@
     // darkens least with key filaments: the relief does the work, key layers only add what it cannot reach.
     // The weight is far below a visible color difference, so it only decides between equal matches.
     const KEYPREF = 0.002, candKey = C.candKey, hasKey = C.hasKey;
-    const CHROMA_KEEP = p.chromaKeep >= 0 ? p.chromaKeep : 2, KEEP_FROM = 0.03;
+    const CHROMA_KEEP = p.chromaKeep >= 0 ? p.chromaKeep : 2, KEEP_FROM = 0.03, GRAY_TO = p.grayTo > 0 ? p.grayTo : 0.06, GRAY_DARK = Math.cbrt(C.darkY) + 0.05, REACH_C = p.reachC > 0 ? p.reachC : 0.08; // a little lighter than the dark stack without relief
     for (let k = 0; k < nc; k++) {
       const r = cand[k * 3], g = cand[k * 3 + 1], bl = cand[k * 3 + 2];
       const l = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
@@ -385,6 +440,8 @@
       candLab[k * 3] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
       candLab[k * 3 + 1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
       candLab[k * 3 + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+      const rE = r * Math.exp(-aW[0] * E), gE = g * Math.exp(-aW[1] * E), bE = bl * Math.exp(-aW[2] * E);
+      candLE[k] = 0.2104542553 * cb(0.4122214708 * rE + 0.5363325363 * gE + 0.0514459929 * bE) + 0.7936177850 * cb(0.2119034982 * rE + 0.6806995451 * gE + 0.1073969566 * bE) - 0.0040720468 * cb(0.0883024619 * rE + 0.2817188376 * gE + 0.6299787005 * bE);
     }
     // Mixing by neighboring cells (p.mix: true; off by default): one layer of a strong filament is a big color step,
     // so in-between tones such as a dark brown are not available as a single combination. The error of
@@ -403,6 +460,23 @@
     //
     // Off by default: a test print (100 mm, 0.4 mm nozzle, 0.75 mm cells) showed the mixed cells as
     // speckle even under 2 mm of relief. The relief blurs them far less than assumed here.
+    // Line screen (p.screen, only with p.follow): one layer of a strong filament is a big color step, so a
+    // tone between two stacks (a muted brown between "one" and "two" yellow layers, a gray between a reddish
+    // and a bluish stack) otherwise falls to one side over a whole area and shows as a colored patch. Here
+    // every fourth or every second ROW of cells takes the second stack, so the area averages to the tone in
+    // between. Whole rows, not single cells: a nozzle prints lines well and dots badly. Only stacks of
+    // similar lightness are paired (SCREEN_DL), because the relief cannot even out single rows.
+    const SCREEN = follow && p.screen === true ? [0.125, 0.625, 0.375, 0.875] : null;
+    const SCREEN_DL = p.screenDL > 0 ? p.screenDL : 0.08, SCREEN_MIN = 0.01, SCREEN_GAIN = 0.5, labK = new Float64Array(3);
+    // Oklab of a color under e mm of carrier; a and b scaled to the lightness refL (the relief sets the lightness)
+    const labAt = function (r, g, bl, e, refL) {
+      if (e > 0) { r *= Math.exp(-aW[0] * e); g *= Math.exp(-aW[1] * e); bl *= Math.exp(-aW[2] * e); }
+      const l = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
+      const m = cb(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl);
+      const s = cb(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
+      const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, hs = refL > 0 && L > 1e-6 ? refL / L : 1;
+      labK[0] = L; labK[1] = hs * (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s); labK[2] = hs * (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s);
+    };
     const scatterOn = p.scatter > 0 && p.cell > 0, MIX_FULL = 1;
     const mix = p.mix === true && bx * by > 1 && (scatterOn || p.scatter === undefined);
     const errC = mix ? new Float32Array(bx * by * 3) : null;
@@ -410,6 +484,31 @@
     for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
       const b = bj * bx + bi;
       const r0 = Math.max(1e-4, tgt[b * 3]), g0 = Math.max(1e-4, tgt[b * 3 + 1]), b0 = Math.max(1e-4, tgt[b * 3 + 2]);
+      if (follow) {
+        const eC = cellE[b] / Math.max(1, cnt[b]), k1 = nearest(r0, g0, b0, eC);
+        choice[b] = k1;
+        if (!SCREEN) continue;
+        // Line screen: where the color lies between two stacks, single rows of cells take the second one
+        labAt(r0, g0, b0, 0, 0); const tL = labK[0], tA = labK[1], tB = labK[2];
+        labAt(cand[k1 * 3], cand[k1 * 3 + 1], cand[k1 * 3 + 2], eC, tL); const L1 = labK[0], a1 = labK[1], b1 = labK[2];
+        const dA = tA - a1, dB = tB - b1, d1 = dA * dA + dB * dB;
+        if (d1 < SCREEN_MIN * SCREEN_MIN) continue;
+        let k2 = -1, f2 = 0, res2 = d1 * SCREEN_GAIN;
+        for (let k = 0; k < nc; k++) {
+          let step = 0; for (let n = 0; n < nb; n++) step += Math.abs(digits[k * nb + n] - digits[k1 * nb + n]);
+          if (step !== 1) continue; // only the next stack: one layer of one filament more or less
+          labAt(cand[k * 3], cand[k * 3 + 1], cand[k * 3 + 2], eC, tL);
+          if (Math.abs(labK[0] - L1) > SCREEN_DL) continue;
+          const vx = labK[1] - a1, vy = labK[2] - b1, vv = vx * vx + vy * vy;
+          if (vv < 1e-8) continue;
+          let fr = (dA * vx + dB * vy) / vv;
+          if (fr <= 0) continue; if (fr > 0.5) fr = 0.5;
+          const ex = dA - fr * vx, ey = dB - fr * vy, res = ex * ex + ey * ey;
+          if (res < res2) { res2 = res; k2 = k; f2 = fr; }
+        }
+        if (k2 >= 0 && SCREEN[bj & 3] < f2) choice[b] = k2;
+        continue;
+      }
       const k0 = nearest(r0, g0, b0); // the choice without mixing
       if (!mix) { choice[b] = k0; continue; }
       // relief this neighborhood gets: the one that matches the unmixed choice
@@ -504,7 +603,7 @@
             for (let k = 0; k < nc; k++) {
               if (bad[k]) continue;
               const dL = candLab[k * 3] - candLab[me * 3], dA = candLab[k * 3 + 1] - candLab[me * 3 + 1], dB = candLab[k * 3 + 2] - candLab[me * 3 + 2];
-              const d = dL * dL + dA * dA + dB * dB;
+              const d = wL * dL * dL + dA * dA + dB * dB;
               if (d < bd) { bd = d; best = k; }
             }
             to[me] = best;
@@ -574,8 +673,54 @@
       for (let r = 1; r <= 3; r++) blurLv.push(boxBlur(boxBlur(base, bx, by, r), bx, by, r));
     }
 
-    // Relief and simulation per pixel
+    // Relief per pixel: what the smoothed color zone leaves to do for the brightness of the pixel
     const relief = new Float32Array(w * H), sim = new Float32Array(w * H * 3);
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < w; i++) {
+        let fx = (i + 0.5) / mB - 0.5, fy = (j + 0.5) / mB - 0.5;
+        if (fx < 0) fx = 0; if (fy < 0) fy = 0;
+        let x0 = fx | 0, y0 = fy | 0;
+        if (x0 > bx - 1) x0 = bx - 1; if (y0 > by - 1) y0 = by - 1;
+        const x1 = x0 < bx - 1 ? x0 + 1 : x0, y1 = y0 < by - 1 ? y0 + 1 : y0;
+        const tx = Math.min(1, fx - x0), ty = Math.min(1, fy - y0);
+        const zy = zoneY[y0 * bx + x0] * (1 - tx) * (1 - ty) + zoneY[y0 * bx + x1] * tx * (1 - ty) + zoneY[y1 * bx + x0] * (1 - tx) * ty + zoneY[y1 * bx + x1] * tx * ty;
+        let e = eOf(zy - Math.log(Math.max(1e-5, pixY[j * w + i])));
+        if (follow) {
+          // The layers were chosen under the relief of the image; the relief then makes up what they leave
+          // too light or too dark, pixel by pixel. Without that every cell whose stack is a little off shows
+          // as a block (tried: the preview turned into tiles and thin objects fell apart). p.followFix (mm)
+          // limits how far the relief may leave the image's own for it: calmer to print, blockier to look at.
+          const e0 = pixE[j * w + i];
+          if (e > e0 + FOLLOW_FIX) e = e0 + FOLLOW_FIX; else if (e < e0 - FOLLOW_FIX) e = e0 - FOLLOW_FIX;
+        }
+        if (!(e > 0)) e = 0; else if (e > E) e = E;
+        relief[j * w + i] = e;
+      }
+    }
+    // Thin peaks (p.thin, p.rise, both in mm; needs p.cell): a dark line in the image becomes a wall as
+    // narrow as the line and as high as the relief goes. The nozzle knocks against such walls and pulls
+    // strings between them. So whatever is narrower than p.thin may stand at most p.rise above the relief
+    // that is left when it is taken away (an erosion followed by a dilation). The line gets lighter by
+    // that; the preview below shows it as it is then printed. Grooves stay: they hurt no print.
+    if (p.thin > 0 && p.cell > 0 && E > 0) {
+      const rad = Math.max(1, Math.round(p.thin / (p.cell / mB) / 2)), rise = p.rise >= 0 ? p.rise : 0.6;
+      const runs = function (src, len, lines, step, lineStep, min) {
+        const out = new Float32Array(src.length);
+        for (let l = 0; l < lines; l++) for (let i = 0; i < len; i++) {
+          let v = min ? Infinity : -Infinity;
+          for (let d = -rad; d <= rad; d++) {
+            const x = i + d < 0 ? 0 : i + d >= len ? len - 1 : i + d, s = src[l * lineStep + x * step];
+            if (min ? s < v : s > v) v = s;
+          }
+          out[l * lineStep + i * step] = v;
+        }
+        return out;
+      };
+      const open = runs(runs(runs(runs(relief, w, H, 1, w, true), H, w, w, 1, true), w, H, 1, w, false), H, w, w, 1, false);
+      for (let q = 0; q < relief.length; q++) if (relief[q] > open[q] + rise) relief[q] = open[q] + rise;
+    }
+
+    // Simulation per pixel
     for (let j = 0; j < H; j++) {
       const bj = (j / mB) | 0;
       for (let i = 0; i < w; i++) {
@@ -593,9 +738,7 @@
         let cr = cand[k00] * w00 + cand[k10] * w10 + cand[k01] * w01 + cand[k11] * w11;
         let cg = cand[k00 + 1] * w00 + cand[k10 + 1] * w10 + cand[k01 + 1] * w01 + cand[k11 + 1] * w11;
         let cbl = cand[k00 + 2] * w00 + cand[k10 + 2] * w10 + cand[k01 + 2] * w01 + cand[k11 + 2] * w11;
-        const zy = zoneY[y0 * bx + x0] * w00 + zoneY[y0 * bx + x1] * w10 + zoneY[y1 * bx + x0] * w01 + zoneY[y1 * bx + x1] * w11;
-        let e = eOf(zy - Math.log(Math.max(1e-5, pixY[q])));
-        if (!(e > 0)) e = 0; else if (e > E) e = E;
+        const e = relief[q];
         relief[q] = p.tmin + e;
         if (scatterOn) {
           // blur radius in cells for this pixel, blended between the precomputed levels 0..3

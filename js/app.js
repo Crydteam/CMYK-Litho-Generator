@@ -31,7 +31,7 @@
     // for far too weak, stacked too many color layers and the prints came out oversaturated.
     // Phone photos exaggerate saturation, so this is a rough fit (plausible range about 4 to 8).
     tau: 1, power: 5,
-    width: 100, frame: 2, res: 0.25, cell: 0.8,
+    width: 100, frame: 2, res: 0.2, cell: 0.4,
     layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6,
   };
 
@@ -43,6 +43,7 @@
   // Not applied when the smooth side faces the viewer (mirrored), because the color zone is then in front.
   // 0.2: a test print still showed single 0.75 mm cells under 2 mm of relief, so the blur is well below one cell there.
   const SCATTER = 0.2;
+  const RANGE_MIN = 1.2; // least relief (mm) the automatic fit suggests
   const inputs = Array.prototype.slice.call(document.querySelectorAll('[data-p]'));
   let source = null, view = 'sim', state = null, timer = 0;
   // Compare view: share of the width (0..1) that shows the original, left of the dividing line
@@ -59,6 +60,8 @@
       // the earlier default value of the color strength (3) was clearly too strong
       // earlier defaults of the color strength (3, then 0.8) move to the current one
       if (saved.model !== MODEL && (saved.power === 3 || saved.power === 0.8)) saved.power = DEFAULTS.power;
+      // the earlier coarse grid (0.25 mm pixels, 0.8 mm color cells) showed as blocks: move it to the finer default
+      if (!saved.grid && saved.res === 0.25 && saved.cell === 0.8) { saved.res = DEFAULTS.res; saved.cell = DEFAULTS.cell; }
     } catch (e) { /* continue without storage */ }
     const all = checkDb(Object.assign({}, DEFAULTS, saved));
     // Keep to the limits of the TD stairs for older saved values as well
@@ -89,7 +92,7 @@
         v[k] = n;
       } else v[k] = el.value;
     });
-    try { localStorage.setItem(STORE, JSON.stringify(Object.assign({ model: MODEL }, v))); } catch (e) { /* does not matter */ }
+    try { localStorage.setItem(STORE, JSON.stringify(Object.assign({ model: MODEL, grid: 1 }, v))); } catch (e) { /* does not matter */ }
     return v;
   }
   function showRanges() {
@@ -283,17 +286,23 @@
     if (first) Object.keys(cardLib).forEach(function (k) { if (!cardPend.set[k]) cardPend.set[k] = cardLib[k]; });
     cardFlush();
   }
+  /** The measured absorption of a filament list entry, or null if it has none (or a malformed one). */
+  function dbAbs(e) {
+    const a = e && e.abs;
+    return Array.isArray(a) && a.length === 3 && a.every(function (x) { return typeof x === 'number' && isFinite(x) && x >= 0 && x < 1000; }) ? a.slice() : null;
+  }
   function fil(v, n) {
     const f = { id: n, hex: v[n + '_hex'], td: v[n + '_td'], name: v[n + '_name'] || label(n), slot: v[n + '_slot'] };
-    const measured = cardAbs(v, n);
-    if (measured) f.abs = measured;
-    // a database entry may bring its own measured light color; it only counts while the entry is still selected
+    // a database entry may bring its own measured values (absorption, light color); they only count while the entry is still selected
     const e = dbEntry(v[n + '_db']);
+    // the user's own color card comes first, then what the filament list has measured, then the estimate
+    const own = cardAbs(v, n), listed = e && dbAbs(e);
+    if (own) { f.abs = own; f.src = 'card'; } else if (listed) { f.abs = listed; f.src = 'list'; }
     f.light = CL.lightHex({ hex: f.hex, light: e && e.light });
     // Gray and black are not on the card. Next to a measured white they keep the ratio their TD values give,
     // on the scale of the measurement: the model's scale (set by the residual transmission) and a measured
     // one are unrelated, and the solver works with the difference between a filament and the white.
-    const mw = (n === 'grey' || n === 'black') ? cardAbs(v, 'white') : null;
+    const mw = (n === 'grey' || n === 'black') ? (cardAbs(v, 'white') || dbAbs(dbEntry(v.white_db))) : null;
     if (mw) {
       const ew = dbEntry(v.white_db), tau = v.tau / 100, L = CL.LUM;
       const model = CL.absorb(CL.lightHex({ hex: v.white_hex, light: ew && ew.light }), v.white_td, tau, v.power);
@@ -360,7 +369,7 @@
     range = Math.round(Math.min(3, Math.max(1.4, range)) / h) * h;
     if (v.auto_range > 0) range = v.auto_range;
     return {
-      mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.25, cell: Math.round(v.nozzle * 20) / 10,
+      mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.2, cell: Math.round(v.nozzle * 10) / 10,
       // tmax from the tmin that geometry() rounds to (0.24 mm at 0.08 and 0.12 mm layers), so the range survives the round trip
       layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((Math.max(1, Math.round(0.2 / h)) * h + range) * 1000) / 1000, fine: false, cover: 0.6,
     };
@@ -401,11 +410,13 @@
     x.fillStyle = '#fff'; x.fillRect(0, 0, g.iw, g.ih);
     x.imageSmoothingQuality = 'high';
     if (v.mirror) { x.translate(g.iw, 0); x.scale(-1, 1); }
-    // Crop: the image always fills the frame completely (even when rotated), zoom and offset are added on top
+    // Crop: the image fills the frame completely (even when rotated). With the format of the photo that is the
+    // whole photo; only a different format cuts something off, and the offset says where. The zoom of the
+    // preview is a magnifier for looking and never changes what is exported.
     const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
     const th = v.rot * Math.PI / 180, ac = Math.abs(Math.cos(th)), as = Math.abs(Math.sin(th));
     const needX = g.iw * ac + g.ih * as, needY = g.iw * as + g.ih * ac;
-    const cover = Math.max(needX / sw, needY / sh) * v.zoom;
+    const cover = Math.max(needX / sw, needY / sh);
     g.slackX = sw * cover - needX; g.slackY = sh * cover - needY;
     x.translate(g.iw / 2, g.ih / 2); x.rotate(th);
     x.translate(-v.offX * g.slackX / 2, -v.offY * g.slackY / 2);
@@ -469,13 +480,15 @@
     const data = readPixels(g, v);
     const zone = g.zone;
     const f = filaments(v, zone), carrier = f.carrier, bands = f.bands, keys = f.keys;
-    const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, {
-      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmax, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER,
-    });
+    const solveP = {
+      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmax, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER, thin: g.m * g.res, follow: true, followBlur: 0, screen: true,
+    };
+    const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, solveP);
     const zFlat = g.base + sol.zoneLayers * g.hz;
-    state = { v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, zone: zone, changes: CL.countChanges(sol), vol: volumes(g, sol, zFlat, carrier, bands), noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
+    state = { p: solveP, v: v, g: g, data: data, sol: sol, carrier: carrier, bands: bands, zFlat: zFlat, zone: zone, changes: CL.countChanges(sol), vol: volumes(g, sol, zFlat, carrier, bands), noKey: !['white', 'grey', 'black'].some(function (n) { return v[n + '_on']; }) };
     $('keyHint').textContent = (state.noKey ? t('key.none') : '') + t('key.carrier', { name: carrier.name }) +
       (keys.length > 1 ? t('key.more', { names: keys.slice(1).map(function (k) { return k.name; }).join(', ') }) : '');
+    $('debugRow').hidden = false;
     render(); info(); syncFormat();
     // Beginner mode: optimize by itself whenever something the result depends on has changed
     if (modeChanged && optResult) { showAlternatives(optResult.picks, GOAL_W[v.goal] ? v.goal : 0, optResult.tmin); $('optMsg').textContent = ''; }
@@ -719,7 +732,7 @@
     const pct = function (x) { const p = Math.exp(-x) * 100; return p < 10 ? dec(Math.round(p * 10) / 10) : String(Math.round(p)); };
     return '<span class="cal"><small>' + t('cal.head') + '</small>' + fils.map(function (f, i) {
       const ab = CL.absorbOf(f, v.tau / 100, v.power), d = i ? 0.1 : 1;
-      return '<span><span class="chip" style="background:' + esc(f.hex) + '"></span>' + esc(f.name) + ' <small>' + t('cal.line', { d: dec(d), r: pct(ab[0] * d), g: pct(ab[1] * d), b: pct(ab[2] * d) }) + ' · ' + t(f.abs ? 'cal.measured' : 'cal.model') + '</small></span>';
+      return '<span><span class="chip" style="background:' + esc(f.hex) + '"></span>' + esc(f.name) + ' <small>' + t('cal.line', { d: dec(d), r: pct(ab[0] * d), g: pct(ab[1] * d), b: pct(ab[2] * d) }) + ' · ' + t(f.src === 'card' ? 'cal.measured' : f.src === 'list' ? 'cal.listed' : f.abs ? 'cal.scaled' : 'cal.model') + '</small></span>';
     }).join('') + '</span>';
   }
   /** Says below the button which filaments run on measured values, and offers to remove them. */
@@ -949,6 +962,49 @@
     $('tdInfo').textContent = t('td.info', { n: n, a: de(vals[0]), b: de(vals[n - 1]), w: de(cols * 7.5), h: rows * 8, g: Math.max(1, Math.round(vol / 1000 * 1.24)) }) +
       (n >= CL.TD_STAIRS_MAX ? t('td.limit', { n: CL.TD_STAIRS_MAX }) : '');
   }
+  /**
+   * Everything the current result was computed with and what came out, as plain data: for finding out why a
+   * preview or a print looks the way it does. Also on window.CrydLithoDebug() for the browser console.
+   * Holds no image data, only numbers about it.
+   */
+  function debugReport() {
+    if (!state) return null;
+    const v = state.v, g = state.g, sol = state.sol, r4 = function (x) { return Math.round(x * 1e4) / 1e4; };
+    const fils = [state.carrier].concat(state.bands).map(function (f, i) {
+      const ab = CL.absorbOf(f, v.tau / 100, v.power), d = i ? g.hz : 1, e = dbEntry(v[f.id + '_db']);
+      return {
+        role: f.id, name: f.name, hex: f.hex, td: f.td, slot: f.slot, layers: i ? f.n : undefined, key: !!f.key, carrier: !i,
+        // which values the calculation uses: only one source at a time, they are never combined
+        source: f.src === 'card' ? 'own color card (this browser / data/calibration.json)' : f.src === 'list' ? 'filament list (abs)' : f.abs ? 'TD value scaled to the measured white' : 'estimate from color and TD value',
+        absorptionPerMm: ab.map(r4),
+        ownCard: cardAbs(v, f.id), ownCardKey: CARD_ROLES.indexOf(f.id) >= 0 ? cardSig(v, f.id) : null,
+        listEntry: e ? e.id : null, listAbs: e ? dbAbs(e) : null,
+        lightThrough: { mm: d, rgb: ab.map(function (a) { return r4(Math.exp(-a * d)); }) },
+      };
+    });
+    const n = sol.bx * sol.by, hist = {};
+    for (let c = 0; c < n; c++) { const k = sol.counts.map(function (a) { return a[c]; }).join('/'); hist[k] = (hist[k] || 0) + 1; }
+    const stacks = Object.keys(hist).sort(function (a, b) { return hist[b] - hist[a]; }).slice(0, 25).map(function (k) { return { layers: k, share: r4(hist[k] / n) }; });
+    const rel = Array.from(sol.relief).sort(function (a, b) { return a - b; }), pc = function (p) { return r4(rel[Math.floor(p * (rel.length - 1))]); };
+    const st = Math.max(1, Math.round(0.5 / g.res));
+    let sum = 0, cnt = 0, steep = 0;
+    for (let j = 0; j < sol.h; j++) for (let i = 0; i + st < sol.w; i++) { const dd = Math.abs(sol.relief[j * sol.w + i] - sol.relief[j * sol.w + i + st]); sum += dd; cnt++; if (dd > 1) steep++; }
+    const mean = function (a, o) { let s = 0; for (let q = o; q < a.length; q += 3) s += a[q]; return r4(s / (a.length / 3)); };
+    const s = {};
+    Object.keys(v).forEach(function (k) { if (typeof v[k] !== 'object' && typeof v[k] !== 'function') s[k] = v[k]; });
+    return {
+      tool: 'CrydLitho', written: new Date().toISOString(), page: location.protocol + '//' + location.host, language: document.documentElement.lang,
+      note: 'Per filament exactly one source of values is used (see filaments[].source): the own color card comes before the filament list, the list before the estimate. They are never added up.',
+      settings: s, automatic: v.pro ? null : autoSettings(v),
+      geometry: { widthMm: g.X * g.res, heightMm: g.Y * g.res, pixelMm: g.res, cellMm: g.m * g.res, layerMm: g.h, colorLayerMm: g.hz, baseMm: g.base, colorLayers: sol.zoneLayers, reliefMinMm: g.tmin, reliefMaxMm: g.tmax, totalMm: r4(state.zFlat + g.tmax), frameMm: g.F * g.res },
+      filaments: fils,
+      calibration: { ownCardLibrary: cardLib, savedInFile: cardFile, pendingForFile: cardPend },
+      solver: { params: state.p ? Object.assign({}, state.p, { carrier: undefined, bands: undefined }) : null, contrast: r4(sol.contrast), toned: sol.toned, cells: sol.bx + ' x ' + sol.by, stacksCyanMagentaYellowKeys: stacks, filamentChanges: state.changes },
+      relief: { minMm: pc(0), p10: pc(0.1), median: pc(0.5), p90: pc(0.9), maxMm: pc(1), meanStepOver05mm: r4(sum / Math.max(1, cnt)), shareOfStepsOver1mm: r4(steep / Math.max(1, cnt)) },
+      colors: { imageMeanLinearRgb: [mean(state.data, 0), mean(state.data, 1), mean(state.data, 2)], previewMeanLinearRgb: [mean(sol.sim, 0), mean(sol.sim, 1), mean(sol.sim, 2)], error: r4(CL.rate({ w: g.iw, h: g.ih, data: state.data }, sol, 12)) },
+    };
+  }
+  window.CrydLithoDebug = debugReport;
   function download(blobParts, name, type) {
     const url = URL.createObjectURL(new Blob(blobParts, { type: type })), a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -1119,7 +1175,7 @@
   let optDone = null, autoTimer = 0; // optDone: signature of the inputs the last run was started for
   // Everything the result depends on in beginner mode: image, crop, size, nozzle and filaments.
   // Not the goal: one run yields the suggestions for all three goals.
-  const OPT_KEYS = ['zoom', 'rot', 'offX', 'offY', 'width', 'height', 'nozzle', 'tau', 'power', 'autolevel', 'white_on', 'grey_on', 'black_on']
+  const OPT_KEYS = ['rot', 'offX', 'offY', 'width', 'height', 'nozzle', 'tau', 'power', 'autolevel', 'white_on', 'grey_on', 'black_on']
     .concat(ROLES.map(function (r) { return r + '_hex'; }), ROLES.map(function (r) { return r + '_td'; }));
   function optSignature(v) { return imageSerial + '|' + cardStamp + '|' + OPT_KEYS.map(function (k) { return v[k]; }).join('|'); }
   /**
@@ -1327,7 +1383,7 @@
       const gC = geometry(coarse), dataC = readPixels(gC, coarse);
       const params = function (g, zone, range, vv) {
         const f = filaments(vv || v, zone);
-        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER };
+        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER, thin: g.m * g.res, follow: true, followBlur: 0, screen: true };
       };
       const variant = function (g, zone, range, r) {
         return { zone: zone, range: range, err: r.err, changes: r.changes, contrast: r.contrast,
@@ -1378,12 +1434,13 @@
       // A variant below 1 : 4 wins only if no other one is above it
       const better = function (a, b, goal) { return (a.contrast >= FLAT) !== (b.contrast >= FLAT) ? a.contrast >= FLAT : score(a, goal) < score(b, goal); };
 
-      // Grid: every layer count of the color zone, relief in 0.2 mm steps from 0.8 to 3 mm.
-      // The key filament check uses the coarse one: every second layer count, relief in 0.4 mm steps from 1 mm.
+      // Grid: every layer count of the color zone, relief in 0.2 mm steps from RANGE_MIN to 3 mm. Not less:
+      // the relief follows the image and carries its drawing, and below about 1.2 mm too little of it is left.
+      // The key filament check uses the coarse one: every second layer count, relief in 0.4 mm steps.
       const makeGrid = function (quick) {
         const zones = [], ranges = [], grid = [];
         for (let z = base.fine ? 4 : 2; z <= (base.fine ? ZONE_MAX_FINE : ZONE_MAX); z += (base.fine ? 2 : 1) * (quick ? 2 : 1)) zones.push(z);
-        for (let r = quick ? 1.0 : 0.8; r <= 3.0001; r += quick ? 0.4 : 0.2) { const q = Math.round(Math.round(r / gC.h) * gC.h * 1000) / 1000; if (q > 0 && ranges.indexOf(q) < 0) ranges.push(q); }
+        for (let r = RANGE_MIN; r <= 3.0001; r += quick ? 0.4 : 0.2) { const q = Math.round(Math.round(r / gC.h) * gC.h * 1000) / 1000; if (q > 0 && ranges.indexOf(q) < 0) ranges.push(q); }
         // Relief outside, layer count inside: without workers, fast and slow variants alternate this way
         for (const r of ranges) for (const z of zones) grid.push([z, r]);
         return grid;
@@ -1483,6 +1540,7 @@
   // ---------- Crop and dimensions ----------
   let aspect = 1;
   const numOf = function (id) { return parseFloat($(id).value); };
+  function zoomReset() { $('zoom').value = 1; $('zoom').dispatchEvent(new Event('input')); }
   function syncAspect() { const w = numOf('width'), h = numOf('height'); if (w > 0 && h > 0) aspect = h / w; }
   /** Fit the height to the image format and reset the crop. */
   function fitToImage() {
@@ -1490,9 +1548,9 @@
     const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
     const w = numOf('width') > 0 ? numOf('width') : DEFAULTS.width;
     // A fixed format (e.g. LED panels) stays in place, only the crop is reset
-    if ($('format').value) apply({ zoom: 1, rot: 0, offX: 0, offY: 0 });
-    else apply({ height: Math.round(w * sh / sw * 10) / 10, zoom: 1, rot: 0, offX: 0, offY: 0 });
-    syncAspect();
+    if ($('format').value) apply({ rot: 0, offX: 0, offY: 0 });
+    else apply({ height: Math.round(w * sh / sw * 10) / 10, rot: 0, offX: 0, offY: 0 });
+    zoomReset(); syncAspect();
   }
   /** Format selection shows the format that currently matches width and height, otherwise “Free”. */
   function syncFormat() {
@@ -1502,8 +1560,8 @@
   $('format').addEventListener('input', function () {
     const wh = $('format').value.split('x');
     if (wh.length !== 2) return;
-    apply({ width: parseFloat(wh[0]), height: parseFloat(wh[1]), zoom: 1, offX: 0, offY: 0 });
-    syncAspect(); clearOpt(); compute();
+    apply({ width: parseFloat(wh[0]), height: parseFloat(wh[1]), offX: 0, offY: 0 });
+    zoomReset(); syncAspect(); clearOpt(); compute();
   });
   $('width').addEventListener('input', function () {
     if ($('lock').checked) { if (numOf('width') > 0) apply({ height: Math.round(numOf('width') * aspect * 10) / 10 }); } else syncAspect();
@@ -1515,6 +1573,22 @@
   (function () {
     const cv = $('view'), unit = function (n) { return Math.max(-1, Math.min(1, n)); };
     let last = null, onLine = false;
+    // Magnifier: enlargement and shift of the preview on screen (CSS pixels). Only for looking, never exported.
+    let vz = 1, vx = 0, vy = 0;
+    const viewApply = function () {
+      const g = state && state.g, bw = cv.clientWidth, bh = cv.clientHeight;
+      const sc = g ? Math.min(bw / g.X, bh / g.Y) : 0, mx = g ? Math.max(0, (g.X * sc * vz - bw) / 2) : 0, my = g ? Math.max(0, (g.Y * sc * vz - bh) / 2) : 0;
+      vx = Math.max(-mx, Math.min(mx, vx)); vy = Math.max(-my, Math.min(my, vy));
+      cv.style.transform = vz > 1 ? 'translate(' + vx + 'px,' + vy + 'px) scale(' + vz + ')' : '';
+      cv.style.imageRendering = vz >= 3 ? 'pixelated' : '';
+    };
+    const zoomTo = function (z, px, py) { // px, py: point that stays in place, relative to the middle of the preview
+      z = Math.round(Math.max(1, Math.min(8, z)) * 100) / 100;
+      vx = px - (px - vx) * z / vz; vy = py - (py - vy) * z / vz; vz = z;
+      $('zoom').value = z; showRanges(); viewApply();
+    };
+    $('zoom').addEventListener('input', function () { zoomTo(parseFloat($('zoom').value) || 1, 0, 0); });
+    window.addEventListener('resize', viewApply);
     // Compare view: position of the pointer as a share of the image width, and whether it is on the dividing line
     const lineAt = function (e) {
       const g = state.g, box = cv.getBoundingClientRect(), sc = Math.min(box.width / g.X, box.height / g.Y);
@@ -1535,6 +1609,7 @@
         cv.classList.toggle('online', p.hit && !last);
       } else cv.classList.remove('online');
       if (!last || !state) return;
+      if (vz > 1) { vx += e.clientX - last.x; vy += e.clientY - last.y; last = { x: e.clientX, y: e.clientY }; viewApply(); return; }
       const g = state.g, sc = Math.min(cv.clientWidth / g.X, cv.clientHeight / g.Y);
       let dx = (e.clientX - last.x) / sc; const dy = (e.clientY - last.y) / sc;
       last = { x: e.clientX, y: e.clientY };
@@ -1552,8 +1627,8 @@
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('wheel', function (e) {
       e.preventDefault();
-      apply({ zoom: Math.round(Math.max(1, Math.min(4, (numOf('zoom') || 1) * Math.exp(-e.deltaY * 0.0015))) * 100) / 100 });
-      schedule(25);
+      const box = cv.parentElement.getBoundingClientRect();
+      zoomTo(vz * Math.exp(-e.deltaY * 0.0015), e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2);
     }, { passive: false });
   })();
 
@@ -1611,6 +1686,12 @@
   $('export3mf').addEventListener('click', function () { runExport('3mf'); });
   $('exportZip').addEventListener('click', function () { runExport('zip'); });
   $('exportCal').addEventListener('click', function () { runExport('cal'); });
+  $('debugBtn').addEventListener('click', function () {
+    const d = debugReport();
+    if (!d) return;
+    download([JSON.stringify(d, null, 2)], 'crydlitho_diagnose.json', 'application/json');
+    $('debugMsg').textContent = t('debug.done');
+  });
   $('exportMix').addEventListener('click', function () { runExport('mix'); });
   $('cardOpen').addEventListener('click', cardStart);
   $('cardNext').addEventListener('click', cardNext);
@@ -1638,7 +1719,7 @@
   });
   $('cardClear').addEventListener('click', function () { const v = read(); cw = null; cardChanged({}, CARD_ROLES.map(function (r) { return cardSig(v, r); })); cardStatus(); clearOpt(); schedule(); });
   ['td_from', 'td_to', 'td_step'].forEach(function (id) { $(id).addEventListener('input', tdInfo); });
-  $('nozzle').addEventListener('input', function () { if (document.body.classList.contains('pro')) apply({ cell: Math.round(parseFloat($('nozzle').value) * 20) / 10 }); });
+  $('nozzle').addEventListener('input', function () { if (document.body.classList.contains('pro')) apply({ cell: Math.round(parseFloat($('nozzle').value) * 10) / 10 }); });
   $('reset').addEventListener('click', function () { dropAlt(); $('optMsg').textContent = ''; apply(DEFAULTS); syncKit(); cardStatus(); tdInfo(); fitToImage(); compute(); });
   window.addEventListener('resize', function () { if (state) render(); });
 
