@@ -733,5 +733,57 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   ok(CL.t('fil.white') === 'White' && CL.t('fil.white', null, 'de') === 'Weiß' && CL.t('explain', { x: 'A' }) === 'Explanation: A', 'Languages: English is the start language, placeholders are filled');
 }
 
+// The relief follows the image (p.follow): thick where the image is dark, whatever the color layers are
+{
+  const m = { white: { hex: '#ffffff', td: 4, abs: [0.45, 0.54, 0.82] }, cyan: { hex: '#0086d6', td: 7.2, abs: [17.5, 7.8, 4.3] },
+    magenta: { hex: '#ec008c', td: 3.9, abs: [0.8, 21, 8.7] }, yellow: { hex: '#f4ee2a', td: 6.2, abs: [0, 0, 16] } };
+  const W = 64, d = new Float32Array(W * W * 3), cols = ['#000000', '#3a2416', '#808080', '#ffffff', '#ffe000', '#f4ee2a', '#2040d0', '#e02020'];
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) d.set(CL.hexToLin(cols[i >> 3]), (j * W + i) * 3);
+  const pf = { carrier: m.white, bands: [m.cyan, m.magenta, m.yellow].map(function (x) { return Object.assign({ n: 5 }, x); }), zone: 5, tau: 0.04, k: 3, h: 0.1, tmin: 0.2, tmax: 2.1, m: 4, follow: true };
+  const sol = CL.solve({ w: W, h: W, data: d }, pf);
+  const rel = function (c) { return sol.relief[32 * W + c * 8 + 4]; }, sim = function (c) { const q = (32 * W + c * 8 + 4) * 3; return [sol.sim[q], sol.sim[q + 1], sol.sim[q + 2]]; };
+  const lay = function (c) { const q = 8 * sol.bx + c * 2; return sol.counts.map(function (a) { return a[q]; }); };
+  ok(Math.abs(rel(0) - 2.1) < 1e-6 && Math.abs(rel(3) - 0.2) < 1e-6 && rel(1) > rel(3) && rel(2) > rel(3) && rel(1) <= rel(0) && rel(2) <= rel(0), 'Relief follows the image: black is thickest (' + rel(0).toFixed(2) + '), white thinnest (' + rel(3).toFixed(2) + '), the tones between');
+  ok(Math.abs(rel(4) - rel(3)) < 0.45 && rel(5) < 0.9, 'Relief follows the image: a pure yellow stays about as thin as white (' + rel(4).toFixed(2) + ' mm), the layers make the color');
+  const bk = sim(0), Y = 0.2126 * bk[0] + 0.7152 * bk[1] + 0.0722 * bk[2], lb = lay(0);
+  ok(Y < 0.03 && lb[0] >= 2 && lb[1] >= 1 && lb[2] >= 1, 'Relief follows the image: black gets the dark stack ' + lb.join('/') + ' (brightness ' + Y.toFixed(3) + ')');
+  ok(lay(3).join('/') === '0/0/0' && lay(4)[2] >= 1 && lay(4)[0] === 0 && lay(6)[0] >= 1 && lay(7)[1] >= 1, 'Relief follows the image: white stays white, yellow, blue and red get their colors');
+  // the same image in gray has the same relief wherever the strongest channel is the same: no step from the layers
+  const g2 = new Float32Array(W * W * 3); for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const o = (j * W + i) * 3; if (i < 32) { g2[o] = 0.5; g2[o + 1] = 0.5; g2[o + 2] = 0.5; } else { g2[o] = 0.5; g2[o + 1] = 0.05; g2[o + 2] = 0.05; } }
+  const s2 = CL.solve({ w: W, h: W, data: g2 }, pf);
+  ok(Math.abs(s2.relief[32 * W + 10] - s2.relief[32 * W + 50]) < 0.55 && s2.counts[1][8 * s2.bx + 12] > 0, 'Relief follows the image: where gray meets red of the same strength the relief steps by no more than the allowed correction');
+}
+// Thin peaks: a dark line one pixel wide must not become a wall as high as the relief goes
+{
+  const W = 48, d = new Float32Array(W * W * 3).fill(0.8);
+  for (let j = 0; j < W; j++) { const q = (j * W + 20) * 3; d[q] = d[q + 1] = d[q + 2] = 0; }      // a line, 1 pixel = 0.25 mm
+  for (let j = 0; j < W; j++) for (let i = 30; i < 44; i++) { const q = (j * W + i) * 3; d[q] = d[q + 1] = d[q + 2] = 0; } // a bar, 3.5 mm
+  const base = Object.assign({}, P, { m: 4, cell: 1 }), img = { w: W, h: W, data: d };
+  const free = CL.solve(img, base), lim = CL.solve(img, Object.assign({ thin: 1, rise: 0.6 }, base));
+  const at = function (s, i) { return s.relief[24 * W + i]; };
+  ok(at(free, 20) - at(free, 10) > 1 && at(lim, 20) - at(lim, 10) <= 0.6 + 1e-6 && at(lim, 20) > at(lim, 10), 'Thin peaks: a line 0.25 mm wide rises ' + (at(lim, 20) - at(lim, 10)).toFixed(2) + ' mm instead of ' + (at(free, 20) - at(free, 10)).toFixed(2) + ' mm');
+  ok(Math.abs(at(lim, 37) - at(free, 37)) < 1e-6 && Math.abs(at(lim, 10) - at(free, 10)) < 1e-6, 'Thin peaks: a wide dark area and the light ground keep their height');
+  ok(lim.sim[(24 * W + 20) * 3 + 1] > free.sim[(24 * W + 20) * 3 + 1], 'Thin peaks: the preview shows the line as light as it is then printed');
+}
+
+// Gray stays gray, and a tone between two stacks is screened in rows (p.follow)
+{
+  const fl = { white: { hex: '#ffffff', td: 4.9, abs: [0.43, 0.54, 0.84] }, cyan: { hex: '#00a3ff', td: 1.4, abs: [17.82, 7.75, 4.35] }, magenta: { hex: '#ff37af', td: 2.5, abs: [0.46, 21.39, 8.68] }, yellow: { hex: '#fff014', td: 4.3, abs: [0, 0, 15.61] } };
+  const P = (x) => Object.assign({ carrier: fl.white, bands: [fl.cyan, fl.magenta, fl.yellow].map(f => Object.assign({ n: 4 }, f)), zone: 4, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.4, m: 2, cell: 0.4, scatter: 0.2, follow: true, followBlur: 0 }, x);
+  // gray wedge from black to white, 8 steps of 12 px
+  const W = 96, H = 24, d = new Float32Array(W * H * 3);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const v = CL.srgbToLin(((i / 12) | 0) / 7); d[(j * W + i) * 3] = d[(j * W + i) * 3 + 1] = d[(j * W + i) * 3 + 2] = v; }
+  const sg = CL.solve({ w: W, h: H, data: d }, P({ screen: true }));
+  const used = new Set(); for (let c = 0; c < sg.bx * sg.by; c++) used.add(sg.counts.map(a => a[c]).join('/'));
+  ok([...used].every(k => k === '0/0/0' || k === '2/1/1'), 'Gray wedge: only the bare carrier and the dark stack (' + [...used].join(', ') + ')');
+  // a flat tone halfway between 1/1/1 and 1/1/2 (in blue): rows alternate with the screen, one stack without
+  const tb = { w: 48, h: 48, data: new Float32Array(48 * 48 * 3) }, pad = { w: 48, h: 48, data: tb.data };
+  for (let q = 0; q < 48 * 48; q++) { const top = q < 48 * 4, bot = q >= 48 * 44; tb.data[q * 3] = top ? 1 : bot ? 0 : 0.16; tb.data[q * 3 + 1] = top ? 1 : bot ? 0 : 0.054; tb.data[q * 3 + 2] = top ? 1 : bot ? 0 : 0.027; }
+  const kinds = (s) => { const u = new Set(); for (let bj = 6; bj < 18; bj++) for (let bi = 2; bi < 22; bi++) u.add(s.counts.map(a => a[bj * s.bx + bi]).join('/')); return [...u].sort(); };
+  const off = kinds(CL.solve(pad, P({}))), on = CL.solve(pad, P({ screen: true })), onK = kinds(on);
+  let rows = true; for (let bj = 6; bj < 18; bj++) { const k = on.counts.map(a => a[bj * on.bx + 2]).join('/'); for (let bi = 3; bi < 22; bi++) if (on.counts.map(a => a[bj * on.bx + bi]).join('/') !== k) rows = false; }
+  ok(off.length === 1 && onK.length === 2 && rows, 'Line screen: whole rows alternate between two neighboring stacks (' + off.join(', ') + ' -> ' + onK.join(', ') + ')');
+}
+
 console.log(fails ? '\n' + fails + ' test(s) failed' : '\nAll tests passed');
 process.exit(fails ? 1 : 0);

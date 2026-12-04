@@ -26,13 +26,13 @@
 
     <section>
       <h2><span class="step"></span> <span data-i18n="sec.image">Image</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_image" data-i18n-aria="explain:sec.image" aria-label="Explanation: Image">?</button></h2>
-      <p class="hint tip" id="h_image" data-i18n="h.image" hidden>Drag an image in, click, or paste with Ctrl+V. You set the crop in the preview: drag with the mouse, zoom with the mouse wheel.</p>
+      <p class="hint tip" id="h_image" data-i18n="h.image" hidden>Drag an image in, click, or paste with Ctrl+V. The whole photo is always exported. The mouse wheel only magnifies the preview for a closer look; with a fixed format you drag the crop.</p>
       <label id="drop" for="file">
         <input type="file" id="file" accept="image/*">
         <strong data-i18n="drop.strong">Drop an image here</strong><span data-i18n="drop.rest"> or click</span>
         <small id="fileName">No image loaded yet</small>
       </label>
-      <div class="row"><span class="lab"><label for="zoom" data-i18n="lab.zoom">Zoom</label><button type="button" class="rst" data-reset="zoom" data-i18n-aria="reset.x:lab.zoom" aria-label="Reset Zoom" data-i18n-title="reset.title" title="Reset" hidden>↺</button></span><input type="range" id="zoom" autocomplete="off" data-p="zoom" min="1" max="4" step="0.05"><output></output></div>
+      <div class="row"><span class="lab"><label for="zoom" data-i18n="lab.zoom">Magnifier</label></span><input type="range" id="zoom" autocomplete="off" min="1" max="8" step="0.05" value="1"><output></output></div>
       <div class="row"><span class="lab"><label for="rot" data-i18n="lab.rot">Rotate</label></span><input type="number" id="rot" autocomplete="off" data-p="rot" min="-180" max="180" step="1"><span class="unit">°</span></div>
       <input type="number" class="hidden" id="offX" autocomplete="off" data-p="offX" min="-1" max="1" step="any" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="offY" autocomplete="off" data-p="offY" min="-1" max="1" step="any" aria-hidden="true" tabindex="-1">
       <button id="fit" class="link" type="button" data-i18n="fit">Show whole image</button>
@@ -183,8 +183,9 @@
     <div id="splitRow" hidden><span data-i18n="view.orig">Original</span><input type="range" id="split" autocomplete="off" min="0" max="100" step="1" value="50" data-i18n-aria="split.aria" aria-label="Dividing line between original and preview"><span data-i18n="split.sim">Preview</span></div>
     <div id="canvasWrap">
       <div id="busy" role="status" hidden><span id="busyText"></span><progress id="busyBar" max="100" value="0"></progress><button type="button" id="busyCancel" class="link" data-i18n="opt.cancel">Cancel</button></div>
-      <canvas id="view" role="img" data-i18n-aria="canvas.aria" aria-label="Preview of the lithophane. Drag with the mouse to move the crop, zoom with the mouse wheel."></canvas></div>
+      <canvas id="view" role="img" data-i18n-aria="canvas.aria" aria-label="Preview of the lithophane. The mouse wheel magnifies the view, dragging moves it."></canvas></div>
     <div id="info"></div>
+    <p class="hint" id="debugRow" hidden><button type="button" id="debugBtn" class="link" data-i18n="debug.btn">Save diagnosis file</button> <span id="debugMsg"></span></p>
   </div>
 </main>
 
