@@ -59,7 +59,7 @@ show as a color cast.
 | Minimum patch size | `islandArea: 1` (mm²) | Smaller patches of one stack are merged into their surroundings. |
 | Hairlines | `hair`, `hairDL: 0.2` | A light line one cell wide in a dark area takes the stack next to it; the line stays in the relief. Removed the white line from a reflection on a black frame. |
 | Calm relief | `calm`, `calmMm: 0.15`, `calmN: 3`, `soft: 3` | Single pixels that stick out are clamped; heights within 0.15 mm of each other are averaged, edges stay. Less dotted surface at unchanged sharpness. |
-| Narrow ridges | `narrow`, `rise: 0.6` | A ridge narrower than the line width rises at most one layer above its surroundings, a wider one at most 0.6 mm. Added after the slicer warned about floating regions: the sliced file had dots of under 1 mm² per layer with nothing below them. Not checked in the slicer since. |
+| Narrow ridges | `narrow`, `rise: 0.6` | A ridge narrower than the line width rises at most one layer above its surroundings, a wider one at most 0.6 mm. Added after the slicer warned about floating regions: the sliced file had dots of under 1 mm² per layer with nothing below them. An export with the rule slices in Creality Print without the warning. |
 
 ## Confirmed print
 
@@ -69,6 +69,23 @@ show as a color cast.
 
 These figures come from the file sliced on 2026-12-05, before the narrow-ridge rule existed. Whether
 the confirmed print was made from that file or from a later export is not recorded.
+
+## Test file
+
+[files/esun-pla-plus-cmyk_test_150x150mm.3mf](files/esun-pla-plus-cmyk_test_150x150mm.3mf) (25 MB) is a
+finished export for this set, so you can check your own eSUN spools without setting anything up in
+the tool. The picture shows filament spools, a color card with a gray wedge and a caliper, which
+covers black, grays, saturated colors and fine lines.
+
+- Size 150 × 150 mm, 2.0 mm thick
+- Slots: 1 white, 2 cyan, 3 magenta, 4 yellow
+- Set in the slicer: layer height 0.1 mm, first layer 0.2 mm, 100 % infill, 0.4 mm nozzle. The
+  other values (one wall loop, monotonic surfaces, no flushing into the part, no ironing, no brim)
+  are attached to the object in the file.
+- Print flat on the bed, then light it from behind.
+
+The file was exported with the frozen tuning, including the narrow-ridge rule. Creality Print slices
+it without warnings.
 
 ## Known limits
 
