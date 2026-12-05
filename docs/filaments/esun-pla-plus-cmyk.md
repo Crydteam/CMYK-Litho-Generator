@@ -1,8 +1,11 @@
 # eSUN PLA+ CMYK
 
-**Status:** print confirmed by the project owner on 2026-12-05 ("perfect"). The filament values and
-the solver tuning of this set are frozen (`esun-pla-plus-cmyk` in `data/filaments.js`); the test
-"Frozen set" in `tests/run.js` fails if the result for this set changes.
+| | |
+| --- | --- |
+| Status | Validated by a test print on 2026-12-05 |
+| Set id | `esun-pla-plus-cmyk` in `data/filaments.js` |
+| Filament values and solver tuning | Frozen |
+| Regression test | "Frozen set" in `tests/run.js` fails if the result for this set changes |
 
 ## Measured values
 
@@ -20,22 +23,28 @@ The blue value of yellow is a lower bound: the fields on the card were black the
 
 ## Findings
 
-**1. The white is warm.** It takes more blue than red (43 % against 65 % per mm). Thick relief
-therefore does not only darken, it also shifts toward yellow-red. The solver accounts for this per
-pixel instead of treating white as neutral.
+### The white is warm
 
-**2. The colors are strong.** One 0.1 mm layer of cyan removes 83 % of the red, one layer of magenta
+It takes more blue than red (43 % against 65 % per mm), so thick relief darkens and shifts toward
+yellow-red at the same time. The solver computes this per pixel and per color channel.
+
+### The colors are strong
+
+One 0.1 mm layer of cyan removes 83 % of the red, one layer of magenta
 88 % of the green. Four layers per color are more than enough; most of the picture is made of
 stacks with zero to two layers per color.
 
-**3. One layer of each color is not gray.** The stack 1/1/1 (cyan/magenta/yellow) lets through
+### One layer of each color is not gray
+
+The stack 1/1/1 (cyan/magenta/yellow) lets through
 about 16 / 5 / 6 % and looks reddish brown, because magenta passes almost all red while cyan still
 passes some. The neutral dark stack is **2/1/1** (about 2.7 / 2.5 / 3.7 %). This is the stack that
 stands for black.
 
-**4. Mid grays have no stack of their own.** With 1.2 mm of relief the bare white only darkens to
-about half, and the dark stack is far darker than that even without relief. A gray wedge of eight
-steps therefore prints as about four distinct steps. More steps would need more relief range or a
+### Mid grays have no stack of their own
+
+With 1.2 mm of relief the bare white only darkens to about half, and the dark stack is far darker
+than that even without relief. A gray wedge of eight steps prints as about four distinct steps. More steps would need more relief range or a
 gray filament. Colored stacks in between (for example 1/0/0, a teal) have the right lightness but
 show as a color cast.
 
@@ -50,16 +59,19 @@ show as a color cast.
 | Minimum patch size | `islandArea: 1` (mm²) | Smaller patches of one stack are merged into their surroundings. |
 | Hairlines | `hair`, `hairDL: 0.2` | A light line one cell wide in a dark area takes the stack next to it; the line stays in the relief. Removed the white line from a reflection on a black frame. |
 | Calm relief | `calm`, `calmMm: 0.15`, `calmN: 3`, `soft: 3` | Single pixels that stick out are clamped; heights within 0.15 mm of each other are averaged, edges stay. Less dotted surface at unchanged sharpness. |
-| Narrow ridges | `narrow`, `rise: 0.6` | A ridge narrower than the line width rises at most one layer above its surroundings, a wider one at most 0.6 mm. Removes the slicer warning about floating regions and the stringing dots. |
+| Narrow ridges | `narrow`, `rise: 0.6` | A ridge narrower than the line width rises at most one layer above its surroundings, a wider one at most 0.6 mm. Added after the slicer warned about floating regions: the sliced file had dots of under 1 mm² per layer with nothing below them. Not checked in the slicer since. |
 
 ## Confirmed print
 
 - 150 × 150 mm, 0.4 mm nozzle, pixel 0.2 mm, color cell 0.4 mm
 - Layer height 0.1 mm, first layer 0.2 mm, 19 layers, 12 filament changes, about 5 hours
-- Creality K3, sliced with Creality Print, no supports
+- Creality K3, sliced with Creality Print
+
+These figures come from the file sliced on 2026-12-05, before the narrow-ridge rule existed. Whether
+the confirmed print was made from that file or from a later export is not recorded.
 
 ## Known limits
 
-- A gray wedge shows about four of eight steps (finding 4).
+- A gray wedge shows about four of eight steps.
 - A reddish-gray reflection keeps a faint reddish shimmer: it is close to the stack 1/1/1.
 - Very fine dark lines (one pixel wide) print slightly lighter than in the photo (narrow ridges).
