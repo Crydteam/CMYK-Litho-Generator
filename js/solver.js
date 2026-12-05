@@ -249,7 +249,7 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL }
+   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL, hair, calm, calmMm, calmN, islandArea }
    *      light = color of the light a filament lets through, if it differs from its own color (white),
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
    *      m = edge length of a color cell in pixels, n = max. layers of the filament,
@@ -369,7 +369,12 @@
       // Only for dark targets with little color (below GRAY_DARK and REACH_C): a dark but colorful one, such as
       // brass, keeps its hue (see p.follow above).
       const wU = eFix !== undefined && follow && p.followReach !== false ? Math.max(0, Math.min(1, (GRAY_DARK - tL) / 0.05)) * Math.max(0, Math.min(1, (REACH_C - tC) / (REACH_C / 2))) : 0; // hardly at all for a gray of medium lightness, see above
-      const reach = function (k) { const u = tL < candLE[k] ? candLE[k] - tL : 0; return wU * u * u; };
+      // A gray of medium lightness has no stack of its own here: the bare carrier is too light for it even under
+      // the full relief, the dark stack too dark even under none. Which of the two it gets is decided by which
+      // comes closer (wG), and a stack with a color of its own costs more for it (wC). Without this the choice
+      // fell to chance: a faint reflection on a black frame came out as a white line.
+      const gk = eFix !== undefined && follow ? (1 - gf) / 0.9 : 0, wC = 1 + 3 * gk, wG = 0.15 * gk, any = wU > 0 || wG > 0;
+      const reach = function (k) { const lo = tL < candLE[k] ? candLE[k] - tL : 0, hi = tL > candLab[k * 3] ? tL - candLab[k * 3] : 0; return wU * lo * lo + wG * (lo + hi) * (lo + hi); };
       if (eFix !== undefined && neutral) {
         // color-neutral carrier at a fixed relief: every combination is just scaled, no exp / cube root per combination
         const c = cb(Math.exp(-aWY * eFix));
@@ -377,7 +382,7 @@
           if (grayT && candY[k] < grayY) continue;
           const cL = c * candLab[k * 3], hs = hue && cL > 1e-6 ? tL / cL : 1;
           const dL = cL - tL, dA = hs * c * candLab[k * 3 + 1] - tA, dB = hs * c * candLab[k * 3 + 2] - tB;
-          let cost = wL * dL * dL + dA * dA + dB * dB + keep(dA, dB) + (wU ? reach(k) : 0);
+          let cost = wL * dL * dL + wC * (dA * dA + dB * dB) + keep(dA, dB) + (any ? reach(k) : 0);
           if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
           if (cost < bestCost) { bestCost = cost; best = k; }
         }
@@ -418,8 +423,8 @@
         const dL = cL - tL;
         const dA = hs * (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s) - tA;
         const dB = hs * (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s) - tB;
-        const d = wL * dL * dL + dA * dA + dB * dB;
-        let cost = d + keep(dA, dB) + (wU ? reach(k) : 0);
+        const d = wL * dL * dL + wC * (dA * dA + dB * dB);
+        let cost = d + keep(dA, dB) + (any ? reach(k) : 0);
         if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
         if (cost < bestCost) { bestCost = cost; best = k; }
       }
@@ -533,8 +538,10 @@
     // each) and shows as speckle; its color detail is lost, the brightness detail stays in the relief.
     // Each small island takes the combination it shares the longest border with, one after another and
     // smallest first, so a cluster of tiny ones merges step by step instead of just swapping places.
+    const ISLAND_MM2 = p.islandArea > 0 ? p.islandArea : 1;
     if (!mix) {
-      const ISLAND = p.island >= 1 ? Math.round(p.island) : 4, N = bx * by;
+      // at least 4 cells, and with small cells as many as make up ISLAND_MM2: the nozzle does not get finer with them
+      const ISLAND = p.island >= 1 ? Math.round(p.island) : Math.max(4, p.cell > 0 ? Math.round(ISLAND_MM2 / (p.cell * p.cell)) : 4), N = bx * by;
       const around = function (c, fn) {
         const ci = c % bx, cj = (c / bx) | 0;
         if (ci > 0) fn(c - 1);
@@ -571,6 +578,28 @@
           grown[id] = 1; changed = true;
         }
         if (!changed) break;
+      }
+    }
+    // Hairlines (p.follow): a row or column of cells only one cell wide whose stack is much lighter
+    // than the stacks on both sides, such as a faint reflection along a black edge that gets the bare carrier.
+    // One nozzle width of a very different density does not print as that: light leaks in from the sides, and a
+    // slot without color in a dark area glares. Such a cell takes the stack next to it; the line itself stays
+    // in the relief, which gets thinner or thicker there. Stacks of similar lightness are left alone (HAIR_DL),
+    // so fine color detail and the rows of the line screen stay.
+    // Only light in dark: a dark hairline in a light area (lettering, an outline) is detail and prints as such.
+    if (follow && p.hair !== false && bx > 2 && by > 2) {
+      const HAIR_DL = 0.2;
+      for (let pass = 0; pass < 2; pass++) {
+        const old = Int32Array.from(choice);
+        for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
+          const c = bj * bx + bi, l = candLab[old[c] * 3];
+          for (let dir = 0; dir < 2; dir++) {
+            const a = dir ? (bj > 0 ? c - bx : -1) : (bi > 0 ? c - 1 : -1), b = dir ? (bj < by - 1 ? c + bx : -1) : (bi < bx - 1 ? c + 1 : -1);
+            if (a < 0 || b < 0) continue;
+            const la = candLab[old[a] * 3], lb = candLab[old[b] * 3];
+            if (l - la > HAIR_DL && l - lb > HAIR_DL) { choice[c] = Math.abs(la - l) < Math.abs(lb - l) ? old[a] : old[b]; break; }
+          }
+        }
       }
     }
 
@@ -702,6 +731,29 @@
     // strings between them. So whatever is narrower than p.thin may stand at most p.rise above the relief
     // that is left when it is taken away (an erosion followed by a dilation). The line gets lighter by
     // that; the preview below shows it as it is then printed. Grooves stay: they hurt no print.
+    // Calm relief (p.calm): a single pixel that sticks out above or sinks below all 8 around it is brought back
+    // to the highest or lowest of them. That is noise and grain of the image; it prints as a dot and makes the
+    // nozzle knock. Everything two pixels and more in any direction (lines, edges, lettering) has a neighbor
+    // of its own height and stays exactly as it is, so nothing gets softer.
+    if (p.calm === true && E > 0 && w > 2 && H > 2) {
+      const src = Float32Array.from(relief);
+      for (let j = 1; j < H - 1; j++) for (let i = 1; i < w - 1; i++) {
+        let lo = Infinity, hi = -Infinity;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!dj && !di) continue; const x = src[(j + dj) * w + i + di]; if (x < lo) lo = x; if (x > hi) hi = x; }
+        const x = src[j * w + i]; if (x > hi) relief[j * w + i] = hi; else if (x < lo) relief[j * w + i] = lo;
+      }
+      // Then the ripple: every pixel becomes the mean of those around it (2 pixels to each side) that are at
+      // about its own height (within CALM_MM, about one layer). A ripple smaller than a layer does not print as
+      // a ripple: the slicer rounds it to layers, and a surface that wavers around a layer boundary comes out
+      // dotted. Across a real step nothing is averaged, so edges stay as steep and exactly where they are.
+      const CALM_MM = p.calmMm > 0 ? p.calmMm : 0.15, s2 = new Float32Array(w * H);
+      for (let pass = 0, np = p.calmN > 0 ? p.calmN : 3; pass < np; pass++) { s2.set(relief);for (let j = 0; j < H; j++) for (let i = 0; i < w; i++) {
+        const x = s2[j * w + i]; let sum = 0, n = 0;
+        for (let dj = -2; dj <= 2; dj++) { const y = j + dj; if (y < 0 || y >= H) continue;
+          for (let di = -2; di <= 2; di++) { const xx = i + di; if (xx < 0 || xx >= w) continue; const v = s2[y * w + xx]; if (v - x <= CALM_MM && x - v <= CALM_MM) { sum += v; n++; } } }
+        relief[j * w + i] = sum / n;
+      } }
+    }
     if (p.thin > 0 && p.cell > 0 && E > 0) {
       const rad = Math.max(1, Math.round(p.thin / (p.cell / mB) / 2)), rise = p.rise >= 0 ? p.rise : 0.6;
       const runs = function (src, len, lines, step, lineStep, min) {

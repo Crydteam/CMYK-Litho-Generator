@@ -481,7 +481,7 @@
     const zone = g.zone;
     const f = filaments(v, zone), carrier = f.carrier, bands = f.bands, keys = f.keys;
     const solveP = {
-      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmax, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER, thin: g.m * g.res, follow: true, followBlur: 0, screen: true,
+      carrier: carrier, bands: bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmax, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER, thin: g.m * g.res, follow: true, followBlur: 0, screen: true, calm: true,
     };
     const sol = CL.solve({ w: g.iw, h: g.ih, data: data }, solveP);
     const zFlat = g.base + sol.zoneLayers * g.hz;
@@ -1383,7 +1383,7 @@
       const gC = geometry(coarse), dataC = readPixels(gC, coarse);
       const params = function (g, zone, range, vv) {
         const f = filaments(vv || v, zone);
-        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER, thin: g.m * g.res, follow: true, followBlur: 0, screen: true };
+        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER, thin: g.m * g.res, follow: true, followBlur: 0, screen: true, calm: true };
       };
       const variant = function (g, zone, range, r) {
         return { zone: zone, range: range, err: r.err, changes: r.changes, contrast: r.contrast,
