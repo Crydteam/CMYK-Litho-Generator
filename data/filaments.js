@@ -43,7 +43,7 @@
    * Solver tuning per set (the p.* switches of CL.solve in js/solver.js). Every set has its own complete
    * block, so tuning one set leaves the others alone. A set without a block uses 'default'.
    *
-   * 'esun-pla-plus-cmyk' is FROZEN: these values gave a print the project owner judged right (2026-12-05,
+   * 'esun-pla-plus-cmyk' is FROZEN: these values were validated by a test print (2026-12-05,
    * see docs/filaments/esun-pla-plus-cmyk.md). Do not edit them. A new solver rule needs its own switch that
    * is off (or at the old value) in this block; tests/run.js compares the result for this set with a
    * stored checksum and fails if it moves.

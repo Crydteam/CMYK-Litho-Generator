@@ -7,8 +7,9 @@ your image never leaves your computer.
 
 ![CrydLitho right after opening: settings on the left, and on the right the start screen with the “Choose a photo” button, the five steps and a note on why the preview can look milky](docs/crydlitho.jpg)
 
-The preview shows what the calculation model expects. It has not been matched against a real print
-yet, so start with a small test print.
+The preview shows what the calculation model expects. For eSUN PLA+ CMYK it has been matched against
+a real print; [docs/filaments](docs/filaments/README.md) has the measurements. The other sets have
+not been printed yet, so start with a small test print there.
 
 The interface is in English and can be switched to German with the EN / DE buttons at the top.
 
@@ -28,9 +29,10 @@ The interface is in English and can be switched to German with the EN / DE butto
 1. On the GitHub page, click **Code → Download ZIP** at the top and unpack the ZIP file.
 2. Double-click `index.html` in the unpacked folder. The tool opens in the browser; until you
    load an image, the preview area lists these steps.
-3. **Image:** Drag a photo into the window or paste it with Ctrl+V. You set the crop in the
-   preview: drag with the mouse, zoom with the mouse wheel. “Automatic contrast” stretches a dull
-   photo to the full brightness range; turn it off if the image should stay as it is.
+3. **Image:** Drag a photo into the window or paste it with Ctrl+V. The whole photo is always
+   exported. The mouse wheel only magnifies the preview for a closer look; with a fixed format you
+   drag the crop. “Automatic contrast” stretches a dull photo to the full brightness range; turn it
+   off if the image should stay as it is.
 4. **Size:** Choose width and nozzle. For a fixed format such as 100 × 100 mm, turn off “Keep
    aspect ratio” and enter width and height. For LED backlight panels made of 48 × 145 mm strips,
    “Format” offers ready-made sizes (2, 3 or 4 panels).
@@ -62,8 +64,8 @@ If the colors of your print show through even without light, turn on “Hide col
 under “Layers”. It adds an extra layer of the carrier filament between the color zone and the
 viewer (starting value 0.6 mm, adjustable in pro mode). Backlit, colors and brightness range stay
 the same, but the whole image gets darker; the preview shows that for the same lamp, and the
-value is listed below it. The view “Without light” estimates how strongly the colors show through. Only a test print shows how thick
-the layer has to be for your filament.
+value is listed below it. The view “Without light” estimates how strongly the colors show through.
+Only a test print shows how thick the layer has to be for your filament.
 
 ## Pro mode
 
@@ -92,12 +94,22 @@ Print it in the filament you want to measure, with 0.1 mm layer height, 0.2 mm f
 100% infill. Then hold it in front of a lamp: the thinnest step that lets no more light through is
 the TD value.
 
+## Calibrating colors with a test print
+
+If the colors of a print come out differently from the preview, open “Colors come out wrong?” in
+the “Filaments” section. You print a small card with ten fields in white, cyan, magenta and
+yellow, lay it on the screen in a dark room and take a photo of it. The tool reads from the photo
+how much red, green and blue light each filament lets through, and the preview then calculates
+with those values. A camera gives better values than a phone.
+
 ## Filaments
 
 The list in the tool comes from `data/filaments.js`. So far it holds the CMYK sets from eSUN,
-SUNLU, Snapmaker, Bavaria Filaments, Bambu Lab and Extrudr. You can find TD values for other filaments in
-HueForge, for example. Nothing can be saved in the tool itself. Further filaments are added by
-pull request; [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
+SUNLU, Snapmaker, Bavaria Filaments, Bambu Lab and Extrudr. Only the eSUN set has been confirmed by
+a print; what was measured and which rules follow from it is written up under
+[docs/filaments](docs/filaments/README.md). You can find TD values for other filaments in HueForge,
+for example. The tool cannot add to the list; further filaments come in by pull request, and
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how.
 
 ## License
 

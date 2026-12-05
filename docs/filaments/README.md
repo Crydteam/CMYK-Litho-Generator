@@ -5,8 +5,8 @@ the set uses and whether a print has confirmed it.
 
 | Set | Status | Page |
 | --- | --- | --- |
-| eSUN PLA+ CMYK | Print confirmed, tuning frozen | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
-| all other sets | Not printed yet, use the `default` tuning | – |
+| eSUN PLA+ CMYK | Validated by a test print, tuning frozen | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
+| all other sets | Not printed yet, use the `default` tuning | none yet |
 
 ## How a set is stored
 
@@ -20,6 +20,6 @@ the set uses and whether a print has confirmed it.
 2. If a set needs a rule the solver does not have yet, add it behind a new switch and leave that
    switch off (or at the old value) in every frozen block.
 3. Run `node tests/run.js`. The test "Frozen set" computes a test image with the frozen set and
-   compares the result with a stored checksum. If it fails, the change has altered a confirmed set
-   and must be gated, not the checksum updated.
+   compares the result with a stored checksum. If it fails, the change has altered a confirmed set.
+   Put the change behind a switch and leave the stored checksum alone.
 4. When a print confirms the new set, freeze it the same way: add a page here and a checksum test.

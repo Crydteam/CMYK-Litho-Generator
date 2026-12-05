@@ -1,7 +1,7 @@
 # Adding a filament to the database
 
-The filament list in the tool comes from the file [`data/filaments.js`](data/filaments.js). Nothing
-can be saved in the tool itself; new filaments are added by pull request.
+The filament list in the tool comes from the file [`data/filaments.js`](data/filaments.js). The
+tool cannot add to it; new filaments come in by pull request.
 
 ## What an entry needs
 
@@ -40,6 +40,12 @@ can be saved in the tool itself; new filaments are added by pull request.
 
 Please only enter values you have measured yourself or taken from a traceable source, and name the
 source in the pull request.
+
+## Sets confirmed by a print
+
+A new set calculates with the `default` solver tuning. Once a print confirms a set, its tuning is
+frozen and it gets a page under [docs/filaments](docs/filaments/README.md); that page also says how
+to tune the next set without changing a confirmed one.
 
 ## Code and language
 
