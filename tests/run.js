@@ -785,5 +785,39 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   ok(off.length === 1 && onK.length === 2 && rows, 'Line screen: whole rows alternate between two neighboring stacks (' + off.join(', ') + ' -> ' + onK.join(', ') + ')');
 }
 
+// Ridges narrower than the nozzle: one pixel wide rises one layer at most, two pixels wide keeps its height
+{
+  const fl = { white: { hex: '#ffffff', td: 4.9, abs: [0.43, 0.54, 0.84] }, cyan: { hex: '#00a3ff', td: 1.4, abs: [17.82, 7.75, 4.35] }, magenta: { hex: '#ff37af', td: 2.5, abs: [0.46, 21.39, 8.68] }, yellow: { hex: '#fff014', td: 4.3, abs: [0, 0, 15.61] } };
+  const W = 60, H = 40, d = new Float32Array(W * H * 3).fill(0.8);
+  for (let j = 0; j < H; j++) { for (const i of [15, 40, 41]) { d[(j * W + i) * 3] = d[(j * W + i) * 3 + 1] = d[(j * W + i) * 3 + 2] = 0.3; } }
+  for (let i = 0; i < W; i++) for (let c = 0; c < 3; c++) { d[i * 3 + c] = 1; d[((H - 1) * W + i) * 3 + c] = 0; }
+  const P = (x) => Object.assign({ carrier: fl.white, bands: [fl.cyan, fl.magenta, fl.yellow].map(f => Object.assign({ n: 4 }, f)), zone: 4, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.4, m: 2, cell: 0.4, scatter: 0.2, thin: 0.4, follow: true, followBlur: 0 }, x);
+  const a = CL.solve({ w: W, h: H, data: d }, P({ narrow: false })).relief, b = CL.solve({ w: W, h: H, data: d }, P({})).relief, q = 20 * W;
+  const r1 = b[q + 15] - Math.max(b[q + 13], b[q + 17]), r1off = a[q + 15] - Math.max(a[q + 13], a[q + 17]), r2 = b[q + 40] - b[q + 37], r2off = a[q + 40] - a[q + 37];
+  ok(r1off > 0.25 && r1 <= 0.1 + 1e-6 && r1 > 0 && Math.abs(r2 - r2off) < 1e-6 && r2 > 0.25, 'Narrow ridges: one pixel wide rises ' + r1.toFixed(2) + ' mm instead of ' + r1off.toFixed(2) + ', two pixels wide keeps its ' + r2.toFixed(2) + ' mm');
+}
+
+// Frozen set: the eSUN tuning and filament values must give the same result as the approved print state
+{
+  const kit = 'esun-pla-plus-cmyk', by = {}; CL.FILAMENTS.filter(e => e.kit === kit).forEach(e => { by[e.role] = { hex: e.hex, td: e.td, abs: e.abs }; });
+  const W = 120, H = 96, d = new Float32Array(W * H * 3);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const q = (j * W + i) * 3, u = i / (W - 1), v = j / (H - 1);
+    let r, g, b;
+    if (j < 24) { r = g = b = ((i / 15) | 0) / 7; }                                     // gray wedge
+    else if (j < 48) { r = u; g = 0.5 + 0.5 * Math.sin(u * 9); b = 1 - u; r *= v * 2; } // colors
+    else if (j < 72) { r = 0.42 + 0.1 * u; g = 0.27 + 0.05 * v; b = 0.27; }             // reddish gray, as a table in shade
+    else { r = g = b = (i % 9 === 4 || (i > 60 && i % 9 === 5)) ? 0.95 : 0.04; if (i > 100) { r = 0.8; g = 0.6; b = 0.1; } } // hairlines in black, brass
+    d[q] = CL.srgbToLin(r); d[q + 1] = CL.srgbToLin(g); d[q + 2] = CL.srgbToLin(b);
+  }
+  const p = Object.assign({ carrier: by.white, bands: [by.cyan, by.magenta, by.yellow].map(f => Object.assign({ n: 4 }, f)), zone: 4, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.4, m: 2, cell: 0.4, scatter: 0.2, thin: 0.4 }, CL.tuningFor(kit));
+  const s = CL.solve({ w: W, h: H, data: d }, p);
+  let hsh = 2166136261; const add = function (x) { hsh = Math.imul(hsh ^ (x & 0xffff), 16777619) >>> 0; };
+  for (let c = 0; c < s.bx * s.by; c++) s.counts.forEach(a => add(a[c]));
+  for (let q = 0; q < s.relief.length; q++) add(Math.round(s.relief[q] * 100));
+  const FROZEN = 'b4c7304d';
+  ok(Object.isFrozen(CL.SOLVER_TUNING[kit]) && hsh.toString(16) === FROZEN, 'Frozen set eSUN PLA+ CMYK: result unchanged (checksum ' + hsh.toString(16) + ', stored ' + FROZEN + ')');
+}
+
 console.log(fails ? '\n' + fails + ' test(s) failed' : '\nAll tests passed');
 process.exit(fails ? 1 : 0);

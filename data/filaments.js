@@ -39,6 +39,32 @@
     'extrudr-pla-litho': 'Extrudr PLA Litho',
   };
 
+  /**
+   * Solver tuning per set (the p.* switches of CL.solve in js/solver.js). Every set has its own complete
+   * block, so tuning one set leaves the others alone. A set without a block uses 'default'.
+   *
+   * 'esun-pla-plus-cmyk' is FROZEN: these values gave a print the project owner judged right (2026-12-05,
+   * see docs/filaments/esun-pla-plus-cmyk.md). Do not edit them. A new solver rule needs its own switch that
+   * is off (or at the old value) in this block; tests/run.js compares the result for this set with a
+   * stored checksum and fails if it moves.
+   */
+  CL.SOLVER_TUNING = {
+    'default': Object.freeze({
+      follow: true, followBlur: 0, followL: 0.25, followKnee: 0.7, followFix: Infinity, followHue: true,
+      followGray: true, grayTo: 0.06, grayC: 3, grayG: 0.15, followReach: true, reachC: 0.08, chromaKeep: 2,
+      screen: true, screenDL: 0.08, screenGain: 0.5, islandArea: 1, hair: true, hairDL: 0.2,
+      soft: 3, calm: true, calmMm: 0.15, calmN: 3, rise: 0.6, narrow: true,
+    }),
+    'esun-pla-plus-cmyk': Object.freeze({
+      follow: true, followBlur: 0, followL: 0.25, followKnee: 0.7, followFix: Infinity, followHue: true,
+      followGray: true, grayTo: 0.06, grayC: 3, grayG: 0.15, followReach: true, reachC: 0.08, chromaKeep: 2,
+      screen: true, screenDL: 0.08, screenGain: 0.5, islandArea: 1, hair: true, hairDL: 0.2,
+      soft: 3, calm: true, calmMm: 0.15, calmN: 3, rise: 0.6, narrow: true,
+    }),
+  };
+  /** Tuning of a set as a fresh object; an unknown or empty set gets 'default'. */
+  CL.tuningFor = function (kit) { return Object.assign({}, CL.SOLVER_TUNING[kit] || CL.SOLVER_TUNING['default']); };
+
   CL.FILAMENTS = [
     // Starting values of the tool. Not measured and not printed – only so the tool runs without input.
     { id: 'generic-white', brand: 'Generic', name: 'White', role: 'white', hex: '#ffffff', td: 4.0, note: 'starting value', kit: 'generic' },
