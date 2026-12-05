@@ -249,7 +249,8 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL, hair, calm, calmMm, calmN, islandArea }
+   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL, hair, calm, calmMm, calmN, islandArea, narrow, grayC, grayG, screenGain, hairDL }
+   *      (the tuning switches come per filament set from CL.SOLVER_TUNING in data/filaments.js)
    *      light = color of the light a filament lets through, if it differs from its own color (white),
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
    *      m = edge length of a color cell in pixels, n = max. layers of the filament,
@@ -373,7 +374,7 @@
       // the full relief, the dark stack too dark even under none. Which of the two it gets is decided by which
       // comes closer (wG), and a stack with a color of its own costs more for it (wC). Without this the choice
       // fell to chance: a faint reflection on a black frame came out as a white line.
-      const gk = eFix !== undefined && follow ? (1 - gf) / 0.9 : 0, wC = 1 + 3 * gk, wG = 0.15 * gk, any = wU > 0 || wG > 0;
+      const gk = eFix !== undefined && follow ? (1 - gf) / 0.9 : 0, wC = 1 + GRAY_C * gk, wG = GRAY_G * gk, any = wU > 0 || wG > 0;
       const reach = function (k) { const lo = tL < candLE[k] ? candLE[k] - tL : 0, hi = tL > candLab[k * 3] ? tL - candLab[k * 3] : 0; return wU * lo * lo + wG * (lo + hi) * (lo + hi); };
       if (eFix !== undefined && neutral) {
         // color-neutral carrier at a fixed relief: every combination is just scaled, no exp / cube root per combination
@@ -436,7 +437,7 @@
     // darkens least with key filaments: the relief does the work, key layers only add what it cannot reach.
     // The weight is far below a visible color difference, so it only decides between equal matches.
     const KEYPREF = 0.002, candKey = C.candKey, hasKey = C.hasKey;
-    const CHROMA_KEEP = p.chromaKeep >= 0 ? p.chromaKeep : 2, KEEP_FROM = 0.03, GRAY_TO = p.grayTo > 0 ? p.grayTo : 0.06, GRAY_DARK = Math.cbrt(C.darkY) + 0.05, REACH_C = p.reachC > 0 ? p.reachC : 0.08; // a little lighter than the dark stack without relief
+    const CHROMA_KEEP = p.chromaKeep >= 0 ? p.chromaKeep : 2, KEEP_FROM = 0.03, GRAY_TO = p.grayTo > 0 ? p.grayTo : 0.06, GRAY_DARK = Math.cbrt(C.darkY) + 0.05, REACH_C = p.reachC > 0 ? p.reachC : 0.08, GRAY_C = p.grayC >= 0 ? p.grayC : 3, GRAY_G = p.grayG >= 0 ? p.grayG : 0.15; // a little lighter than the dark stack without relief
     for (let k = 0; k < nc; k++) {
       const r = cand[k * 3], g = cand[k * 3 + 1], bl = cand[k * 3 + 2];
       const l = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
@@ -472,7 +473,7 @@
     // between. Whole rows, not single cells: a nozzle prints lines well and dots badly. Only stacks of
     // similar lightness are paired (SCREEN_DL), because the relief cannot even out single rows.
     const SCREEN = follow && p.screen === true ? [0.125, 0.625, 0.375, 0.875] : null;
-    const SCREEN_DL = p.screenDL > 0 ? p.screenDL : 0.08, SCREEN_MIN = 0.01, SCREEN_GAIN = 0.5, labK = new Float64Array(3);
+    const SCREEN_DL = p.screenDL > 0 ? p.screenDL : 0.08, SCREEN_MIN = 0.01, SCREEN_GAIN = p.screenGain > 0 ? p.screenGain : 0.5, labK = new Float64Array(3);
     // Oklab of a color under e mm of carrier; a and b scaled to the lightness refL (the relief sets the lightness)
     const labAt = function (r, g, bl, e, refL) {
       if (e > 0) { r *= Math.exp(-aW[0] * e); g *= Math.exp(-aW[1] * e); bl *= Math.exp(-aW[2] * e); }
@@ -588,7 +589,7 @@
     // so fine color detail and the rows of the line screen stay.
     // Only light in dark: a dark hairline in a light area (lettering, an outline) is detail and prints as such.
     if (follow && p.hair !== false && bx > 2 && by > 2) {
-      const HAIR_DL = 0.2;
+      const HAIR_DL = p.hairDL > 0 ? p.hairDL : 0.2;
       for (let pass = 0; pass < 2; pass++) {
         const old = Int32Array.from(choice);
         for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
@@ -756,11 +757,12 @@
     }
     if (p.thin > 0 && p.cell > 0 && E > 0) {
       const rad = Math.max(1, Math.round(p.thin / (p.cell / mB) / 2)), rise = p.rise >= 0 ? p.rise : 0.6;
-      const runs = function (src, len, lines, step, lineStep, min) {
+      const runs = function (src, len, lines, step, lineStep, min, lo, hi) {
+        if (lo === undefined) { lo = -rad; hi = rad; }
         const out = new Float32Array(src.length);
         for (let l = 0; l < lines; l++) for (let i = 0; i < len; i++) {
           let v = min ? Infinity : -Infinity;
-          for (let d = -rad; d <= rad; d++) {
+          for (let d = lo; d <= hi; d++) {
             const x = i + d < 0 ? 0 : i + d >= len ? len - 1 : i + d, s = src[l * lineStep + x * step];
             if (min ? s < v : s > v) v = s;
           }
@@ -768,6 +770,15 @@
         }
         return out;
       };
+      // First what is narrower than the nozzle itself (p.thin across, at least 2 pixels): a ridge or a point one
+      // pixel wide. The slicer cannot lay a line there; it leaves it out in one layer and prints a dot in the
+      // next, which then hangs in the air ("floating regions") and strings. Such a ridge may stand one layer
+      // (p.h) above what is left without it, no more.
+      if (p.narrow !== false) {
+        const k = Math.max(2, Math.round(p.thin / (p.cell / mB))) - 1, one = p.h > 0 ? p.h : 0.1;
+        const o2 = runs(runs(runs(runs(relief, w, H, 1, w, true, 0, k), H, w, w, 1, true, 0, k), w, H, 1, w, false, -k, 0), H, w, w, 1, false, -k, 0);
+        for (let q = 0; q < relief.length; q++) if (relief[q] > o2[q] + one) relief[q] = o2[q] + one;
+      }
       const open = runs(runs(runs(runs(relief, w, H, 1, w, true), H, w, w, 1, true), w, H, 1, w, false), H, w, w, 1, false);
       for (let q = 0; q < relief.length; q++) if (relief[q] > open[q] + rise) relief[q] = open[q] + rise;
     }

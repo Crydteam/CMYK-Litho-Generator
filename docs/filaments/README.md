@@ -1,0 +1,25 @@
+# Filament sets
+
+One page per filament set: what was measured, what that means for the color mix, which solver tuning
+the set uses and whether a print has confirmed it.
+
+| Set | Status | Page |
+| --- | --- | --- |
+| eSUN PLA+ CMYK | Print confirmed, tuning frozen | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
+| all other sets | Not printed yet, use the `default` tuning | – |
+
+## How a set is stored
+
+- **Filament values** (color, TD, absorption per mm): `CL.FILAMENTS` in `data/filaments.js`.
+- **Solver tuning** (the rules that choose the color stacks and shape the relief): `CL.SOLVER_TUNING`
+  in the same file, one complete block per set. A set without its own block uses `default`.
+
+## Tuning the next set without touching a confirmed one
+
+1. Copy the `default` block under the id of the new set and change values only there.
+2. If a set needs a rule the solver does not have yet, add it behind a new switch and leave that
+   switch off (or at the old value) in every frozen block.
+3. Run `node tests/run.js`. The test "Frozen set" computes a test image with the frozen set and
+   compares the result with a stored checksum. If it fails, the change has altered a confirmed set
+   and must be gated, not the checksum updated.
+4. When a print confirms the new set, freeze it the same way: add a page here and a checksum test.
