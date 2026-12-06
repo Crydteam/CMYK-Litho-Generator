@@ -3,10 +3,15 @@
 One page per filament set: what was measured, what that means for the color mix, which solver tuning
 the set uses and whether a print has confirmed it.
 
-| Set | Status | Page |
-| --- | --- | --- |
-| eSUN PLA+ CMYK | Validated by a test print, tuning frozen | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
-| all other sets | Not printed yet, use the `default` tuning | none yet |
+| Set | Status | Use it for | Page |
+| --- | --- | --- | --- |
+| eSUN PLA+ CMYK | Validated by a test print, tuning frozen | Any photo; the safe choice, and the best greens of the three | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
+| Snapmaker SnapSpeed PLA CMYK | Measured with the color card, not printed | Any photo; colors close to eSUN, denser white, so darker shadows and a brighter lamp | [snapmaker-snapspeed-pla-cmyk.md](snapmaker-snapspeed-pla-cmyk.md) |
+| SUNLU PLA+ CMYK Lithophane | Measured with the color card, not printed | Pictures with blue, red and warm tones; weak in green and turquoise; thin prints, bright lamp | [sunlu-pla-plus-cmyk.md](sunlu-pla-plus-cmyk.md) |
+| Bambu Lab, Bavaria Filaments, Extrudr | TD values only, not measured | No recommendation yet | none yet |
+
+The column "Use it for" comes from the measured light transmission and the calculation. Only the eSUN
+row rests on a print.
 
 ## How a set is stored
 
