@@ -54,6 +54,8 @@
       followGray: true, grayTo: 0.06, grayC: 3, grayG: 0.15, followReach: true, reachC: 0.08, chromaKeep: 2,
       screen: true, screenDL: 0.08, screenGain: 0.5, islandArea: 1, hair: true, hairDL: 0.2,
       soft: 3, calm: true, calmMm: 0.15, calmN: 3, rise: 0.6, narrow: true,
+      // pale skin keeps the bare white instead of a red stack (calculated on a portrait, not printed yet)
+      overC: 8, overK: 1, over0: 0.02, overL: 0.5,
     }),
     'esun-pla-plus-cmyk': Object.freeze({
       follow: true, followBlur: 0, followL: 0.25, followKnee: 0.7, followFix: Infinity, followHue: true,

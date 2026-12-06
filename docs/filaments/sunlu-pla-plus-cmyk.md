@@ -39,3 +39,13 @@ One layer still lets 33 % of the blue through (eSUN 21 %, Snapmaker 18 %), so a 
 orange takes one layer more.
 
 These statements come from the measurement and the calculation. No print has confirmed them yet.
+
+## Skin tones
+
+Pale skin lies halfway between the bare white and the stack of one magenta and one yellow layer, and
+no stack sits in between: one 0.1 mm layer of magenta already removes 86 % of the green. Without a
+rule the solver took the red stack and faces came out red. The `default` tuning now keeps the bare
+white for light, pale tints (`overC`, `overK`, `over0`, `overL`). Faces then take the color of the
+white, which for this set is yellowish green, so portraits look pale and slightly sallow. For
+portraits, a set with a warm white (eSUN, Snapmaker) is the better choice. Calculated on one family
+photo, not printed.
