@@ -1581,12 +1581,19 @@
     let last = null, onLine = false;
     // Magnifier: enlargement and shift of the preview on screen (CSS pixels). Only for looking, never exported.
     let vz = 1, vx = 0, vy = 0;
+    // A finger on the preview scrolls the page as long as dragging has nothing to move: not magnified and no
+    // crop to shift (free format with the aspect ratio kept). Otherwise the drag belongs to the preview.
+    const touchSet = function () { cv.style.touchAction = vz > 1 || $('format').value !== '' || !$('lock').checked ? 'none' : 'pan-y'; };
+    // after any change of a setting (the format switches the aspect lock by itself) and once the saved settings are in
+    ['input', 'change', 'click'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(touchSet, 0); }); });
+    window.addEventListener('pageshow', function () { setTimeout(touchSet, 0); });
     const viewApply = function () {
       const g = state && state.g, bw = cv.clientWidth, bh = cv.clientHeight;
       const sc = g ? Math.min(bw / g.X, bh / g.Y) : 0, mx = g ? Math.max(0, (g.X * sc * vz - bw) / 2) : 0, my = g ? Math.max(0, (g.Y * sc * vz - bh) / 2) : 0;
       vx = Math.max(-mx, Math.min(mx, vx)); vy = Math.max(-my, Math.min(my, vy));
       cv.style.transform = vz > 1 ? 'translate(' + vx + 'px,' + vy + 'px) scale(' + vz + ')' : '';
       cv.style.imageRendering = vz >= 3 ? 'pixelated' : '';
+      touchSet();
     };
     const zoomTo = function (z, px, py) { // px, py: point that stays in place, relative to the middle of the preview
       z = Math.round(Math.max(1, Math.min(8, z)) * 100) / 100;
@@ -1595,6 +1602,7 @@
     };
     $('zoom').addEventListener('input', function () { zoomTo(parseFloat($('zoom').value) || 1, 0, 0); });
     window.addEventListener('resize', viewApply);
+    touchSet();
     // Compare view: position of the pointer as a share of the image width, and whether it is on the dividing line
     const lineAt = function (e) {
       const g = state.g, box = cv.getBoundingClientRect(), sc = Math.min(box.width / g.X, box.height / g.Y);
