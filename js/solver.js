@@ -249,7 +249,7 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL, hair, calm, calmMm, calmN, islandArea, narrow, grayC, grayG, screenGain, hairDL }
+   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL, hair, calm, calmMm, calmN, islandArea, narrow, grayC, grayG, screenGain, hairDL, overC, overK, over0, overL }
    *      (the tuning switches come per filament set from CL.SOLVER_TUNING in data/filaments.js)
    *      light = color of the light a filament lets through, if it differs from its own color (white),
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
@@ -350,6 +350,17 @@
         const loss = tC - (par > perp ? par : 0);
         return loss > 0 ? keepW * loss * loss : 0;
       };
+      // Too much color (p.overC, off without it): a pale tint such as skin lies between the bare carrier and
+      // one layer of a strong filament. Scaled to the target's lightness that layer is several times as
+      // colorful as the target, and a face comes out red. Colorfulness beyond OVER_K times the target's costs
+      // extra, so such a tint keeps the bare carrier: pale instead of red. Only for light targets (fading in
+      // above OVER_L); a dark, muted color needs the stack for its darkness.
+      const overW = OVER_C > 0 && eFix !== undefined && follow ? OVER_C * Math.max(0, Math.min(1, (tL - OVER_L) / 0.1)) : 0;
+      const over = function (dA, dB) {
+        if (!(overW > 0)) return 0;
+        const x = Math.sqrt((tA + dA) * (tA + dA) + (tB + dB) * (tB + dB)) - OVER_K * tC - OVER_0;
+        return x > 0 ? overW * x * x : 0;
+      };
       let best = 0, bestCost = Infinity;
       let lim = Infinity;
       // p.follow: the relief is given, so a stack cannot be made lighter or darker by it. The hue decides:
@@ -383,7 +394,7 @@
           if (grayT && candY[k] < grayY) continue;
           const cL = c * candLab[k * 3], hs = hue && cL > 1e-6 ? tL / cL : 1;
           const dL = cL - tL, dA = hs * c * candLab[k * 3 + 1] - tA, dB = hs * c * candLab[k * 3 + 2] - tB;
-          let cost = wL * dL * dL + wC * (dA * dA + dB * dB) + keep(dA, dB) + (any ? reach(k) : 0);
+          let cost = wL * dL * dL + wC * (dA * dA + dB * dB) + keep(dA, dB) + over(dA, dB) + (any ? reach(k) : 0);
           if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
           if (cost < bestCost) { bestCost = cost; best = k; }
         }
@@ -425,7 +436,7 @@
         const dA = hs * (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s) - tA;
         const dB = hs * (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s) - tB;
         const d = wL * dL * dL + wC * (dA * dA + dB * dB);
-        let cost = d + keep(dA, dB) + (any ? reach(k) : 0);
+        let cost = d + keep(dA, dB) + over(dA, dB) + (any ? reach(k) : 0);
         if (hasKey) { const kp = candKey[k] * KEYPREF; cost += kp * kp; }
         if (cost < bestCost) { bestCost = cost; best = k; }
       }
@@ -437,6 +448,7 @@
     // darkens least with key filaments: the relief does the work, key layers only add what it cannot reach.
     // The weight is far below a visible color difference, so it only decides between equal matches.
     const KEYPREF = 0.002, candKey = C.candKey, hasKey = C.hasKey;
+    const OVER_C = p.overC > 0 ? p.overC : 0, OVER_K = p.overK > 0 ? p.overK : 1, OVER_0 = p.over0 >= 0 ? p.over0 : 0.02, OVER_L = p.overL > 0 ? p.overL : 0.6;
     const CHROMA_KEEP = p.chromaKeep >= 0 ? p.chromaKeep : 2, KEEP_FROM = 0.03, GRAY_TO = p.grayTo > 0 ? p.grayTo : 0.06, GRAY_DARK = Math.cbrt(C.darkY) + 0.05, REACH_C = p.reachC > 0 ? p.reachC : 0.08, GRAY_C = p.grayC >= 0 ? p.grayC : 3, GRAY_G = p.grayG >= 0 ? p.grayG : 0.15; // a little lighter than the dark stack without relief
     for (let k = 0; k < nc; k++) {
       const r = cand[k * 3], g = cand[k * 3 + 1], bl = cand[k * 3 + 2];
