@@ -128,7 +128,7 @@
   // Sets: one click applies all filaments of a set
   const KITS = CL.FILAMENT_KITS || {}, kitSel = $('kit');
   /** Solver tuning of the selected set (data/filaments.js); every set keeps its own, so tuning one leaves the others alone. */
-  function tuning() { return Object.assign(CL.tuningFor(kitSel.value), { skinScreen: !!($('skin_on') && $('skin_on').checked) }); }
+  function tuning() { return Object.assign(CL.tuningFor(kitSel.value), { skinScreen: skinTest || !!($('skin_on') && $('skin_on').checked), skinScreenFrom: skinTest ? 0.5 : 0 }); }
   kitSel.addEventListener('input', function () {
     const a = {};
     DB.filter(function (e) { return e.kit === kitSel.value; }).forEach(function (e) {
@@ -198,10 +198,28 @@
   function showFileName() {
     $('fileName').textContent = fileError ? t('file.err') : fileName ? t('file.cur', { name: fileName }) : t('file.none');
   }
+  // Portrait test card: an image of skin, lip and hair tones, the same fields on the left and on the right.
+  // While it is loaded the skin screen applies to the right half only (skinTest), so one print shows both ways.
+  let skinTest = false, skinTestNext = false;
+  function loadSkinTest() {
+    const FW = 75, FH = 45, BAR = 10, cols = 2, rows = 5, half = cols * FW, cv = document.createElement('canvas');
+    cv.width = 2 * half; cv.height = rows * FH + 2 * BAR;
+    const x = cv.getContext('2d');
+    const tones = ['#f1d6c8', '#e4b9a0', '#cd9678', '#af7858', '#784e37', '#e1968c', '#b95a5f', '#d7b478', '#5f412d'];
+    for (let side = 0; side < 2; side++) {
+      tones.forEach(function (c, n) { x.fillStyle = c; x.fillRect(side * half + (n % cols) * FW, BAR + ((n / cols) | 0) * FH, FW, FH); });
+      const gr = x.createLinearGradient(side * half + FW, 0, side * half + 2 * FW, 0); // last field: light to tanned skin
+      gr.addColorStop(0, '#f1d6c8'); gr.addColorStop(1, '#af7858');
+      x.fillStyle = gr; x.fillRect(side * half + FW, BAR + 4 * FH, FW, FH);
+    }
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, cv.width, BAR); // white and black bars keep the automatic contrast from shifting the tones
+    x.fillStyle = '#000000'; x.fillRect(0, cv.height - BAR, cv.width, BAR);
+    cv.toBlob(function (b) { skinTestNext = true; setFile(new File([b], 'portrait-test.png', { type: 'image/png' })); }, 'image/png');
+  }
   function setFile(f) {
     if (!f || !/^image\//.test(f.type)) return;
     const url = URL.createObjectURL(f), img = new Image();
-    img.onload = function () { URL.revokeObjectURL(url); source = img; imageSerial++; fileName = f.name; fileError = false; showFileName(); clearOpt(); fitToImage(); compute(); queueAuto(true); };
+    img.onload = function () { URL.revokeObjectURL(url); source = img; skinTest = skinTestNext; skinTestNext = false; imageSerial++; fileName = f.name; fileError = false; showFileName(); clearOpt(); fitToImage(); compute(); queueAuto(true); };
     img.onerror = function () { URL.revokeObjectURL(url); fileError = true; showFileName(); };
     img.src = url;
   }
@@ -548,9 +566,27 @@
     // Cover layer: with the same lamp the whole image is darker by what the extra carrier material absorbs.
     // The solver leaves that out (it changes neither colors nor the brightness range), so the preview adds it.
     const compare = view === 'compare';
-    const dim = (view === 'sim' || compare) && g.cover > 0
+    // From a distance: the preview averaged over about 0.8 mm to each side, roughly what the eye still
+    // separates from one meter away. Shows what fine lines and single cells blend into; computed once per result.
+    const far = view === 'far';
+    if (far && !state.far) {
+      const r = Math.max(1, Math.round(0.8 / g.res)), w = g.iw, h = g.ih;
+      let a = sol.sim;
+      for (let pass = 0; pass < 2; pass++) for (let dir = 0; dir < 2; dir++) {
+        const o = new Float32Array(a.length), len = dir ? h : w, lines = dir ? w : h, st = dir ? w * 3 : 3;
+        for (let l = 0; l < lines; l++) for (let c = 0; c < 3; c++) {
+          const base = (dir ? l * 3 : l * w * 3) + c;
+          let sum = 0;
+          for (let i = -r; i <= r; i++) sum += a[base + Math.min(len - 1, Math.max(0, i)) * st];
+          for (let i = 0; i < len; i++) { o[base + i * st] = sum / (2 * r + 1); sum += a[base + Math.min(len - 1, i + r + 1) * st] - a[base + Math.max(0, i - r) * st]; }
+        }
+        a = o;
+      }
+      state.far = a;
+    }
+    const dim = (view === 'sim' || far || compare) && g.cover > 0
       ? CL.absorbOf(state.carrier, state.v.tau / 100, state.v.power).map(function (a) { return Math.exp(-a * g.cover); }) : [1, 1, 1];
-    if (view === 'sim' || compare) frame = sol.frameSim.map(function (x, c) { return to8(x * dim[c]); });
+    if (view === 'sim' || far || compare) frame = sol.frameSim.map(function (x, c) { return to8(x * dim[c]); });
     // dividing line in canvas pixels, kept inside the image (the frame is the same on both sides)
     const lineX = compare ? g.F + Math.round(split * g.iw) : 0;
     if (view === 'relief') frame = [0, 0, 0];
@@ -582,6 +618,7 @@
       if (ii >= 0 && jj >= 0 && ii < g.iw && jj < g.ih) {
         const q = jj * g.iw + ii;
         if (view === 'sim') { r = to8(sol.sim[q * 3] * dim[0]); gr = to8(sol.sim[q * 3 + 1] * dim[1]); b = to8(sol.sim[q * 3 + 2] * dim[2]); }
+        else if (far) { r = to8(state.far[q * 3] * dim[0]); gr = to8(state.far[q * 3 + 1] * dim[1]); b = to8(state.far[q * 3 + 2] * dim[2]); }
         else if (view === 'orig') { r = to8(state.data[q * 3]); gr = to8(state.data[q * 3 + 1]); b = to8(state.data[q * 3 + 2]); }
         else if (view === 'relief') { r = gr = b = Math.round(255 * (1 - (sol.relief[q] - g.tmin) / (g.tmax - g.tmin))); }
         else if (unlit) {
@@ -1662,6 +1699,7 @@
     el.addEventListener('input', function () { showRanges(); schedule(); });
   });
   $('file').addEventListener('change', function (e) { setFile(e.target.files[0]); });
+  $('skinTest').addEventListener('click', loadSkinTest);
   const drop = $('drop');
   $('emptyPick').addEventListener('click', function () { $('file').click(); });
   ['dragenter', 'dragover'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); $('empty').classList.add('over'); }); });
