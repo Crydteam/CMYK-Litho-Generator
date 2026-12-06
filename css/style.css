@@ -159,18 +159,25 @@ body.noimage #splitRow { display: none; }
 /* Narrow: view selection and preview stay at the top, details and settings scroll below them.
    The preview has its own height so that long details do not squash it. */
 @media (max-width: 800px) {
-  main { flex-direction: column; overflow-y: auto; }
+  /* the whole page scrolls, header included, so the settings get the full height of a phone */
+  html, body { height: auto; }
+  body { display: block; }
+  main { flex-direction: column; }
+  header { gap: 6px 14px; }
+  .privacy { order: 3; flex-basis: 100%; margin: 0; }
+  .privacy + .lang { margin-left: auto; }
   #panel { width: 100%; overflow: visible; border-right: none; }
   .modebar { position: static; }
   #stage { display: contents; }
   body.noimage #empty { order: -3; flex: none; overflow: visible; max-width: none; padding: 24px 18px; background: var(--stage); border-bottom: 1px solid var(--line); }
-  #views { order: -3; flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; height: 54px; padding: 8px 18px 10px; position: sticky; top: 0; z-index: 2; background: var(--stage); }
+  #views { order: -3; flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; height: 54px; padding: 8px 18px 10px; background: var(--stage); }
   #views button { flex: none; }
   #splitRow { order: -2; flex: none; padding-bottom: 6px; background: var(--stage); }
   /* Gradient at the right edge shows that the bar continues */
   #views::after { content: ""; flex: none; position: sticky; right: -18px; width: 36px; margin-left: -8px; align-self: stretch; background: linear-gradient(to right, transparent, var(--stage)); pointer-events: none; }
   #view { left: 8px; top: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
-  #canvasWrap { order: -2; flex: none; height: clamp(150px, 38vh, 420px); margin: 0; border-radius: 0; position: sticky; top: 54px; z-index: 1; }
+  /* The preview scrolls away with the page: fixed in place it left only a strip for the settings on a phone */
+  #canvasWrap { order: -2; flex: none; height: clamp(200px, 50vh, 520px); margin: 0; border-radius: 0; }
   #info { order: -1; flex: none; padding-top: 10px; background: var(--stage); border-bottom: 1px solid var(--line); }
   /* from 16 px up, iOS does not zoom into the field when it is tapped */
   input[type=number], input[type=text], select { font-size: 16px; }
@@ -180,8 +187,7 @@ body.noimage #splitRow { display: none; }
   #exportBox { position: static; }
 }
 @media (max-width: 800px) and (max-height: 480px) {
-  #views { position: static; }
-  #canvasWrap { position: relative; top: auto; height: 70vh; }
+  #canvasWrap { height: 70vh; }
 }
 
 /* Slicer settings after the export: the browser's own dialog, styled like the side panel */
