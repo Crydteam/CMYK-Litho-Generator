@@ -48,4 +48,5 @@ rule the solver took the red stack and faces came out red. The `default` tuning 
 white for light, pale tints (`overC`, `overK`, `over0`, `overL`). Faces then take the color of the
 white, which for this set is yellowish green, so portraits look pale and slightly sallow. For
 portraits, a set with a warm white (eSUN, Snapmaker) is the better choice. Calculated on one family
-photo, not printed.
+photo, not printed. Below the preview the tool warns when a large part of the image consists of such
+tints.

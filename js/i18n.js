@@ -447,6 +447,8 @@
     'info.plan': ['Layer structure', 'Schichtaufbau'],
     'warn.flat': ['The image will look flat: the brightest and the darkest spot differ only by a factor of {c}. Tick black or gray as an additional key filament<span class="pro-only"> or raise “Relief max.”</span>.',
       'Das Bild wird flau: Zwischen der hellsten und der dunkelsten Stelle liegt nur Faktor {c}. Schwarz oder Grau als zusätzliches Key-Filament anhaken<span class="pro-only"> oder „Relief max.“ erhöhen</span>.'],
+    'warn.skin': ['About {p} % of the image are skin tones or similar pale warm tints that this filament set cannot mix. They will print paler or redder than in the photo. Compare the preview with your photo before you print; another filament set may do better.',
+      'Etwa {p} % des Bildes sind Hauttöne oder ähnlich blasse warme Farben, die dieses Filament-Set nicht mischen kann. Sie werden blasser oder röter gedruckt als im Foto. Vergleiche die Vorschau vor dem Druck mit deinem Foto; ein anderes Filament-Set kann besser passen.'],
     'warn.carrier': ['{name} lets very little light through as the carrier (TD {td} mm). Add a lighter key filament, ideally white.',
       '{name} lässt als Träger sehr wenig Licht durch (TD {td} mm). Nimm ein helleres Key-Filament dazu, am besten Weiß.'],
   };

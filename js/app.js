@@ -696,6 +696,9 @@
     html += '<span class="fact wide pro-only"><small>' + t('info.plan') + '</small><span class="plan">' + plan + '</span></span>';
     if (g.warn) html += '<span class="warn">' + g.warn + '</span>';
     if (sol.contrast < 4) html += '<span class="warn">' + t('warn.flat', { c: mm(sol.contrast) }) + '</span>';
+    // pale warm tints (skin) the set cannot mix: say so before the user prints a portrait
+    const skin = state.data && sol.sim ? CL.skinMiss({ w: g.iw, h: g.ih, data: state.data }, sol, 12, 0.06, 7) : 0;
+    if (skin > 0.1) html += '<span class="warn">' + t('warn.skin', { p: Math.round(skin * 100) }) + '</span>';
     if (state.carrier.td < 1.5) html += '<span class="warn">' + t('warn.carrier', { name: esc(state.carrier.name), td: mm(state.carrier.td) }) + '</span>';
     $('info').innerHTML = html;
   }
