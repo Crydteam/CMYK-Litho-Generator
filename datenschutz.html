@@ -20,19 +20,27 @@
   html.js[data-lang="en"] [lang="de"], html.js[data-lang="de"] [lang="en"] { display: none; }
 </style>
 <script>
-  // Same language as the tool: its choice is stored under lithochroma.lang; English unless German was chosen.
+  // Language: the one named in the link (?lang=en / ?lang=de) comes first, then the tool's stored choice
+  // (lithochroma.lang), then English.
   (function () {
     var l = 'en';
     try { if (localStorage.getItem('lithochroma.lang') === 'de') l = 'de'; } catch (e) { /* no storage: English */ }
-    var h = document.documentElement; h.className = 'js'; h.setAttribute('data-lang', l); h.lang = l;
-    window.setLang = function (x) {
+    var q = /[?&]lang=(en|de)/.exec(location.search);
+    if (q) l = q[1];
+    var show = function (x) {
       h.setAttribute('data-lang', x); h.lang = x;
-      document.title = (x === 'de' ? 'Datenschutzerklärung' : 'Privacy policy') + ' – LithoChroma';
-      try { localStorage.setItem('lithochroma.lang', x); } catch (e) { /* does not matter */ }
-      var b = document.querySelectorAll('nav .lang button');
+      document.title = (x === 'de' ? TITLE_DE : TITLE_EN) + ' – LithoChroma';
+      var b = document.querySelectorAll('nav .lang button'), a = document.querySelectorAll('nav a[href$=".html"], nav a[href*=".html?"]');
       for (var i = 0; i < b.length; i++) b[i].setAttribute('aria-pressed', String(b[i].getAttribute('data-l') === x));
+      for (var j = 0; j < a.length; j++) a[j].setAttribute('href', a[j].getAttribute('href').split('?')[0] + '?lang=' + x); // links between the two pages keep the language
     };
-    document.addEventListener('DOMContentLoaded', function () { window.setLang(l); });
+    var h = document.documentElement; h.className = 'js'; h.setAttribute('data-lang', l); h.lang = l;
+    var TITLE_DE = 'Datenschutzerklärung', TITLE_EN = 'Privacy policy';
+    window.setLang = function (x) { // a click on EN / DE: show it and keep it for the tool as well
+      show(x);
+      try { localStorage.setItem('lithochroma.lang', x); } catch (e) { /* does not matter */ }
+    };
+    document.addEventListener('DOMContentLoaded', function () { show(l); });
   })();
 </script>
 </head>
