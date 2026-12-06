@@ -67,8 +67,8 @@ show as a color cast.
 - Layer height 0.1 mm, first layer 0.2 mm, 19 layers, 12 filament changes, about 5 hours
 - Creality K3, sliced with Creality Print
 
-These figures come from the file sliced on 2026-12-05, before the narrow-ridge rule existed. Whether
-the confirmed print was made from that file or from a later export is not recorded.
+The print was made before the narrow-ridge rule was added. The test file below includes the rule
+and slices without warnings; it has not been printed yet. The rule only changes ridges 0.2 mm wide.
 
 ## Test file
 
