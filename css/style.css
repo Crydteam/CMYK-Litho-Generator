@@ -111,7 +111,7 @@ button.wide { width: 100%; margin-top: 8px; }
 /* No image yet: the preview area says how to start and what happens next */
 #empty { display: none; }
 body.noimage #views, body.noimage #canvasWrap, body.noimage #info { display: none; }
-body.noimage #empty { display: block; flex: 1; min-height: 0; overflow-y: auto; align-self: center; width: 100%; max-width: 520px; padding: clamp(24px, 9vh, 96px) 24px 32px; }
+body.noimage #empty { display: block; flex: 1; min-height: 0; overflow-y: auto; align-self: stretch; padding: clamp(24px, 9vh, 96px) max(24px, calc((100% - 472px) / 2)) 32px; } /* full width, text column centered by the padding: the scrollbar sits at the window edge, not beside the text */
 #empty h2 { font-size: 22px; margin: 0 0 8px; }
 #empty > p { margin: 0 0 18px; color: var(--dim); font-size: 14px; }
 #empty button.primary { width: auto; padding: 10px 22px; }
