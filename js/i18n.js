@@ -22,8 +22,8 @@
   const T = {
     'title': ['LithoChroma – CMYK lithophane generator', 'LithoChroma – CMYK-Lithophan-Generator'],
     'by': ['by CrydTeam', 'von CrydTeam'],
-    'privacy': ['Privacy: your photo is processed in your browser only and is never uploaded. The online version is delivered by GitHub Pages, which sees your IP address like any web host.',
-      'Datenschutz: Dein Foto wird nur in deinem Browser verarbeitet und nie hochgeladen. Die Online-Version liefert GitHub Pages aus und sieht dabei wie jeder Webhoster deine IP-Adresse.'],
+    'privacy': ['Privacy: your photo stays in your browser and is never uploaded. Hosted on GitHub Pages, which sees your IP address.',
+      'Datenschutz: Dein Foto bleibt in deinem Browser und wird nie hochgeladen. Gehostet bei GitHub Pages, das deine IP-Adresse sieht.'],
     'lang.aria': ['Language', 'Sprache'],
     'mode.title': ['Pro mode shows every setting', 'Im Profi-Modus sind alle Einstellungen sichtbar'],
     'mode.simple': ['Beginner', 'Anfänger'],
