@@ -249,7 +249,7 @@
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL, hair, calm, calmMm, calmN, islandArea, narrow, grayC, grayG, screenGain, hairDL, overC, overK, over0, overL }
+   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL, hair, calm, calmMm, calmN, islandArea, narrow, grayC, grayG, screenGain, hairDL, overC, overK, over0, overL, skinScreen, skinScreenDL, skinScreenL }
    *      (the tuning switches come per filament set from CL.SOLVER_TUNING in data/filaments.js)
    *      light = color of the light a filament lets through, if it differs from its own color (white),
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
@@ -486,6 +486,13 @@
     // similar lightness are paired (SCREEN_DL), because the relief cannot even out single rows.
     const SCREEN = follow && p.screen === true ? [0.125, 0.625, 0.375, 0.875] : null;
     const SCREEN_DL = p.screenDL > 0 ? p.screenDL : 0.08, SCREEN_MIN = 0.01, SCREEN_GAIN = p.screenGain > 0 ? p.screenGain : 0.5, labK = new Float64Array(3);
+    // Skin screen (p.skinScreen, off without it): a pale tint such as skin lies between the bare carrier and a
+    // stack that is far more colorful AND far darker, so the line screen above (similar lightness only) does
+    // not apply and the tint comes out either pale or red. Here every fourth or every second row of cells takes
+    // the colored stack anyway. The relief is then set for the mean of both rows (farY), not row by row, and
+    // the rows are laid in after small islands were merged, so that step does not clump them into blocks.
+    const FAR = SCREEN && p.skinScreen === true, FAR_DL = p.skinScreenDL > 0 ? p.skinScreenDL : 0.45, FAR_L = p.skinScreenL > 0 ? p.skinScreenL : 0.35;
+    const farK = FAR ? new Int32Array(bx * by).fill(-1) : null, farF = FAR ? new Float32Array(bx * by) : null, farBase = FAR ? new Int32Array(bx * by) : null, farY = FAR ? new Float32Array(bx * by).fill(NaN) : null;
     // Oklab of a color under e mm of carrier; a and b scaled to the lightness refL (the relief sets the lightness)
     const labAt = function (r, g, bl, e, refL) {
       if (e > 0) { r *= Math.exp(-aW[0] * e); g *= Math.exp(-aW[1] * e); bl *= Math.exp(-aW[2] * e); }
@@ -525,6 +532,23 @@
           if (res < res2) { res2 = res; k2 = k; f2 = fr; }
         }
         if (k2 >= 0 && SCREEN[bj & 3] < f2) choice[b] = k2;
+        if (FAR && k2 < 0 && tL >= FAR_L && tA * tA + tB * tB >= GRAY_TO * GRAY_TO) {
+          let kf = -1, ff = 0, resF = d1 * SCREEN_GAIN;
+          for (let k = 0; k < nc; k++) {
+            if (candKey[k] !== candKey[k1]) continue;
+            let step = 0; for (let n = 0; n < nb; n++) step += Math.abs(digits[k * nb + n] - digits[k1 * nb + n]);
+            if (step < 1 || step > 2) continue;
+            labAt(cand[k * 3], cand[k * 3 + 1], cand[k * 3 + 2], eC, tL);
+            if (Math.abs(labK[0] - L1) > FAR_DL) continue;
+            const vx = labK[1] - a1, vy = labK[2] - b1, vv = vx * vx + vy * vy;
+            if (vv < 1e-8) continue;
+            let fr = (dA * vx + dB * vy) / vv;
+            if (fr <= 0.125) continue; fr = fr > 0.375 ? 0.5 : 0.25; // whole rows: every fourth or every second
+            const ex = dA - fr * vx, ey = dB - fr * vy, res = ex * ex + ey * ey;
+            if (res < resF) { resF = res; kf = k; ff = fr; }
+          }
+          if (kf >= 0) { farK[b] = kf; farF[b] = ff; farBase[b] = k1; farY[b] = Math.log((1 - ff) * candY[k1] + ff * candY[kf]); }
+        }
         continue;
       }
       const k0 = nearest(r0, g0, b0); // the choice without mixing
@@ -616,6 +640,13 @@
       }
     }
 
+    // Skin screen: lay the rows in now (see FAR above). A cell whose stack was changed since keeps what it got.
+    if (FAR) for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
+      const b = bj * bx + bi;
+      if (farK[b] < 0) continue;
+      if (choice[b] !== farBase[b]) { farY[b] = NaN; continue; }
+      if (SCREEN[bj & 3] < farF[b]) choice[b] = farK[b];
+    }
     // With mixing: drop filament/layer slots that hardly any cell uses. Error diffusion now and then emits
     // a combination with one more layer; a slot used by a handful of scattered cells would still cost a
     // full filament change in that layer. Cells in such a slot (at most 0.5 % of all cells use it) move to
@@ -677,7 +708,8 @@
     let zoneY = new Float32Array(bx * by);
     // Only the part caused by the color filaments is smoothed. Key layers darken far more per layer; if their
     // steps were smoothed away too, the relief would miss them and the cells would stand out bright or dark.
-    for (let c = 0; c < bx * by; c++) zoneY[c] = Math.log(candY[choice[c]]) + candKey[choice[c]];
+    const rawY = function (c) { return FAR && farY[c] === farY[c] ? farY[c] : Math.log(candY[choice[c]]); };
+    for (let c = 0; c < bx * by; c++) zoneY[c] = rawY(c) + candKey[choice[c]];
     for (let pass = 0; pass < 2 && soft > 0; pass++) {
       const tmp = new Float32Array(bx * by), out = new Float32Array(bx * by);
       for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
@@ -697,7 +729,7 @@
     // move a cell's value only by SOFT_MAX (ln brightness).
     const SOFT_MAX = 0.25;
     if (soft > 0) for (let c = 0; c < bx * by; c++) {
-      const raw = Math.log(candY[choice[c]]) + candKey[choice[c]];
+      const raw = rawY(c) + candKey[choice[c]];
       if (zoneY[c] > raw + SOFT_MAX) zoneY[c] = raw + SOFT_MAX; else if (zoneY[c] < raw - SOFT_MAX) zoneY[c] = raw - SOFT_MAX;
     }
     if (hasKey) for (let c = 0; c < bx * by; c++) zoneY[c] -= candKey[choice[c]];
