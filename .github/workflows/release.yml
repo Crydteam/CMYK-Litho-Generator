@@ -1,0 +1,23 @@
+# Creates a GitHub release when a version tag (v0.1, v1.0.0, ...) is pushed.
+# The text comes from docs/releases/<tag>.md; versions below 1.0 are marked as pre-releases.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="docs/releases/$TAG.md"
+          test -f "$notes" || { echo "Missing $notes"; exit 1; }
+          pre=""
+          case "$TAG" in v0.*) pre="--prerelease" ;; esac
+          gh release create "$TAG" --verify-tag $pre --title "LithoChroma ${TAG#v}" --notes-file "$notes"
