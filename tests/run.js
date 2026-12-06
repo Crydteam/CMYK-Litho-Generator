@@ -819,5 +819,12 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   ok(Object.isFrozen(CL.SOLVER_TUNING[kit]) && hsh.toString(16) === FROZEN, 'Frozen set eSUN PLA+ CMYK: result unchanged (checksum ' + hsh.toString(16) + ', stored ' + FROZEN + ')');
 }
 
+// Cache stamp: every local script and the stylesheet in index.html carry the same ?v=
+{
+  const fs = require('fs'), html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const refs = (html.match(/(?:src|href)="(?:data|js|css)\/[^"]+"/g) || []), stamps = new Set(refs.map(r => (r.match(/\?v=([^"]+)"/) || [])[1]));
+  ok(refs.length === 10 && stamps.size === 1 && !stamps.has(undefined), 'Cache stamp: ' + refs.length + ' files with one stamp (' + [...stamps].join(', ') + ')');
+}
+
 console.log(fails ? '\n' + fails + ' test(s) failed' : '\nAll tests passed');
 process.exit(fails ? 1 : 0);
