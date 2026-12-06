@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LithoChroma – CMYK lithophane generator</title>
-<link rel="stylesheet" href="css/style.css?v=2026-12-06n">
+<link rel="stylesheet" href="css/style.css?v=2026-12-06p">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -127,6 +127,7 @@
       <p class="hint tip" id="h_cover" data-i18n="h.cover" hidden>Adds an extra layer of the carrier filament between the color zone and the viewer, so the colors do not show through without light. Backlit, colors and brightness range stay the same. The whole image gets darker, though, because the light has to pass through more material; how much is shown below the preview. You make up for that with a brighter lamp. How thick the layer has to be depends on the filament and has not been checked on a print. It sits on the side facing the viewer: normally the relief side, with “Mirror” the smooth underside.</p>
       <div class="checkrow"><label class="check"><input type="checkbox" id="skin_on" autocomplete="off" data-p="skin_on"> <span data-i18n="lab.skinOn">Skin tones as fine lines (experimental)</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_skin" data-i18n-aria="explain:lab.skinOn" aria-label="Explanation: Skin tones as fine lines (experimental)">?</button></div>
       <p class="hint tip" id="h_skin" data-i18n="h.skin" hidden>For portraits. Skin lies between “no color” and one layer of magenta and yellow, which is already a strong red. With this option every second or every fourth line of the face is printed in that red and the lines in between stay white, so from a normal viewing distance they blend into a skin tone. Up close the lines are visible, each as wide as the nozzle. Calculated only: no print has confirmed this yet, so try a small portrait first.</p>
+      <p class="hint"><button type="button" class="link" id="skinTest" data-i18n="skin.test">Load the portrait test card</button> <span data-i18n="skin.testHint">Skin, lip and hair tones: left as usual, right as fine lines. Print it small (about 60 mm wide) before a whole portrait.</span></p>
       <div class="row pro-only"><span class="lab"><label for="cover" data-i18n="lab.cover">Cover layer</label></span><input type="number" id="cover" autocomplete="off" data-p="cover" min="0.2" max="2" step="0.1"><span class="unit">mm</span></div>
       <div class="pro-only">
       <div class="row"><span class="lab"><label for="layer" data-i18n="lab.layer">Layer height</label></span><input type="number" id="layer" autocomplete="off" data-p="layer" min="0.08" max="0.3" step="0.01"><span class="unit">mm</span></div>
@@ -184,6 +185,7 @@
     </div>
     <div id="views" role="group" data-i18n-aria="views.aria" aria-label="View">
       <button type="button" data-view="sim" class="on" aria-pressed="true" data-i18n="view.sim">Preview (backlit)</button>
+      <button type="button" data-view="far" aria-pressed="false" data-i18n="view.far">From a distance</button>
       <button type="button" data-view="orig" aria-pressed="false" data-i18n="view.orig">Original</button>
       <button type="button" data-view="compare" aria-pressed="false" data-i18n="view.compare">Compare</button>
       <button type="button" data-view="cyan" aria-pressed="false"><span class="chip"></span><span data-i18n="fil.cyan">Cyan</span></button>
@@ -253,14 +255,14 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=2026-12-06n"></script>
-<script src="js/i18n.js?v=2026-12-06n"></script>
-<script src="js/color.js?v=2026-12-06n"></script>
-<script src="js/solver.js?v=2026-12-06n"></script>
-<script src="js/mesh.js?v=2026-12-06n"></script>
-<script src="js/zip.js?v=2026-12-06n"></script>
-<script src="js/threemf.js?v=2026-12-06n"></script>
-<script src="js/calib.js?v=2026-12-06n"></script>
-<script src="js/app.js?v=2026-12-06n"></script>
+<script src="data/filaments.js?v=2026-12-06p"></script>
+<script src="js/i18n.js?v=2026-12-06p"></script>
+<script src="js/color.js?v=2026-12-06p"></script>
+<script src="js/solver.js?v=2026-12-06p"></script>
+<script src="js/mesh.js?v=2026-12-06p"></script>
+<script src="js/zip.js?v=2026-12-06p"></script>
+<script src="js/threemf.js?v=2026-12-06p"></script>
+<script src="js/calib.js?v=2026-12-06p"></script>
+<script src="js/app.js?v=2026-12-06p"></script>
 </body>
 </html>

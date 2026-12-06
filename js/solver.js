@@ -491,7 +491,7 @@
     // not apply and the tint comes out either pale or red. Here every fourth or every second row of cells takes
     // the colored stack anyway. The relief is then set for the mean of both rows (farY), not row by row, and
     // the rows are laid in after small islands were merged, so that step does not clump them into blocks.
-    const FAR = SCREEN && p.skinScreen === true, FAR_DL = p.skinScreenDL > 0 ? p.skinScreenDL : 0.45, FAR_L = p.skinScreenL > 0 ? p.skinScreenL : 0.35;
+    const FAR = SCREEN && p.skinScreen === true, FAR_DL = p.skinScreenDL > 0 ? p.skinScreenDL : 0.45, FAR_L = p.skinScreenL > 0 ? p.skinScreenL : 0.35, FAR_X0 = p.skinScreenFrom > 0 ? Math.round(bx * p.skinScreenFrom) : 0; // only right of FAR_X0: the portrait test card shows both ways side by side
     const farK = FAR ? new Int32Array(bx * by).fill(-1) : null, farF = FAR ? new Float32Array(bx * by) : null, farBase = FAR ? new Int32Array(bx * by) : null, farY = FAR ? new Float32Array(bx * by).fill(NaN) : null;
     // Oklab of a color under e mm of carrier; a and b scaled to the lightness refL (the relief sets the lightness)
     const labAt = function (r, g, bl, e, refL) {
@@ -532,7 +532,7 @@
           if (res < res2) { res2 = res; k2 = k; f2 = fr; }
         }
         if (k2 >= 0 && SCREEN[bj & 3] < f2) choice[b] = k2;
-        if (FAR && k2 < 0 && tL >= FAR_L && tA * tA + tB * tB >= GRAY_TO * GRAY_TO) {
+        if (FAR && bi >= FAR_X0 && k2 < 0 && tL >= FAR_L && tA * tA + tB * tB >= GRAY_TO * GRAY_TO) {
           let kf = -1, ff = 0, resF = d1 * SCREEN_GAIN;
           for (let k = 0; k < nc; k++) {
             if (candKey[k] !== candKey[k1]) continue;
