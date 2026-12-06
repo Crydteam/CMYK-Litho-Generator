@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LithoChroma – CMYK lithophane generator</title>
-<link rel="stylesheet" href="css/style.css?v=2026-12-06r">
+<link rel="stylesheet" href="css/style.css?v=2026-12-06v">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
 <header>
   <h1>LithoChroma <a class="by" data-i18n="by" data-i18n-href="by.url" target="_blank" rel="noopener">by CrydTeam</a></h1>
-  <p class="privacy" data-i18n="privacy">Privacy: your photo stays in your browser and is never uploaded. Hosted on GitHub Pages, which sees your IP address.</p>
+  <p class="privacy"><span data-i18n="privacy">Privacy: your photo stays in your browser and is never uploaded.</span> <a href="datenschutz.html" data-i18n="legal.privacy">Privacy policy</a> · <a href="impressum.html" data-i18n="legal.imprint">Legal notice</a></p>
   <div class="lang" role="group" data-i18n-aria="lang.aria" aria-label="Language">
     <button type="button" data-lang="en" lang="en" title="English" aria-pressed="true">EN</button>
     <button type="button" data-lang="de" lang="de" title="Deutsch" aria-pressed="false">DE</button>
@@ -81,6 +81,8 @@
       <div class="lab stacked"><label for="kit" data-i18n="lab.kit">Filament set</label><button type="button" class="q" aria-expanded="false" aria-controls="h_kit" data-i18n-aria="explain:lab.kit" aria-label="Explanation: Filament set">?</button></div>
       <select id="kit" autocomplete="off"></select>
       <p class="hint" id="kitBuy" hidden><a id="kitBuyLink" href="#" target="_blank" rel="sponsored noopener" data-i18n="kit.buy">Buy this set</a> <span data-i18n="kit.ad">(affiliate link: the project gets a small commission)</span></p>
+      <div class="checkrow"><label class="check"><input type="checkbox" id="swap_on" autocomplete="off" data-p="swap_on"> <span data-i18n="lab.swapOn">Suggest a better filament</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_swap" data-i18n-aria="explain:lab.swapOn" aria-label="Explanation: Suggest a better filament">?</button></div>
+      <p class="hint tip" id="h_swap" data-i18n="h.swap" hidden>After each result the tool calculates your image again with one filament replaced at a time: by the measured filaments of other makers in the list, by a filament half as strong, and by the other complete sets. If a swap clearly lowers the color error, it is listed below the preview. This takes a few seconds and is a calculation, not a print.</p>
       <p class="hint tip" id="h_kit" data-i18n="h.kit" hidden>A set applies all of its colors at once. You can still swap individual filaments below.</p>
       <h3><span data-i18n="lab.keys">Key filaments</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_key" data-i18n-aria="explain:lab.keys" aria-label="Explanation: Key filaments">?</button></h3>
       <p class="hint tip" id="h_key" data-i18n="h.key" hidden></p>
@@ -199,6 +201,7 @@
       <div id="busy" role="status" hidden><span id="busyText"></span><progress id="busyBar" max="100" value="0"></progress><button type="button" id="busyCancel" class="link" data-i18n="opt.cancel">Cancel</button></div>
       <canvas id="view" role="img" data-i18n-aria="canvas.aria" aria-label="Preview of the lithophane. The mouse wheel magnifies the view, dragging moves it."></canvas></div>
     <div id="info"></div>
+    <div id="swapHints" hidden></div>
     <p class="hint" id="debugRow" hidden><button type="button" id="debugBtn" class="link" data-i18n="debug.btn">Save diagnosis file</button> <span id="debugMsg"></span></p>
   </div>
 </main>
@@ -255,14 +258,14 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=2026-12-06r"></script>
-<script src="js/i18n.js?v=2026-12-06r"></script>
-<script src="js/color.js?v=2026-12-06r"></script>
-<script src="js/solver.js?v=2026-12-06r"></script>
-<script src="js/mesh.js?v=2026-12-06r"></script>
-<script src="js/zip.js?v=2026-12-06r"></script>
-<script src="js/threemf.js?v=2026-12-06r"></script>
-<script src="js/calib.js?v=2026-12-06r"></script>
-<script src="js/app.js?v=2026-12-06r"></script>
+<script src="data/filaments.js?v=2026-12-06v"></script>
+<script src="js/i18n.js?v=2026-12-06v"></script>
+<script src="js/color.js?v=2026-12-06v"></script>
+<script src="js/solver.js?v=2026-12-06v"></script>
+<script src="js/mesh.js?v=2026-12-06v"></script>
+<script src="js/zip.js?v=2026-12-06v"></script>
+<script src="js/threemf.js?v=2026-12-06v"></script>
+<script src="js/calib.js?v=2026-12-06v"></script>
+<script src="js/app.js?v=2026-12-06v"></script>
 </body>
 </html>
