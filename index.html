@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LithoChroma – CMYK lithophane generator</title>
-<link rel="stylesheet" href="css/style.css?v=2026-12-06d">
+<link rel="stylesheet" href="css/style.css?v=2026-12-06h">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -57,8 +57,12 @@
           <option value="192x145" data-i18n="fmt.4l">192 × 145 mm (4 landscape)</option>
           <option value="145x192" data-i18n="fmt.4p">145 × 192 mm (4 portrait)</option>
         </optgroup>
+        <optgroup data-i18n-label="fmt.group2" label="LED panel 155 × 120 mm">
+          <option value="156x121" data-i18n="fmt.p1l">156 × 121 mm (landscape)</option>
+          <option value="121x156" data-i18n="fmt.p1p">121 × 156 mm (portrait)</option>
+        </optgroup>
       </select></div>
-      <p class="hint tip" id="h_format" data-i18n="h.format" hidden>Fixed sizes for LED backlight panels that plug together from 48 × 145 mm strips: 2 panels give 3:2, 3 panels 1:1, 4 panels 4:3. The sizes are those of the lit area and apply to the whole part including the frame. The image is cropped to the format; you move the crop in the preview. If your frame needs a different outer size, enter width and height by hand.</p>
+      <p class="hint tip" id="h_format" data-i18n="h.format" hidden>Fixed sizes for LED backlight panels that plug together from 48 × 145 mm strips: 2 panels give 3:2, 3 panels 1:1, 4 panels 4:3. The sizes are those of the lit area and apply to the whole part including the frame. For a single 155 × 120 mm panel the print is 156 × 121 mm, half a millimeter more on each side, so no light gets past its edge. The image is cropped to the format; you move the crop in the preview. If your frame needs a different outer size, enter width and height by hand.</p>
       <div class="row"><span class="lab"><label for="width" data-i18n="lab.width">Width</label></span><input type="number" id="width" autocomplete="off" data-p="width" min="20" max="400" step="1"><span class="unit">mm</span></div>
       <div class="row"><span class="lab"><label for="height" data-i18n="lab.height">Height</label></span><input type="number" id="height" autocomplete="off" data-p="height" min="20" max="400" step="0.1"><span class="unit">mm</span></div>
       <div class="checkrow"><label class="check"><input type="checkbox" id="lock" autocomplete="off" data-p="lock"> <span data-i18n="lab.lock">Keep aspect ratio</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_lock" data-i18n-aria="explain:lab.lock.short" aria-label="Explanation: Aspect ratio">?</button></div>
@@ -168,6 +172,10 @@
       </ol>
       <p class="hint" data-i18n="empty.need">You need a multi-color printer with white, cyan, magenta and yellow filament.</p>
       <div class="why">
+        <h3 data-i18n="empty.kits.title">Which filament set?</h3>
+        <div data-i18n-html="empty.kits"></div>
+      </div>
+      <div class="why">
         <h3 data-i18n="empty.why.title">Why the preview can look milky</h3>
         <p data-i18n="empty.why">The preview shows what your filaments can do by the calculation, not the photo itself. White filament always lets some light through, so black becomes dark gray, and a few thin color layers tint the light less strongly than a screen does. Gray or black as an additional key filament gives deeper darks; the goal “As color-accurate as possible” allows a thicker print with more contrast.</p>
       </div>
@@ -243,14 +251,14 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=2026-12-06d"></script>
-<script src="js/i18n.js?v=2026-12-06d"></script>
-<script src="js/color.js?v=2026-12-06d"></script>
-<script src="js/solver.js?v=2026-12-06d"></script>
-<script src="js/mesh.js?v=2026-12-06d"></script>
-<script src="js/zip.js?v=2026-12-06d"></script>
-<script src="js/threemf.js?v=2026-12-06d"></script>
-<script src="js/calib.js?v=2026-12-06d"></script>
-<script src="js/app.js?v=2026-12-06d"></script>
+<script src="data/filaments.js?v=2026-12-06h"></script>
+<script src="js/i18n.js?v=2026-12-06h"></script>
+<script src="js/color.js?v=2026-12-06h"></script>
+<script src="js/solver.js?v=2026-12-06h"></script>
+<script src="js/mesh.js?v=2026-12-06h"></script>
+<script src="js/zip.js?v=2026-12-06h"></script>
+<script src="js/threemf.js?v=2026-12-06h"></script>
+<script src="js/calib.js?v=2026-12-06h"></script>
+<script src="js/app.js?v=2026-12-06h"></script>
 </body>
 </html>

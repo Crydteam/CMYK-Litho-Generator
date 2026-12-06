@@ -93,18 +93,20 @@
     // SUNLU CMYK Lithophane PLA+ (amazon.de/dp/B0F439NBX4). TD values provided by the project owner.
     // The color codes were provided by the project owner as well; they are not measured on a print.
     // abs: from the project owner's color card (0.1 mm layers); taken from the percentages the tool shows,
-    // which are rounded to whole percent, so the values are less exact than those of the eSUN set.
-    { id: 'sunlu-pla-plus-cmyk-white', brand: 'SUNLU', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 2.5, abs: [0.63, 0.84, 1.05], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-cyan', brand: 'SUNLU', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3e0', td: 0.1, abs: [16.09, 7.13, 4.31], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-magenta', brand: 'SUNLU', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#c52e79', td: 3.2, abs: [0.1, 18.97, 6.54], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-yellow', brand: 'SUNLU', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff13f', td: 3.9, abs: [0, 0, 17.15], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
+    // which are rounded to whole percent. Not confirmed by a print.
+    { id: 'sunlu-pla-plus-cmyk-white', brand: 'SUNLU', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 2.5, abs: [0.89, 0.82, 1.31], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-cyan', brand: 'SUNLU', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3e0', td: 0.1, abs: [23.03, 18.33, 5.98], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-magenta', brand: 'SUNLU', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#c52e79', td: 3.2, abs: [3.42, 19.66, 8.44], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-yellow', brand: 'SUNLU', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff13f', td: 3.9, abs: [0, 0, 11.09], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
 
     // Snapmaker SnapSpeed PLA CMYK lithophane filament bundle. TD values provided by the project owner.
     // The colors come from the print profile exported by Snapmaker's own lithophane tool.
-    { id: 'snapmaker-snapspeed-pla-cmyk-white', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK White', role: 'white', hex: '#ffffff', td: 5.0, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
-    { id: 'snapmaker-snapspeed-pla-cmyk-cyan', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Cyan', role: 'cyan', hex: '#0086d6', td: 1.5, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
-    { id: 'snapmaker-snapspeed-pla-cmyk-magenta', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Magenta', role: 'magenta', hex: '#ec008c', td: 2.2, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
-    { id: 'snapmaker-snapspeed-pla-cmyk-yellow', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Yellow', role: 'yellow', hex: '#fce300', td: 4.6, note: 'PLA', kit: 'snapmaker-snapspeed-pla-cmyk' },
+    // abs: from the project owner's color card (0.1 mm layers); taken from the percentages the tool shows,
+    // which are rounded to whole percent, so the values are less exact than those of the eSUN set.
+    { id: 'snapmaker-snapspeed-pla-cmyk-white', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK White', role: 'white', hex: '#ffffff', td: 5.0, abs: [0.63, 0.84, 1.05], note: 'PLA; abs from a color card, read off as rounded percent', kit: 'snapmaker-snapspeed-pla-cmyk' },
+    { id: 'snapmaker-snapspeed-pla-cmyk-cyan', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Cyan', role: 'cyan', hex: '#0086d6', td: 1.5, abs: [16.09, 7.13, 4.31], note: 'PLA; abs from a color card, read off as rounded percent', kit: 'snapmaker-snapspeed-pla-cmyk' },
+    { id: 'snapmaker-snapspeed-pla-cmyk-magenta', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Magenta', role: 'magenta', hex: '#ec008c', td: 2.2, abs: [0.1, 18.97, 6.54], note: 'PLA; abs from a color card, read off as rounded percent', kit: 'snapmaker-snapspeed-pla-cmyk' },
+    { id: 'snapmaker-snapspeed-pla-cmyk-yellow', brand: 'Snapmaker', name: 'SnapSpeed PLA CMYK Yellow', role: 'yellow', hex: '#fce300', td: 4.6, abs: [0, 0, 17.15], note: 'PLA; abs from a color card, read off as rounded percent', kit: 'snapmaker-snapspeed-pla-cmyk' },
 
     // Bavaria Filaments PLA CMYK Lithophane (bavaria-filaments.com/en/products/pla-cmyk-lithophane).
     // TD values and colors provided by the project owner. The colors match the tool's standard CMY tones.
