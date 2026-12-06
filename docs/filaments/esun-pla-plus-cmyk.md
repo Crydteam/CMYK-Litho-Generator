@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Validated by a test print on 2026-12-05 |
 | Set id | `esun-pla-plus-cmyk` in `data/filaments.js` |
-| Filament values and solver tuning | Frozen |
+| Filament values and solver tuning | Frozen; the skin rule was added on 2026-12-06, after the print, and is not confirmed by one |
 | Regression test | "Frozen set" in `tests/run.js` fails if the result for this set changes |
 
 ## Measured values
@@ -60,6 +60,7 @@ show as a color cast.
 | Hairlines | `hair`, `hairDL: 0.2` | A light line one cell wide in a dark area takes the stack next to it; the line stays in the relief. Removed the white line from a reflection on a black frame. |
 | Calm relief | `calm`, `calmMm: 0.15`, `calmN: 3`, `soft: 3` | Single pixels that stick out are clamped; heights within 0.15 mm of each other are averaged, edges stay. Less dotted surface at unchanged sharpness. |
 | Narrow ridges | `narrow`, `rise: 0.6` | A ridge narrower than the line width rises at most one layer above its surroundings, a wider one at most 0.6 mm. Added after the slicer warned about floating regions: the sliced file had dots of under 1 mm² per layer with nothing below them. An export with the rule slices in Creality Print without the warning. |
+| Skin stays pale, not red | `overC: 20`, `overK: 1.3`, `over0: 0.03`, `overL: 0.35` | A light, pale tint such as skin keeps the bare white instead of a stack that is far more colorful than the tint. Added on 2026-12-06 after a family portrait came out with red faces. Calculated only; the confirming print had no skin in it. |
 
 ## Confirmed print
 
@@ -92,3 +93,7 @@ it without warnings.
 - A gray wedge shows about four of eight steps.
 - A reddish-gray reflection keeps a faint reddish shimmer: it is close to the stack 1/1/1.
 - Very fine dark lines (one pixel wide) print slightly lighter than in the photo (narrow ridges).
+- Skin has no stack of its own: faces print pale in the warm tone of the white. Pale pink and light blue
+  lose their color the same way.
+- The test file was exported before the skin rule; a new export of the same picture can differ in light,
+  pale areas.

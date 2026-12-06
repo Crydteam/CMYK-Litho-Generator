@@ -44,7 +44,8 @@
    * block, so tuning one set leaves the others alone. A set without a block uses 'default'.
    *
    * 'esun-pla-plus-cmyk' is FROZEN: these values were validated by a test print (2026-12-05,
-   * see docs/filaments/esun-pla-plus-cmyk.md). Do not edit them. A new solver rule needs its own switch that
+   * see docs/filaments/esun-pla-plus-cmyk.md), except the skin rule (overC ...), which the project owner
+   * added the day after and which no print has confirmed yet. Do not edit them. A new solver rule needs its own switch that
    * is off (or at the old value) in this block; tests/run.js compares the result for this set with a
    * stored checksum and fails if it moves.
    */
@@ -62,6 +63,10 @@
       followGray: true, grayTo: 0.06, grayC: 3, grayG: 0.15, followReach: true, reachC: 0.08, chromaKeep: 2,
       screen: true, screenDL: 0.08, screenGain: 0.5, islandArea: 1, hair: true, hairDL: 0.2,
       soft: 3, calm: true, calmMm: 0.15, calmN: 3, rise: 0.6, narrow: true,
+      // added 2026-12-06 at the project owner's request, after the confirming print: pale skin keeps the
+      // bare white instead of a red stack. Calculated on a portrait, not printed yet. Milder than 'default'
+      // (overK, over0): this magenta is more colorful, and with the default values dark red turned teal.
+      overC: 20, overK: 1.3, over0: 0.03, overL: 0.35,
     }),
   };
   /** Tuning of a set as a fresh object; an unknown or empty set gets 'default'. */

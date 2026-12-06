@@ -815,7 +815,9 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   let hsh = 2166136261; const add = function (x) { hsh = Math.imul(hsh ^ (x & 0xffff), 16777619) >>> 0; };
   for (let c = 0; c < s.bx * s.by; c++) s.counts.forEach(a => add(a[c]));
   for (let q = 0; q < s.relief.length; q++) add(Math.round(s.relief[q] * 100));
-  const FROZEN = 'b4c7304d';
+  // b4c7304d until 2026-12-06: the state of the confirming print. Changed once, on the project owner's
+  // decision, when the skin rule (overC) was turned on for this set.
+  const FROZEN = '88aae4ba';
   ok(Object.isFrozen(CL.SOLVER_TUNING[kit]) && hsh.toString(16) === FROZEN, 'Frozen set eSUN PLA+ CMYK: result unchanged (checksum ' + hsh.toString(16) + ', stored ' + FROZEN + ')');
 }
 
