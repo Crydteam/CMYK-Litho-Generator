@@ -32,7 +32,7 @@
     // Phone photos exaggerate saturation, so this is a rough fit (plausible range about 4 to 8).
     tau: 1, power: 5,
     width: 100, frame: 2, res: 0.2, cell: 0.4,
-    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6, skin_on: false,
+    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6, skin_on: false, swap_on: false,
   };
 
   // Fine color zone: half the layer height, more layers allowed in return
@@ -738,6 +738,85 @@
     if (skin > 0.1) html += '<span class="warn">' + t('warn.skin', { p: Math.round(skin * 100) }) + '</span>';
     if (state.carrier.td < 1.5) html += '<span class="warn">' + t('warn.carrier', { name: esc(state.carrier.name), td: mm(state.carrier.td) }) + '</span>';
     $('info').innerHTML = html;
+    queueSwap();
+  }
+
+  // ---------- Filament swap hints (only with the checkbox "swap_on") ----------
+  // After a result the tool solves a coarse copy of the image again with one filament replaced at a time: by
+  // every measured filament of the same role in the list (other makers), by a filament half as strong, and by
+  // every other completely measured set. What clearly lowers the color error is suggested below the preview.
+  let swapRun = 0, swapTimer = 0;
+  function queueSwap() {
+    clearTimeout(swapTimer); swapRun++;
+    const box = $('swapHints');
+    if (!$('swap_on').checked || !state || !state.p) { box.hidden = true; box.textContent = ''; return; }
+    box.hidden = false; box.textContent = t('swap.wait');
+    const run = swapRun;
+    swapTimer = setTimeout(function () { swapTest(run); }, 1500);
+  }
+  function swapTest(run) {
+    // not while the automatic fitting is running: it uses every core, and its result replaces this one anyway
+    if (optRun) { if (run === swapRun) swapTimer = setTimeout(function () { swapTest(run); }, 1000); return; }
+    const g = state.g, p = state.p, v = state.v, src = state.data, box = $('swapHints');
+    const f = Math.max(1, Math.ceil(g.iw / 220)), w = Math.floor(g.iw / f), h = Math.floor(g.ih / f);
+    if (w < 8 || h < 8) { box.textContent = ''; return; }
+    const data = new Float32Array(w * h * 3);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 3; c++) {
+      let sum = 0;
+      for (let dj = 0; dj < f; dj++) for (let di = 0; di < f; di++) sum += src[((j * f + dj) * g.iw + i * f + di) * 3 + c];
+      data[(j * w + i) * 3 + c] = sum / (f * f);
+    }
+    const img = { w: w, h: h, data: data }, roles = ['white', 'cyan', 'magenta', 'yellow'];
+    const carrierIsWhite = v.white_on && !v.grey_on && !v.black_on;
+    const cur = function (r) { return r === 'white' ? p.carrier : p.bands[roles.indexOf(r) - 1]; };
+    const withFil = function (map) { // map: role -> abs
+      const q = Object.assign({}, p);
+      if (map.white) q.carrier = Object.assign({}, p.carrier, { abs: map.white });
+      q.bands = p.bands.map(function (b, n) { const r = roles[n + 1]; return n < 3 && map[r] ? Object.assign({}, b, { abs: map[r] }) : b; });
+      return q;
+    };
+    const score = function (q) { const sol = CL.solve(img, q); return { err: CL.rate(img, sol, 12), skin: CL.skinMiss(img, sol, 12, 0.06) }; };
+    const jobs = [];
+    roles.forEach(function (r) {
+      if (r === 'white' && !carrierIsWhite) return;
+      CL.FILAMENTS.forEach(function (x) {
+        if (x.role !== r || !x.abs || x.id === v[r + '_db']) return;
+        const m = {}; m[r] = x.abs;
+        jobs.push({ role: r, name: x.brand + ' ' + x.name, map: m });
+      });
+      if (r !== 'white') {
+        const m = {}; m[r] = CL.absorbOf(cur(r), v.tau / 100, v.power).map(function (a) { return a * 0.5; });
+        jobs.push({ role: r, weak: true, map: m });
+      }
+    });
+    if (carrierIsWhite) Object.keys(CL.FILAMENT_KITS || {}).forEach(function (kit) {
+      const m = {}; let n = 0;
+      CL.FILAMENTS.forEach(function (x) { if (x.kit === kit && x.abs && roles.indexOf(x.role) >= 0) { m[x.role] = x.abs; n++; } });
+      if (n === 4 && kit !== kitSel.value) jobs.push({ kit: CL.FILAMENT_KITS[kit], map: m });
+    });
+    let base = null, at = 0; const good = [];
+    const step = function () {
+      if (run !== swapRun) return; // a newer result has started its own test
+      try {
+        if (!base) base = score(p);
+        else {
+          const j = jobs[at++], s = score(withFil(j.map)), gain = 1 - s.err / base.err;
+          if (gain >= 0.08 || (base.skin - s.skin >= 0.05 && gain > 0)) good.push(Object.assign({ gain: gain, skin: s.skin }, j));
+        }
+      } catch (e) { box.textContent = ''; return; }
+      if (at < jobs.length) { box.textContent = t('swap.wait') + ' ' + Math.round(100 * at / jobs.length) + ' %'; setTimeout(step, 0); return; }
+      good.sort(function (a, b) { return b.gain - a.gain; });
+      const seen = {}, lines = [];
+      good.forEach(function (j) {
+        const key = j.kit ? 'kit' : j.role;
+        if (seen[key] || lines.length >= 3) return;
+        seen[key] = 1;
+        const what = j.kit ? t('swap.kit', { name: esc(j.kit) }) : j.weak ? t('swap.weak', { role: t('fil.' + j.role) }) : t('swap.to', { role: t('fil.' + j.role), name: esc(j.name) });
+        lines.push('<li>' + what + ' ' + t('swap.gain', { p: Math.round(j.gain * 100) }) + (base.skin - j.skin >= 0.05 ? ' ' + t('swap.skin', { a: Math.round(base.skin * 100), b: Math.round(j.skin * 100) }) : '') + '</li>');
+      });
+      box.innerHTML = lines.length ? '<b>' + t('swap.title') + '</b><ul>' + lines.join('') + '</ul><small>' + t('swap.note') + '</small>' : t('swap.none');
+    };
+    setTimeout(step, 0);
   }
 
   // ---------- Export ----------
