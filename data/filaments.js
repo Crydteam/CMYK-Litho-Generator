@@ -82,11 +82,11 @@
     { id: 'esun-pla-plus-cmyk-yellow', brand: 'eSUN', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff014', td: 4.3, abs: [0, 0, 15.61], note: 'PLA+; abs from a color card (blue: at least this much, the fields were black there)', kit: 'esun-pla-plus-cmyk' },
 
     // SUNLU CMYK Lithophane PLA+ (amazon.de/dp/B0F439NBX4). TD values provided by the project owner.
-    // The colors are the tool's standard CMY tones, not measured.
+    // The color codes were provided by the project owner as well; they are not measured on a print.
     { id: 'sunlu-pla-plus-cmyk-white', brand: 'SUNLU', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 2.5, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-cyan', brand: 'SUNLU', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#0086d6', td: 0.1, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-magenta', brand: 'SUNLU', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#ec008c', td: 3.2, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-yellow', brand: 'SUNLU', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#f4ee2a', td: 3.9, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-cyan', brand: 'SUNLU', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3e0', td: 0.1, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-magenta', brand: 'SUNLU', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#c52e79', td: 3.2, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-yellow', brand: 'SUNLU', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff13f', td: 3.9, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
 
     // Snapmaker SnapSpeed PLA CMYK lithophane filament bundle. TD values provided by the project owner.
     // The colors come from the print profile exported by Snapmaker's own lithophane tool.
