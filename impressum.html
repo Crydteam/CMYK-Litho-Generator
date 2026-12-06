@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Impressum – LithoChroma</title>
+<title>Legal notice – LithoChroma</title>
 <style>
   body { margin: 0; background: #0b0a09; color: #e8e4dc; font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
   main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
@@ -12,14 +12,70 @@
   h2 { font-size: 17px; margin: 28px 0 6px; }
   p, li { color: #bdb7ab; }
   a { color: #ffd596; }
-  .back { font-size: 13px; }
-  .todo { background: #5a2a00; color: #fff; padding: 1px 5px; border-radius: 3px; }
-  .en { border-top: 1px solid #2a2824; margin-top: 36px; padding-top: 16px; font-size: 13px; }
+  nav { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin-bottom: 18px; }
+  nav .lang { margin-left: auto; display: flex; gap: 10px; }
+  nav button { background: none; border: none; color: #bdb7ab; font: inherit; padding: 0; cursor: pointer; }
+  nav button[aria-pressed="true"] { color: #e8e4dc; border-bottom: 2px solid #ffd596; }
+  /* Without JavaScript both languages are shown; with it, only the chosen one. */
+  html.js[data-lang="en"] [lang="de"], html.js[data-lang="de"] [lang="en"] { display: none; }
 </style>
+<script>
+  // Same language as the tool: its choice is stored under lithochroma.lang; English unless German was chosen.
+  (function () {
+    var l = 'en';
+    try { if (localStorage.getItem('lithochroma.lang') === 'de') l = 'de'; } catch (e) { /* no storage: English */ }
+    var h = document.documentElement; h.className = 'js'; h.setAttribute('data-lang', l); h.lang = l;
+    window.setLang = function (x) {
+      h.setAttribute('data-lang', x); h.lang = x;
+      document.title = (x === 'de' ? 'Impressum' : 'Legal notice') + ' – LithoChroma';
+      try { localStorage.setItem('lithochroma.lang', x); } catch (e) { /* does not matter */ }
+      var b = document.querySelectorAll('nav .lang button');
+      for (var i = 0; i < b.length; i++) b[i].setAttribute('aria-pressed', String(b[i].getAttribute('data-l') === x));
+    };
+    document.addEventListener('DOMContentLoaded', function () { window.setLang(l); });
+  })();
+</script>
 </head>
 <body>
 <main>
-<p class="back"><a href="./">← Zurück zu LithoChroma</a> · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p>
+<nav>
+  <span lang="en"><a href="./">← Back to LithoChroma</a> · <a href="impressum.html">Legal notice</a> · <a href="datenschutz.html">Privacy policy</a></span>
+  <span lang="de"><a href="./">← Zurück zu LithoChroma</a> · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutzerklärung</a></span>
+  <span class="lang"><button type="button" data-l="en" onclick="setLang('en')">EN</button><button type="button" data-l="de" onclick="setLang('de')">DE</button></span>
+</nav>
+<div lang="en">
+<h1>Legal notice</h1>
+
+<h2>Information pursuant to § 5 DDG (Germany)</h2>
+<p>Crydteam 3D-Druck – Steven Weigmann<br>
+c/o Online-Impressum 4558<br>
+Europaring 90<br>
+53757 Sankt Augustin<br>
+Germany</p>
+
+<h2>Contact</h2>
+<p>The email address and a contact form are part of the legal notice hosted by Online-Impressum (in German):<br>
+<a href="https://mein.online-impressum.de/crydteam-3d-druck/" rel="noopener">Open the full legal notice</a></p>
+
+<h2>Supervisory authority</h2>
+<p>Sächsische Landesmedienanstalt, based in Germany</p>
+
+<h2>VAT</h2>
+<p>No VAT is shown, as the small business rule of § 19 UStG (German VAT Act) applies.</p>
+
+<h2>Responsible for content pursuant to § 18 (2) MStV</h2>
+<p>Steven Weigmann, address as above</p>
+
+<h2>Affiliate links</h2>
+<p>LithoChroma and its pages contain affiliate links to filaments (3DJake, Amazon, Snapmaker). They are marked as such. If you buy through one of these links, we receive a small commission; the price stays the same for you. As an Amazon Associate we earn from qualifying purchases.</p>
+
+<h2>Liability for content and links</h2>
+<p>LithoChroma is a free tool without warranty. The preview is a calculation; whether a print succeeds depends on the printer, the filament and the slicer. The operators of linked external pages are solely responsible for their content.</p>
+
+<h2>License</h2>
+<p>The source code is licensed under the <a href="https://github.com/Fragmon/CMYK-Litho-Generator/blob/main/LICENSE.md">PolyForm Noncommercial License 1.0.0</a>.</p>
+</div>
+<div lang="de">
 <h1>Impressum</h1>
 
 <h2>Angaben gemäß § 5 DDG</h2>
@@ -50,8 +106,7 @@ Deutschland</p>
 
 <h2>Lizenz</h2>
 <p>Der Quellcode steht unter der <a href="https://github.com/Fragmon/CMYK-Litho-Generator/blob/main/LICENSE.md">PolyForm Noncommercial License 1.0.0</a>.</p>
-
-<p class="en">English: this is the legal notice required by German law (§ 5 DDG). Operator: Crydteam 3D-Druck – Steven Weigmann, c/o Online-Impressum 4558, Europaring 90, 53757 Sankt Augustin, Germany. Email address and contact form: see the link above. Supervisory authority: Sächsische Landesmedienanstalt. No VAT is shown, as the small business rule of § 19 UStG applies.</p>
+</div>
 </main>
 </body>
 </html>
