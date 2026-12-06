@@ -9,7 +9,8 @@
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
 <header>
-  <h1>LithoChroma</h1>
+  <h1>LithoChroma <a class="by" data-i18n="by" data-i18n-href="by.url" target="_blank" rel="noopener">by CrydTeam</a></h1>
+  <p class="privacy" data-i18n="privacy">Privacy: your photo is processed in your browser only and is never uploaded. The online version is delivered by GitHub Pages, which sees your IP address like any web host.</p>
   <div class="lang" role="group" data-i18n-aria="lang.aria" aria-label="Language">
     <button type="button" data-lang="en" lang="en" title="English" aria-pressed="true">EN</button>
     <button type="button" data-lang="de" lang="de" title="Deutsch" aria-pressed="false">DE</button>
@@ -75,6 +76,7 @@
       <p class="hint tip" id="h_fil" data-i18n-html="h.fil" hidden>Pick a filament from the list or enter your own color and TD (transmission distance, in mm). The color mix is calculated from these. The list comes from <code>data/filaments.js</code>; please add new filaments by pull request.</p>
       <div class="lab stacked"><label for="kit" data-i18n="lab.kit">Filament set</label><button type="button" class="q" aria-expanded="false" aria-controls="h_kit" data-i18n-aria="explain:lab.kit" aria-label="Explanation: Filament set">?</button></div>
       <select id="kit" autocomplete="off"></select>
+      <p class="hint" id="kitBuy" hidden><a id="kitBuyLink" href="#" target="_blank" rel="sponsored noopener" data-i18n="kit.buy">Buy this set</a> <span data-i18n="kit.ad">(affiliate link: the project gets a small commission)</span></p>
       <p class="hint tip" id="h_kit" data-i18n="h.kit" hidden>A set applies all of its colors at once. You can still swap individual filaments below.</p>
       <h3><span data-i18n="lab.keys">Key filaments</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_key" data-i18n-aria="explain:lab.keys" aria-label="Explanation: Key filaments">?</button></h3>
       <p class="hint tip" id="h_key" data-i18n="h.key" hidden></p>

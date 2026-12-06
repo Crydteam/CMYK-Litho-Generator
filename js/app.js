@@ -177,6 +177,10 @@
       if (es.length > size && es.every(function (e) { return cur(e.role) === e.id; })) { found = k; size = es.length; }
     });
     kitSel.value = found;
+    // shop link of the selected set, if there is one (CL.FILAMENT_LINKS in data/filaments.js)
+    const url = (CL.FILAMENT_LINKS || {})[found];
+    $('kitBuy').hidden = !url;
+    if (url) $('kitBuyLink').href = url;
   }
   document.querySelectorAll('[data-role]').forEach(function (el) { el.addEventListener('input', function () { syncKit(); clearOpt(); cardStatus(); }); });
 

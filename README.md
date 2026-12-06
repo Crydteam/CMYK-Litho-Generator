@@ -26,9 +26,10 @@ The interface is in English and can be switched to German with the EN / DE butto
 
 ## How to use it
 
-1. On the GitHub page, click **Code → Download ZIP** at the top and unpack the ZIP file.
-2. Double-click `index.html` in the unpacked folder. The tool opens in the browser; until you
-   load an image, the preview area lists these steps.
+1. Open **https://fragmon.github.io/CMYK-Litho-Generator/** in the browser. To run it offline
+   instead, click **Code → Download ZIP** on the GitHub page, unpack the ZIP file and double-click
+   `index.html`.
+2. Until you load an image, the preview area lists these steps.
 3. **Image:** Drag a photo into the window or paste it with Ctrl+V. The whole photo is always
    exported. The mouse wheel only magnifies the preview for a closer look; with a fixed format you
    drag the crop. “Automatic contrast” stretches a dull photo to the full brightness range; turn it
