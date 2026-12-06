@@ -491,7 +491,10 @@
     // not apply and the tint comes out either pale or red. Here every fourth or every second row of cells takes
     // the colored stack anyway. The relief is then set for the mean of both rows (farY), not row by row, and
     // the rows are laid in after small islands were merged, so that step does not clump them into blocks.
-    const FAR = SCREEN && p.skinScreen === true, FAR_DL = p.skinScreenDL > 0 ? p.skinScreenDL : 0.45, FAR_L = p.skinScreenL > 0 ? p.skinScreenL : 0.35, FAR_X0 = p.skinScreenFrom > 0 ? Math.round(bx * p.skinScreenFrom) : 0; // only right of FAR_X0: the portrait test card shows both ways side by side
+    const FAR = SCREEN && p.skinScreen === true, FAR_DL = p.skinScreenDL > 0 ? p.skinScreenDL : 0.45, FAR_L = p.skinScreenL > 0 ? p.skinScreenL : 0.35, FAR_X0 = p.skinScreenFrom > 0 ? Math.round(bx * p.skinScreenFrom) : 0;
+    const FAR_WL = p.skinScreenWL >= 0 ? p.skinScreenWL : 0.01;
+    let FAR_W = -1; // the bare carrier: no layer of any filament (only without key filaments)
+    if (FAR && !hasKey) for (let k = 0; k < nc && FAR_W < 0; k++) { let n = 0; for (let q = 0; q < nb; q++) n += digits[k * nb + q]; if (!n) FAR_W = k; } // only right of FAR_X0: the portrait test card shows both ways side by side
     const farK = FAR ? new Int32Array(bx * by).fill(-1) : null, farF = FAR ? new Float32Array(bx * by) : null, farBase = FAR ? new Int32Array(bx * by) : null, farY = FAR ? new Float32Array(bx * by).fill(NaN) : null;
     // Oklab of a color under e mm of carrier; a and b scaled to the lightness refL (the relief sets the lightness)
     const labAt = function (r, g, bl, e, refL) {
@@ -532,22 +535,34 @@
           if (res < res2) { res2 = res; k2 = k; f2 = fr; }
         }
         if (k2 >= 0 && SCREEN[bj & 3] < f2) choice[b] = k2;
-        if (FAR && bi >= FAR_X0 && k2 < 0 && tL >= FAR_L && tA * tA + tB * tB >= GRAY_TO * GRAY_TO) {
-          let kf = -1, ff = 0, resF = d1 * SCREEN_GAIN;
-          for (let k = 0; k < nc; k++) {
-            if (candKey[k] !== candKey[k1]) continue;
-            let step = 0; for (let n = 0; n < nb; n++) step += Math.abs(digits[k * nb + n] - digits[k1 * nb + n]);
-            if (step < 1 || step > 2) continue;
-            labAt(cand[k * 3], cand[k * 3 + 1], cand[k * 3 + 2], eC, tL);
-            if (Math.abs(labK[0] - L1) > FAR_DL) continue;
-            const vx = labK[1] - a1, vy = labK[2] - b1, vv = vx * vx + vy * vy;
-            if (vv < 1e-8) continue;
-            let fr = (dA * vx + dB * vy) / vv;
-            if (fr <= 0.125) continue; fr = fr > 0.375 ? 0.5 : 0.25; // whole rows: every fourth or every second
-            const ex = dA - fr * vx, ey = dB - fr * vy, res = ex * ex + ey * ey;
-            if (res < resF) { resF = res; kf = k; ff = fr; }
+        if (FAR && bi >= FAR_X0 && tL >= FAR_L && tA * tA + tB * tB >= GRAY_TO * GRAY_TO) {
+          // Two bases are tried: the stack chosen above and the bare carrier. The carrier as the base keeps a
+          // face in one piece: without it a tone at the border between two stacks (white and one yellow layer,
+          // say) got a plain patch of the second stack in the middle of the lined area.
+          // Among the pairs that match the color, the one whose two stacks are closest in lightness wins
+          // (FAR_WL): its rows hardly show, where carrier next to red shows as stripes.
+          let kf = -1, ff = 0, kb = -1, resF = d1 * SCREEN_GAIN, rank = Infinity;
+          for (let t = 0; t < 2; t++) {
+            const kB = t ? k1 : FAR_W;
+            if (kB < 0 || (!t && kB === k1) || (t && k2 >= 0)) continue;
+            labAt(cand[kB * 3], cand[kB * 3 + 1], cand[kB * 3 + 2], eC, tL);
+            const LB = labK[0], aB = labK[1], bB = labK[2], dAB = tA - aB, dBB = tB - bB;
+            for (let k = 0; k < nc; k++) {
+              if (candKey[k] !== candKey[kB]) continue;
+              let step = 0; for (let n = 0; n < nb; n++) step += Math.abs(digits[k * nb + n] - digits[kB * nb + n]);
+              if (step < 1 || step > 2) continue;
+              labAt(cand[k * 3], cand[k * 3 + 1], cand[k * 3 + 2], eC, tL);
+              const dLp = labK[0] - LB;
+              if (Math.abs(dLp) > FAR_DL) continue;
+              const vx = labK[1] - aB, vy = labK[2] - bB, vv = vx * vx + vy * vy;
+              if (vv < 1e-8) continue;
+              let fr = (dAB * vx + dBB * vy) / vv;
+              if (fr <= 0.125) continue; fr = fr > 0.375 ? 0.5 : 0.25; // whole rows: every fourth or every second
+              const ex = dAB - fr * vx, ey = dBB - fr * vy, res = ex * ex + ey * ey;
+              if (res < resF && res + FAR_WL * dLp * dLp < rank) { rank = res + FAR_WL * dLp * dLp; kf = k; ff = fr; kb = kB; }
+            }
           }
-          if (kf >= 0) { farK[b] = kf; farF[b] = ff; farBase[b] = k1; farY[b] = Math.log((1 - ff) * candY[k1] + ff * candY[kf]); }
+          if (kf >= 0) { choice[b] = kb; farK[b] = kf; farF[b] = ff; farBase[b] = kb; farY[b] = Math.log((1 - ff) * candY[kb] + ff * candY[kf]); }
         }
         continue;
       }
