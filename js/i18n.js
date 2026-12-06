@@ -5,6 +5,7 @@
  *   data-i18n-html="key"     content with markup (hint texts)
  *   data-i18n-aria="key"     aria-label; "pattern:key" inserts the translation of key as {x} into pattern
  *   data-i18n-title / -label title or label (optgroup)
+ *   data-i18n-href           link target that differs by language
  * app.js fetches its messages with CL.t(key, { placeholders }).
  * The start language is English; the choice is remembered in the browser.
  */
@@ -13,8 +14,16 @@
   const CL = (root.CL = root.CL || {});
   const STORE = 'lithochroma.lang';
 
+  // Link targets that differ by language: [English, German]. An empty target leaves the text plain.
+  const LINKS = {
+    'by.url': ['https://www.youtube.com/@crydteamprinting', 'https://www.youtube.com/@Crydteam3D-Druck'], // YouTube channel behind "by CrydTeam": the English one, the German one
+  };
+
   const T = {
     'title': ['LithoChroma – CMYK lithophane generator', 'LithoChroma – CMYK-Lithophan-Generator'],
+    'by': ['by CrydTeam', 'von CrydTeam'],
+    'privacy': ['Privacy: your photo is processed in your browser only and is never uploaded. The online version is delivered by GitHub Pages, which sees your IP address like any web host.',
+      'Datenschutz: Dein Foto wird nur in deinem Browser verarbeitet und nie hochgeladen. Die Online-Version liefert GitHub Pages aus und sieht dabei wie jeder Webhoster deine IP-Adresse.'],
     'lang.aria': ['Language', 'Sprache'],
     'mode.title': ['Pro mode shows every setting', 'Im Profi-Modus sind alle Einstellungen sichtbar'],
     'mode.simple': ['Beginner', 'Anfänger'],
@@ -81,6 +90,8 @@
       'Filament aus der Liste wählen oder eigene Farbe und TD (Transmission Distance, in mm) eintragen. Daraus wird die Farbmischung berechnet. „Slot“ ist der Filament-Slot im Slicer: Sind deine Spulen in anderer Reihenfolge geladen, wähl hier die Nummern, die 3MF übernimmt sie. Die Liste kommt aus <code>data/filaments.js</code>; neue Filamente bitte per Pull Request ergänzen.'],
     'lab.kit': ['Filament set', 'Filament-Set'],
     'h.kit': ['A set applies all of its colors at once. You can still swap individual filaments below.', 'Ein Set übernimmt alle seine Farben auf einmal. Einzelne Filamente lassen sich darunter trotzdem austauschen.'],
+    'kit.buy': ['Buy this set', 'Dieses Set kaufen'],
+    'kit.ad': ['(affiliate link: the project gets a small commission)', '(Affiliate-Link: Das Projekt erhält eine kleine Provision)'],
     'kit.custom': ['Chosen individually', 'Einzeln gewählt'],
     'kit.generic': ['Generic (starting values)', 'Generisch (Startwerte)'],
     'generic': ['Generic', 'Generisch'],
@@ -462,6 +473,8 @@
     scope.querySelectorAll('[data-i18n-aria]').forEach(function (n) { n.setAttribute('aria-label', tr(n.getAttribute('data-i18n-aria'))); });
     scope.querySelectorAll('[data-i18n-title]').forEach(function (n) { n.setAttribute('title', tr(n.getAttribute('data-i18n-title'))); });
     scope.querySelectorAll('[data-i18n-label]').forEach(function (n) { n.setAttribute('label', tr(n.getAttribute('data-i18n-label'))); });
+    // a link whose target depends on the language; without a target the text stays plain
+    scope.querySelectorAll('[data-i18n-href]').forEach(function (n) { const u = (LINKS[n.getAttribute('data-i18n-href')] || [])[CL.LANG === 'de' ? 1 : 0]; if (u) n.setAttribute('href', u); else n.removeAttribute('href'); });
     if (!el) { doc.documentElement.lang = CL.LANG; doc.title = CL.t('title'); }
   };
   CL.setLang = function (lang) {

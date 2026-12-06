@@ -65,6 +65,15 @@
   /** Tuning of a set as a fresh object; an unknown or empty set gets 'default'. */
   CL.tuningFor = function (kit) { return Object.assign({}, CL.SOLVER_TUNING[kit] || CL.SOLVER_TUNING['default']); };
 
+  // Shop links per set (affiliate links of the project owner). The tool shows the link of the selected
+  // set below the set list and marks it as an affiliate link.
+  CL.FILAMENT_LINKS = {
+    'esun-pla-plus-cmyk': 'https://www.3djake.de/esun/pla-cmyk-magenta?sai=34669',
+    'sunlu-pla-plus-cmyk': 'https://link.amazon/B0dx9udwW',
+    'snapmaker-snapspeed-pla-cmyk': 'https://snapmaker.sjv.io/qWYBOO',
+    'bambu-pla-basic-cmyk': 'https://www.3djake.de/bambu-lab/pla-basic-cmyk?sai=23864',
+  };
+
   CL.FILAMENTS = [
     // Starting values of the tool. Not measured and not printed – only so the tool runs without input.
     { id: 'generic-white', brand: 'Generic', name: 'White', role: 'white', hex: '#ffffff', td: 4.0, note: 'starting value', kit: 'generic' },
@@ -83,10 +92,12 @@
 
     // SUNLU CMYK Lithophane PLA+ (amazon.de/dp/B0F439NBX4). TD values provided by the project owner.
     // The color codes were provided by the project owner as well; they are not measured on a print.
-    { id: 'sunlu-pla-plus-cmyk-white', brand: 'SUNLU', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 2.5, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-cyan', brand: 'SUNLU', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3e0', td: 0.1, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-magenta', brand: 'SUNLU', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#c52e79', td: 3.2, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-yellow', brand: 'SUNLU', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff13f', td: 3.9, note: 'PLA+', kit: 'sunlu-pla-plus-cmyk' },
+    // abs: from the project owner's color card (0.1 mm layers); taken from the percentages the tool shows,
+    // which are rounded to whole percent, so the values are less exact than those of the eSUN set.
+    { id: 'sunlu-pla-plus-cmyk-white', brand: 'SUNLU', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 2.5, abs: [0.63, 0.84, 1.05], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-cyan', brand: 'SUNLU', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3e0', td: 0.1, abs: [16.09, 7.13, 4.31], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-magenta', brand: 'SUNLU', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#c52e79', td: 3.2, abs: [0.1, 18.97, 6.54], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-yellow', brand: 'SUNLU', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff13f', td: 3.9, abs: [0, 0, 17.15], note: 'PLA+; abs from a color card, read off as rounded percent', kit: 'sunlu-pla-plus-cmyk' },
 
     // Snapmaker SnapSpeed PLA CMYK lithophane filament bundle. TD values provided by the project owner.
     // The colors come from the print profile exported by Snapmaker's own lithophane tool.
