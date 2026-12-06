@@ -16,6 +16,8 @@
 
   // Link targets that differ by language: [English, German]. An empty target leaves the text plain.
   const LINKS = {
+    'legal.privacy.url': ['datenschutz.html?lang=en', 'datenschutz.html?lang=de'], // the page opens in the language named in the link
+    'legal.imprint.url': ['impressum.html?lang=en', 'impressum.html?lang=de'],
     'by.url': ['https://www.youtube.com/@crydteamprinting', 'https://www.youtube.com/@Crydteam3D-Druck'], // YouTube channel behind "by CrydTeam": the English one, the German one
   };
 

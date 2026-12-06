@@ -122,8 +122,8 @@ Required Notice: Copyright 2026 Fragmon (https://github.com/Fragmon/CMYK-Litho-G
 
 ## Legal notice and privacy
 
-- [Legal notice (Impressum)](https://fragmon.github.io/CMYK-Litho-Generator/impressum.html)
-- [Privacy policy (Datenschutzerklärung)](https://fragmon.github.io/CMYK-Litho-Generator/datenschutz.html)
+- [Legal notice (Impressum)](https://fragmon.github.io/CMYK-Litho-Generator/impressum.html?lang=en)
+- [Privacy policy (Datenschutzerklärung)](https://fragmon.github.io/CMYK-Litho-Generator/datenschutz.html?lang=en)
 
 The filament links in the tool and in the release notes are affiliate links: if you buy through them,
 the project receives a small commission at no extra cost to you.
