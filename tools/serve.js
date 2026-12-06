@@ -12,7 +12,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 require(path.join('..', 'js', 'calib.js')); // CL.cardLibClean: the same filter the page uses
 const CL = globalThis.CL;
 const root = path.resolve(__dirname, '..'), port = Number(process.env.PORT) || 8137;
-const calFile = process.env.CRYDLITHO_CAL || path.join(root, 'data', 'calibration.json');
+const calFile = process.env.LITHOCHROMA_CAL || path.join(root, 'data', 'calibration.json');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8' };
 
 /** The library in the file. No file = empty; a file that cannot be read or parsed throws, so it is never overwritten by mistake. */
@@ -75,4 +75,4 @@ http.createServer(function (req, res) {
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(data);
   });
-}).listen(port, '127.0.0.1', function () { console.log('CrydLitho is running at http://localhost:' + port); });
+}).listen(port, '127.0.0.1', function () { console.log('LithoChroma is running at http://localhost:' + port); });

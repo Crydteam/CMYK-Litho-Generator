@@ -1,4 +1,4 @@
-/* CrydLitho – minimal ZIP writer (uncompressed). */
+/* LithoChroma – minimal ZIP writer (uncompressed). */
 (function (root) {
   'use strict';
   const CL = (root.CL = root.CL || {});

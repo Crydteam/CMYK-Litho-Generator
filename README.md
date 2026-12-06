@@ -1,11 +1,11 @@
-# CrydLitho
+# LithoChroma
 
-CrydLitho turns a photo into a color lithophane for multi-color 3D printers: a flat plate of white,
+LithoChroma turns a photo into a color lithophane for multi-color 3D printers: a flat plate of white,
 cyan, magenta and yellow filament that shows its image as soon as light shines through from
 behind. The tool runs as a single HTML page in the browser, with no installation and no server;
 your image never leaves your computer.
 
-![CrydLitho right after opening: settings on the left, and on the right the start screen with the “Choose a photo” button, the five steps and a note on why the preview can look milky](docs/crydlitho.jpg)
+![LithoChroma right after opening: settings on the left, and on the right the start screen with the “Choose a photo” button, the five steps and a note on why the preview can look milky](docs/lithochroma.jpg)
 
 The preview shows what the calculation model expects. For eSUN PLA+ CMYK it has been matched against
 a real print; [docs/filaments](docs/filaments/README.md) has the measurements. The other sets have
@@ -113,7 +113,7 @@ for example. The tool cannot add to the list; further filaments come in by pull 
 
 ## License
 
-CrydLitho is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use,
+LithoChroma is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use,
 modify and share it privately and for other noncommercial purposes. Commercial use is not
 permitted.
 

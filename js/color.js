@@ -1,4 +1,4 @@
-/* CrydLitho – color model based on TD values (transmission distance).
+/* LithoChroma – color model based on TD values (transmission distance).
  *
  * Beer-Lambert per color channel:  T_c(d) = exp(-a_c * d)
  *
