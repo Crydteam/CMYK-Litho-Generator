@@ -1,4 +1,4 @@
-/* CrydLitho – interface languages (English and German).
+/* LithoChroma – interface languages (English and German).
  *
  * Every text has a key with both wordings: [English, German]. In index.html the elements carry the key:
  *   data-i18n="key"          text of the element
@@ -11,10 +11,10 @@
 (function (root) {
   'use strict';
   const CL = (root.CL = root.CL || {});
-  const STORE = 'crydlitho.lang';
+  const STORE = 'lithochroma.lang';
 
   const T = {
-    'title': ['CrydLitho – CMYK lithophane generator', 'CrydLitho – CMYK-Lithophan-Generator'],
+    'title': ['LithoChroma – CMYK lithophane generator', 'LithoChroma – CMYK-Lithophan-Generator'],
     'lang.aria': ['Language', 'Sprache'],
     'mode.title': ['Pro mode shows every setting', 'Im Profi-Modus sind alle Einstellungen sichtbar'],
     'mode.simple': ['Beginner', 'Anfänger'],
@@ -125,7 +125,7 @@
     'td.summary': ['{n} steps from {a} to {b} mm, {w} × {h} mm, up to {t} mm high, about {g} g PLA.', '{n} Stufen von {a} bis {b} mm, {w} × {h} mm, bis {t} mm hoch, etwa {g} g PLA.'],
     'td.info': ['{n} steps from {a} to {b} mm, {w} × {h} mm, about {g} g PLA.', '{n} Stufen von {a} bis {b} mm, {w} × {h} mm, etwa {g} g PLA.'],
     'td.limit': [' Limited to {n} steps. Increase the step or narrow the range.', ' Auf {n} Stufen begrenzt. Schritt vergrößern oder Bereich verkleinern.'],
-    'td.stem': ['crydlitho_td_stairs', 'crydlitho_td_treppe'],
+    'td.stem': ['lithochroma_td_stairs', 'lithochroma_td_treppe'],
     'mix.q': ['Colors come out wrong?', 'Farben kommen falsch heraus?'],
     'card.intro': ['A small test print shows how your filaments really mix. You print a card, lay it on the screen and take a photo of it. After that the preview uses your filaments as they are.',
       'Ein kleiner Testdruck zeigt, wie sich deine Filamente wirklich mischen. Du druckst eine Karte, legst sie auf den Bildschirm und machst ein Foto davon. Danach rechnet die Vorschau mit deinen Filamenten, wie sie sind.'],
@@ -137,7 +137,7 @@
     'cal.listed': ['measured value from the filament list', 'Messwert aus der Filamentliste'],
     'cal.scaled': ['from the TD value, scaled to the measured white', 'aus dem TD-Wert, an das gemessene Weiß angepasst'],
     'debug.btn': ['Save diagnosis file', 'Diagnose-Datei speichern'],
-    'debug.done': ['Saved as crydlitho_diagnose.json. It holds settings and numbers, not your image.', 'Als crydlitho_diagnose.json gespeichert. Sie enthält Einstellungen und Zahlen, nicht dein Bild.'],
+    'debug.done': ['Saved as lithochroma_diagnose.json. It holds settings and numbers, not your image.', 'Als lithochroma_diagnose.json gespeichert. Sie enthält Einstellungen und Zahlen, nicht dein Bild.'],
     'cal.model': ['from color and TD value, not measured', 'aus Farbe und TD-Wert, nicht gemessen'],
     'card.clear': ['Remove calibration', 'Kalibrierung entfernen'],
     'card.state.all': ['Calibrated with the color card: {names}.', 'Mit der Farbkarte kalibriert: {names}.'],
@@ -209,7 +209,7 @@
     'mix.download': ['Download color card (3MF)', 'Farbkarte herunterladen (3MF)'],
     'mix.printline': ['<strong>Print:</strong> white, cyan, magenta and yellow, layer height 0.1 mm, first layer 0.2 mm, 100% infill.', '<strong>Druck:</strong> Weiß, Cyan, Magenta und Gelb, Schichthöhe 0,1 mm, erste Schicht 0,2 mm, 100 % Füllung.'],
     'mix.summary': ['{w} × {h} mm, up to {t} mm high, about {g} g PLA, 4 filaments.', '{w} × {h} mm, bis {t} mm hoch, etwa {g} g PLA, 4 Filamente.'],
-    'mix.stem': ['crydlitho_color_card', 'crydlitho_farbkarte'],
+    'mix.stem': ['lithochroma_color_card', 'lithochroma_farbkarte'],
     'adv': ['Advanced', 'Erweitert'],
     'lab.tau': ['Residual transmission', 'Resttransmission'],
     'h.tau': ['How much brightness still gets through at a thickness of exactly TD. A smaller value makes all filaments act denser.', 'Wie viel Helligkeit bei einer Dicke von genau TD noch durchkommt. Mit einem kleineren Wert wirken alle Filamente dichter.'],
@@ -348,7 +348,7 @@
     'dlg.slot': ['Slot {n}',
       'Slot {n}'],
     'pi.file': ['PRINT_INFO.txt', 'DRUCKINFO.txt'],
-    'pi.title': ['CrydLitho – print info', 'CrydLitho – Druckinfo'],
+    'pi.title': ['LithoChroma – print info', 'LithoChroma – Druckinfo'],
     'pi.size': ['Size: {w} x {h} mm, thickness up to {t} mm', 'Größe: {w} x {h} mm, Dicke bis {t} mm'],
     'pi.layer': ['Layer height: {h} mm, first layer: {f} mm (set exactly this in the slicer)', 'Schichthöhe: {h} mm, erste Schicht: {f} mm (im Slicer genau so einstellen)'],
     'pi.fine': ['Fine color zone: add a height range from {a} to {b} mm with {h} mm layer height', 'Feine Farbzone: von {a} bis {b} mm Höhe einen Höhenbereich mit {h} mm Schichthöhe anlegen'],

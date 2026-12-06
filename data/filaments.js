@@ -1,4 +1,4 @@
-/* CrydLitho – filament database
+/* LithoChroma – filament database
  *
  * New filaments are added to this file by pull request (see CONTRIBUTING.md).
  * Nothing can be saved in the tool itself.

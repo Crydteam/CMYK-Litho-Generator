@@ -1,11 +1,11 @@
-/* CrydLitho – user interface */
+/* LithoChroma – user interface */
 (function () {
   'use strict';
   const CL = window.CL;
   const $ = function (id) { return document.getElementById(id); };
   // v4: values from v3 are not carried over. There, settings could have been saved shifted out of place,
   // because the browser restored form values one after another in order after a reload.
-  const STORE = 'crydlitho.settings.v4', MODEL = 3; // MODEL: version of the model default values
+  const STORE = 'lithochroma.settings.v4', MODEL = 3; // MODEL: version of the model default values.
   const t = CL.t, dec = CL.dec;
   const ROLES = ['white', 'grey', 'black', 'cyan', 'magenta', 'yellow'];
   const label = function (n) { return t('fil.' + n); };
@@ -209,18 +209,18 @@
   // What the color card measured: absorption per filament, kept under role, color and TD value (CL.cardKey).
   // It is stored in this browser, and in data/calibration.json when the page comes from the local server
   // (node tools/serve.js): that file survives clearing the browser data and is shared by all browsers here.
-  const CARD_STORE = 'crydlitho.card.v2', CARD_ROLES = ['white', 'cyan', 'magenta', 'yellow'];
+  const CARD_STORE = 'lithochroma.card.v2', CARD_ROLES = ['white', 'cyan', 'magenta', 'yellow'];
   let cardLib = {}, cardFile = false, cardStamp = 0; // cardStamp: counts changes, so results that depend on it are redone
   try {
     cardLib = CL.cardLibClean(JSON.parse(localStorage.getItem(CARD_STORE) || 'null'));
     // the first version kept one set only: { abs: { role: [3] }, sig: { role: 'hex|td' } }
-    const old = JSON.parse(localStorage.getItem('crydlitho.card.v1') || 'null');
+    const old = JSON.parse(localStorage.getItem('lithochroma.card.v1') || 'null');
     if (old && old.abs && old.sig) {
       const add = {};
       CARD_ROLES.forEach(function (r) { if (typeof old.sig[r] === 'string') add[r + '|' + old.sig[r]] = old.abs[r]; });
       cardLib = Object.assign(CL.cardLibClean(add), cardLib);
       localStorage.setItem(CARD_STORE, JSON.stringify(cardLib));
-      localStorage.removeItem('crydlitho.card.v1');
+      localStorage.removeItem('lithochroma.card.v1');
     }
   } catch (e) { /* no calibration then */ }
   const cardSig = function (v, n) { return CL.cardKey(n, v[n + '_hex'], v[n + '_td']); };
@@ -228,7 +228,7 @@
   const cardLocal = /^https?:$/.test(location.protocol) && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   // Changes the file does not have yet: { set: { key: abs }, remove: [key] }. Kept across reloads, so a
   // change made while the server was not running reaches the file the next time it is.
-  const CARD_PEND = 'crydlitho.card.pending', CARD_SYNCED = 'crydlitho.card.synced';
+  const CARD_PEND = 'lithochroma.card.pending', CARD_SYNCED = 'lithochroma.card.synced';
   let cardPend = { set: {}, remove: [] };
   try {
     const p = JSON.parse(localStorage.getItem(CARD_PEND) || 'null');
@@ -749,7 +749,7 @@
   // The guided calibration: print the card, photograph it on the screen, apply what the photo says.
   // cw.photo = the chosen photo (pixels), cw.read = what CL.photoRead made of it, cw.taps = corner dots set by hand
   let cw = null;
-  const CARD_SCALE = 'crydlitho.card.scale';
+  const CARD_SCALE = 'lithochroma.card.scale';
   const css = function (lin) { return 'rgb(' + lin.map(function (x) { return Math.round(CL.linToSrgb(Math.max(0, Math.min(1, x))) * 255); }).join(',') + ')'; };
   const cardKey = function (v) { return CARD_ROLES.map(function (r) { return cardSig(v, r); }).join('/'); };
   function cardStart() {
@@ -966,7 +966,7 @@
   }
   /**
    * Everything the current result was computed with and what came out, as plain data: for finding out why a
-   * preview or a print looks the way it does. Also on window.CrydLithoDebug() for the browser console.
+   * preview or a print looks the way it does. Also on window.LithoChromaDebug() for the browser console.
    * Holds no image data, only numbers about it.
    */
   function debugReport() {
@@ -995,7 +995,7 @@
     const s = {};
     Object.keys(v).forEach(function (k) { if (typeof v[k] !== 'object' && typeof v[k] !== 'function') s[k] = v[k]; });
     return {
-      tool: 'CrydLitho', written: new Date().toISOString(), page: location.protocol + '//' + location.host, language: document.documentElement.lang,
+      tool: 'LithoChroma', written: new Date().toISOString(), page: location.protocol + '//' + location.host, language: document.documentElement.lang,
       note: 'Per filament exactly one source of values is used (see filaments[].source): the own color card comes before the filament list, the list before the estimate. They are never added up.',
       settings: s, automatic: v.pro ? null : autoSettings(v),
       geometry: { widthMm: g.X * g.res, heightMm: g.Y * g.res, pixelMm: g.res, cellMm: g.m * g.res, layerMm: g.h, colorLayerMm: g.hz, baseMm: g.base, colorLayers: sol.zoneLayers, reliefMinMm: g.tmin, reliefMaxMm: g.tmax, totalMm: r4(state.zFlat + g.tmax), frameMm: g.F * g.res },
@@ -1006,7 +1006,7 @@
       colors: { imageMeanLinearRgb: [mean(state.data, 0), mean(state.data, 1), mean(state.data, 2)], previewMeanLinearRgb: [mean(sol.sim, 0), mean(sol.sim, 1), mean(sol.sim, 2)], error: r4(CL.rate({ w: g.iw, h: g.ih, data: state.data }, sol, 12)) },
     };
   }
-  window.CrydLithoDebug = debugReport;
+  window.LithoChromaDebug = debugReport;
   function download(blobParts, name, type) {
     const url = URL.createObjectURL(new Blob(blobParts, { type: type })), a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -1075,7 +1075,7 @@
   let slicerText = '', slicerStem = '';
   /** Opens the window with the slicer settings; the same sections go into the text file. */
   function showSlicer(sections, stem) {
-    const dlg = $('slicerDlg'), body = $('slicerBody'), lines = ['CrydLitho – ' + t('dlg.title'), ''];
+    const dlg = $('slicerDlg'), body = $('slicerBody'), lines = ['LithoChroma – ' + t('dlg.title'), ''];
     body.textContent = '';
     sections.forEach(function (sec) {
       const box = document.createElement('section'), h = document.createElement('h3'), dl = document.createElement('dl');
@@ -1111,7 +1111,7 @@
         const g = cal ? null : state.g, stairs = mix ? mixParts() : cal ? stairsParts() : null, all = cal ? stairs.list : parts();
         const list = all.filter(function (p) { return p.tris.length; });
         const skipped = all.filter(function (p) { return !p.tris.length; }).map(function (p) { return p.fil.name; });
-        const stem = mix ? t('mix.stem') : cal ? t('td.stem') : 'crydlitho_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
+        const stem = mix ? t('mix.stem') : cal ? t('td.stem') : 'lithochroma_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
         let tris = 0;
         list.forEach(function (p) { tris += p.tris.length / 9; });
         if (kind === '3mf' || cal) {
@@ -1691,7 +1691,7 @@
   $('debugBtn').addEventListener('click', function () {
     const d = debugReport();
     if (!d) return;
-    download([JSON.stringify(d, null, 2)], 'crydlitho_diagnose.json', 'application/json');
+    download([JSON.stringify(d, null, 2)], 'lithochroma_diagnose.json', 'application/json');
     $('debugMsg').textContent = t('debug.done');
   });
   $('exportMix').addEventListener('click', function () { runExport('mix'); });

@@ -1,4 +1,4 @@
-/* CrydLitho – generates closed triangle meshes for carrier and bands, and indexes them for the 3MF.
+/* LithoChroma – generates closed triangle meshes for carrier and bands, and indexes them for the 3MF.
  *
  * Carrier   = outer shell (bottom, side walls, relief surface) + one cavity for all
  *             color filaments together (union, so that no duplicate inner faces arise)
@@ -319,7 +319,7 @@
   /** Binary STL from a Float32Array (9 values per triangle). */
   CL.stl = function (tris) {
     const n = tris.length / 9, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf);
-    const head = 'CrydLitho';
+    const head = 'LithoChroma';
     for (let i = 0; i < head.length; i++) dv.setUint8(i, head.charCodeAt(i));
     dv.setUint32(80, n, true);
     let o = 84;

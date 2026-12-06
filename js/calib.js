@@ -1,4 +1,4 @@
-/* CrydLitho – TD stairs
+/* LithoChroma – TD stairs
  *
  * A stepped plate made of ONE filament, used to read off its TD value (Transmission Distance).
  * Each step is as thick as the TD value it shows. Range and step size can be chosen freely

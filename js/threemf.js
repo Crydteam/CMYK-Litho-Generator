@@ -1,4 +1,4 @@
-/* CrydLitho – 3MF model: ONE object with one named part per filament.
+/* LithoChroma – 3MF model: ONE object with one named part per filament.
  * Through Metadata/model_settings.config (OrcaSlicer / Bambu Studio) the parts are
  * already assigned to the filament slots 1, 2, 3 ...
  */
@@ -15,7 +15,7 @@
     const asm = parts.length + 2; // object ID of the assembly
     const out = ['<?xml version="1.0" encoding="UTF-8"?>\n',
       '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n',
-      '<metadata name="Application">CrydLitho</metadata>\n<resources>\n<basematerials id="1">\n'];
+      '<metadata name="Application">LithoChroma</metadata>\n<resources>\n<basematerials id="1">\n'];
     parts.forEach(function (p) {
       out.push('<base name="' + esc(p.name) + '" displaycolor="' + esc(String(p.hex).toUpperCase()) + 'FF"/>\n');
     });
@@ -37,7 +37,7 @@
       out.push('<object id="' + (pi + 2) + '" type="model" name="' + esc(p.name) + '" pid="1" pindex="' + pi + '">\n<mesh>\n<vertices>\n',
         vs.join('\n'), '\n</vertices>\n<triangles>\n', ts.join('\n'), '\n</triangles>\n</mesh>\n</object>\n');
     });
-    out.push('<object id="' + asm + '" type="model" name="' + esc(title || 'CrydLitho') + '">\n<components>\n');
+    out.push('<object id="' + asm + '" type="model" name="' + esc(title || 'LithoChroma') + '">\n<components>\n');
     parts.forEach(function (p, pi) { out.push('<component objectid="' + (pi + 2) + '"/>\n'); });
     out.push('</components>\n</object>\n</resources>\n<build>\n<item objectid="' + asm + '"/>\n</build>\n</model>\n');
     return out.join('');
@@ -51,7 +51,7 @@
   // A part may carry its own slot number (p.slot); without one the parts are numbered in order.
   CL.config3mf = function (parts, title, settings) {
     const out = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="' + (parts.length + 2) + '">\n',
-      '    <metadata key="name" value="' + esc(title || 'CrydLitho') + '"/>\n    <metadata key="extruder" value="1"/>\n'];
+      '    <metadata key="name" value="' + esc(title || 'LithoChroma') + '"/>\n    <metadata key="extruder" value="1"/>\n'];
     Object.keys(settings || {}).forEach(function (k) {
       out.push('    <metadata key="' + esc(k) + '" value="' + esc(settings[k]) + '"/>\n');
     });

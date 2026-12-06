@@ -1,4 +1,4 @@
-/* CrydLitho – computes the layer count of each filament per color cell and the
+/* LithoChroma – computes the layer count of each filament per color cell and the
  * thickness of the relief per pixel.
  *
  * Structure of the print (from bottom to top):
