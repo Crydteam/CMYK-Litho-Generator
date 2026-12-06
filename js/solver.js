@@ -908,4 +908,35 @@
     }
     return sum / n;
   };
+
+  /**
+   * Share of the image (0..1) that is a pale warm tint (skin, also blond hair or light wood) AND whose color
+   * the print misses by more than lim: hue and colorfulness only (Oklab a/b), lightness left out. Such a tint
+   * lies between the bare carrier and one layer of a strong filament, so a set either prints it pale or far
+   * too red, and a face is where that shows most. Other misses (a saturated color that comes out weaker) are
+   * left out on purpose: they do not make a print look wrong. Every step-th pixel.
+   */
+  CL.skinMiss = function (img, sol, ref, lim, step) {
+    const n = img.w * img.h, cb = Math.cbrt, tone3 = [0, 0, 0], data = img.data, sim = sol.sim;
+    const K = Math.min(1 / sol.contrast, 1 / (ref || 12)), L2 = (lim > 0 ? lim : 0.06) * (lim > 0 ? lim : 0.06), st = step >= 1 ? step : 1;
+    let off = 0, cnt = 0;
+    for (let q = 0; q < n; q += st) {
+      const o = q * 3;
+      CL.tone(K, data[o], data[o + 1], data[o + 2], tone3, 0);
+      const tr = tone3[0], tg = tone3[1], tb = tone3[2];
+      cnt++;
+      const tl = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb), tm = cb(0.2119034982 * tr + 0.6806995451 * tg + 0.1073969566 * tb), ts = cb(0.0883024619 * tr + 0.2817188376 * tg + 0.6299787005 * tb);
+      const tL = 0.2104542553 * tl + 0.7936177850 * tm - 0.0040720468 * ts, tA = 1.9779984951 * tl - 2.4285922050 * tm + 0.4505937099 * ts, tB = 0.0259040371 * tl + 0.7827717662 * tm - 0.8086757660 * ts;
+      const tC2 = tA * tA + tB * tB;
+      // pale warm tint: light enough, a little color, hue between red-orange and yellow-orange (about 25 to 75 degrees)
+      if (tL < 0.4 || tC2 < 0.04 * 0.04 || tC2 > 0.14 * 0.14 || tA <= 0 || tB < 0.466 * tA || tB > 3.73 * tA) continue;
+      const sr = sim[o] > 0 ? sim[o] : 0, sg = sim[o + 1] > 0 ? sim[o + 1] : 0, sb = sim[o + 2] > 0 ? sim[o + 2] : 0;
+      const l = tl - cb(0.4122214708 * sr + 0.5363325363 * sg + 0.0514459929 * sb);
+      const m = tm - cb(0.2119034982 * sr + 0.6806995451 * sg + 0.1073969566 * sb);
+      const s = ts - cb(0.0883024619 * sr + 0.2817188376 * sg + 0.6299787005 * sb);
+      const dA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, dB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+      if (dA * dA + dB * dB > L2) off++;
+    }
+    return cnt ? off / cnt : 0;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
