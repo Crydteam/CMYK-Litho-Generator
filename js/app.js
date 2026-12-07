@@ -32,7 +32,7 @@
     // Phone photos exaggerate saturation, so this is a rough fit (plausible range about 4 to 8).
     tau: 1, power: 5,
     width: 100, frame: 2, res: 0.2, cell: 0.4,
-    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6, skin_on: false, swap_on: false,
+    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6, skin_on: false, swap_on: false, lamp: 6500,
   };
 
   // Fine color zone: half the layer height, more layers allowed in return
@@ -128,7 +128,7 @@
   // Sets: one click applies all filaments of a set
   const KITS = CL.FILAMENT_KITS || {}, kitSel = $('kit');
   /** Solver tuning of the selected set (data/filaments.js); every set keeps its own, so tuning one leaves the others alone. */
-  function tuning() { return Object.assign(CL.tuningFor(kitSel.value), { skinScreen: skinTest || !!($('skin_on') && $('skin_on').checked), skinScreenFrom: skinTest ? 0.5 : 0 }); }
+  function tuning() { return Object.assign(CL.tuningFor(kitSel.value), { skinScreen: skinTest || !!($('skin_on') && $('skin_on').checked), skinScreenFrom: skinTest ? 0.5 : 0, lamp: CL.lampTint(parseFloat($('lamp').value)) }); }
   kitSel.addEventListener('input', function () {
     const a = {};
     DB.filter(function (e) { return e.kit === kitSel.value; }).forEach(function (e) {
@@ -1300,7 +1300,7 @@
   let optDone = null, autoTimer = 0; // optDone: signature of the inputs the last run was started for
   // Everything the result depends on in beginner mode: image, crop, size, nozzle and filaments.
   // Not the goal: one run yields the suggestions for all three goals.
-  const OPT_KEYS = ['rot', 'offX', 'offY', 'width', 'height', 'nozzle', 'tau', 'power', 'autolevel', 'white_on', 'grey_on', 'black_on']
+  const OPT_KEYS = ['rot', 'offX', 'offY', 'width', 'height', 'nozzle', 'tau', 'power', 'autolevel', 'lamp', 'white_on', 'grey_on', 'black_on']
     .concat(ROLES.map(function (r) { return r + '_hex'; }), ROLES.map(function (r) { return r + '_td'; }));
   function optSignature(v) { return imageSerial + '|' + cardStamp + '|' + OPT_KEYS.map(function (k) { return v[k]; }).join('|'); }
   /**
