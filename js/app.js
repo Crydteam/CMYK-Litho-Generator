@@ -1490,19 +1490,23 @@
    * Progress note over the preview while the optimization runs, so a run that started by itself is not
    * mistaken for a hang. f = fraction done (0..1); null hides it. It does not block the controls.
    */
-  // Estimated time left: from the time so far and the share done; once a run has finished in this session,
-  // its duration counts half (the stages do not take the same time per percent). Rough, hence "about".
-  let busyT0 = 0, busyLast = 0;
+  // Estimated time left: from the pace of the last seconds (the start is slow and the stages do not take
+  // the same time per percent, so the pace since the start misleads); once a run has finished in this
+  // session, its duration counts half. Rough, hence "about".
+  let busyT0 = 0, busyLast = 0, busyLog = [];
   function busyLeft(f) {
-    const el = (performance.now() - busyT0) / 1000;
-    if (!(f >= 0.05) || el < 2) return busyLast > 0 ? Math.max(0, busyLast - el) : -1;
-    const lin = el * (1 - f) / f;
-    return busyLast > 0 ? (lin + Math.max(0, busyLast - el)) / 2 : lin;
+    const now = performance.now(), el = (now - busyT0) / 1000;
+    busyLog.push([now, f]);
+    while (busyLog.length > 2 && now - busyLog[1][0] > 4000) busyLog.shift();
+    const a = busyLog[0], old = busyLast > 0 ? Math.max(0, busyLast - el) : -1;
+    if (!(f >= 0.2) || !(f > a[1]) || now - a[0] < 2000) return old;
+    const pace = (now - a[0]) / 1000 * (1 - f) / (f - a[1]);
+    return old >= 0 ? (pace + old) / 2 : pace;
   }
   function busy(f) {
     const box = $('busy');
     if (f === null) { box.hidden = true; return; }
-    if (box.hidden || f === 0) busyT0 = performance.now();
+    if (box.hidden || f === 0) { busyT0 = performance.now(); busyLog = []; }
     const p = Math.max(0, Math.min(100, Math.round(f * 100)));
     $('busyBar').value = p;
     const s = busyLeft(f);
