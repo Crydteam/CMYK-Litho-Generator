@@ -1490,12 +1490,24 @@
    * Progress note over the preview while the optimization runs, so a run that started by itself is not
    * mistaken for a hang. f = fraction done (0..1); null hides it. It does not block the controls.
    */
+  // Estimated time left: from the time so far and the share done; once a run has finished in this session,
+  // its duration counts half (the stages do not take the same time per percent). Rough, hence "about".
+  let busyT0 = 0, busyLast = 0;
+  function busyLeft(f) {
+    const el = (performance.now() - busyT0) / 1000;
+    if (!(f >= 0.05) || el < 2) return busyLast > 0 ? Math.max(0, busyLast - el) : -1;
+    const lin = el * (1 - f) / f;
+    return busyLast > 0 ? (lin + Math.max(0, busyLast - el)) / 2 : lin;
+  }
   function busy(f) {
     const box = $('busy');
     if (f === null) { box.hidden = true; return; }
+    if (box.hidden || f === 0) busyT0 = performance.now();
     const p = Math.max(0, Math.min(100, Math.round(f * 100)));
     $('busyBar').value = p;
-    $('busyText').textContent = t('opt.simple.progress', { p: p });
+    const s = busyLeft(f);
+    $('busyText').textContent = t('opt.simple.progress', { p: p }) +
+      (s < 0 ? '' : s < 5 ? t('opt.eta.soon') : s < 90 ? t('opt.eta.s', { s: Math.ceil(s / 5) * 5 }) : t('opt.eta.min', { m: Math.ceil(s / 60) }));
     box.hidden = false;
   }
   $('busyCancel').addEventListener('click', function () {
@@ -1657,6 +1669,7 @@
     } catch (e) {
       msg.textContent = t('opt.fail', { msg: e.message });
     } finally {
+      if (!run.cancel) busyLast = (performance.now() - busyT0) / 1000;
       busy(null);
       if (run.pool) run.pool.close();
       optRun = null;
