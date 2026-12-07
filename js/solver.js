@@ -256,7 +256,30 @@
    *      m = edge length of a color cell in pixels, n = max. layers of the filament,
    *      soft = smoothing radius of the brightness compensation in cells (default 3, 0 = off)
    */
+  /**
+   * Tint of the lamp behind the print as the viewer sees it, relative to the light the filament values
+   * were measured in (a screen, about 6500 K): factors for red, green, blue with brightness 1, or null
+   * for that light itself. The eye gets used to the color of a lamp, so only a part of its tint counts
+   * (LAMP_SEEN, an assumption, not measured). Linear RGB of the lamps from the usual color temperature tables.
+   */
+  const LAMP_SEEN = 0.3, LAMP_RGB = { 4000: [1, 0.62, 0.38], 3000: [1, 0.44, 0.156] };
+  CL.lampTint = function (kelvin) {
+    const L = LAMP_RGB[Math.round(kelvin)];
+    if (!L) return null;
+    const e = L.map(function (x) { return Math.pow(x, LAMP_SEEN); }), y = LR * e[0] + LG * e[1] + LB * e[2];
+    return e.map(function (x) { return x / y; });
+  };
+
   CL.solve = function (img, p) {
+    // p.lamp (see CL.lampTint): the print is seen in tinted light. The image is aimed at with that tint taken
+    // out, as far as the print can (nothing gets brighter than the bare carrier), and the result is shown with it.
+    if (p.lamp) {
+      const T = p.lamp, d = new Float32Array(img.data.length);
+      for (let q = 0; q < d.length; q++) d[q] = Math.min(1, img.data[q] / T[q % 3]);
+      const sol = CL.solve({ w: img.w, h: img.h, data: d }, Object.assign({}, p, { lamp: null }));
+      if (sol.sim) for (let q = 0; q < sol.sim.length; q++) sol.sim[q] = Math.min(1, sol.sim[q] * T[q % 3]);
+      return sol;
+    }
     const w = img.w, H = img.h, data = img.data;
     const C = candidates(p), aW = C.aW, nb = C.nb, nc = C.nc, cand = C.cand, candY = C.candY, digits = C.digits;
     const aWY = LR * aW[0] + LG * aW[1] + LB * aW[2];

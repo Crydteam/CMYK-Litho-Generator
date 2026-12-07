@@ -8,7 +8,8 @@ the set uses and whether a print has confirmed it.
 | eSUN PLA+ CMYK | Validated by a test print, tuning frozen | Any photo; the safe choice, and the best greens of the three | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
 | Snapmaker SnapSpeed PLA CMYK | Measured with the color card, not printed | Any photo; colors close to eSUN, denser white, so darker shadows and a brighter lamp | [snapmaker-snapspeed-pla-cmyk.md](snapmaker-snapspeed-pla-cmyk.md) |
 | SUNLU PLA+ CMYK Lithophane | Measured with the color card, not printed | Pictures with blue, red and warm tones; weak in green and turquoise, faces come out sallow; thin prints, bright lamp | [sunlu-pla-plus-cmyk.md](sunlu-pla-plus-cmyk.md) |
-| Bambu Lab, Bavaria Filaments, Extrudr | TD values only, not measured | No recommendation yet | none yet |
+| Bambu Lab PLA Basic CMYK | TD values only, calculated, not printed | Portraits: the weak colors give skin tones; needs at least 5 color layers | [bambu-pla-basic-cmyk.md](bambu-pla-basic-cmyk.md) |
+| Bambu Lab PLA Palette, Bavaria Filaments, Extrudr | TD values only, not measured | No recommendation yet | none yet |
 
 The column "Use it for" comes from the measured light transmission and the calculation. Only the eSUN
 row rests on a print.
