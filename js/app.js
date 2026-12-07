@@ -514,9 +514,9 @@
       (keys.length > 1 ? t('key.more', { names: keys.slice(1).map(function (k) { return k.name; }).join(', ') }) : '');
     $('debugRow').hidden = false;
     render(); info(); syncFormat();
-    // Beginner mode: optimize by itself whenever something the result depends on has changed
+    // A change of the settings no longer starts the optimization by itself: the button next to the views does
     if (modeChanged && optResult) { showAlternatives(optResult.picks, GOAL_W[v.goal] ? v.goal : 0, optResult.tmin); $('optMsg').textContent = ''; }
-    if (!v.pro && optSignature(v) !== optDone) queueAuto();
+    optButton(v);
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(compute, ms || 140); }
   /** Export and optimization need an image; the TD stairs do not. Says so below the export button while none is loaded. */
@@ -1274,7 +1274,7 @@
     if (!(parseFloat($('auto_zone').value) > 0)) return;
     apply({ auto_zone: 0, auto_range: 0 });
     dropAlt();
-    $('optMsg').textContent = simple() ? '' : t('opt.reset'); // beginner mode starts a new run right away
+    $('optMsg').textContent = t('opt.reset');
   }
   /**
    * Tries out layer count of the color zone and relief thickness and applies the best combination.
@@ -1303,6 +1303,19 @@
   const OPT_KEYS = ['rot', 'offX', 'offY', 'width', 'height', 'nozzle', 'tau', 'power', 'autolevel', 'lamp', 'white_on', 'grey_on', 'black_on']
     .concat(ROLES.map(function (r) { return r + '_hex'; }), ROLES.map(function (r) { return r + '_td'; }));
   function optSignature(v) { return imageSerial + '|' + cardStamp + '|' + OPT_KEYS.map(function (k) { return v[k]; }).join('|'); }
+  // The button "Optimize" next to the views: on only while the settings differ from those of the last run.
+  // In pro mode every setting counts, except those the run sets itself and those that only change the view.
+  const OPT_OWN = ['zone', 'tmax', 'auto_zone', 'auto_range', 'goal', 'zoom', 'swap', 'swap_on'];
+  let optBtnSig = null;
+  function optBtnSignature(v) {
+    if (!v.pro) return 'b|' + optSignature(v);
+    return 'p|' + imageSerial + '|' + cardStamp + '|' + Object.keys(v).filter(function (k) { return OPT_OWN.indexOf(k) < 0; }).sort().map(function (k) { return k + '=' + v[k]; }).join('|');
+  }
+  function optButton(v) {
+    const on = !!state && !optRun && optBtnSignature(v || read()) !== optBtnSig;
+    $('optNow').disabled = !on;
+    $('optNowHint').textContent = !state || optRun ? '' : t(on ? 'opt.now.changed' : 'opt.now.same');
+  }
   /**
    * Starts the optimization by itself shortly after the last change; a running one is restarted.
    * In beginner mode after every change the result depends on; with anyMode also in pro mode
@@ -1501,6 +1514,7 @@
     try {
       const v = read();
       optDone = v.pro ? null : optSignature(v); // a pro-mode run says nothing about the beginner settings
+      optBtnSig = optBtnSignature(v); optButton(v);
       const plain = Object.assign({}, v, { auto_zone: 0, auto_range: 0 });
       const base = v.pro ? v : Object.assign({}, v, autoSettings(plain));
       // coarse first: enough for comparing and much faster
@@ -1647,15 +1661,18 @@
       if (run.pool) run.pool.close();
       optRun = null;
       btn.textContent = t('opt.run');
+      if (run.cancel && !run.silent) optBtnSig = null; // canceled: the button offers the run again
+      optButton();
     }
   }
   $('optimise').addEventListener('click', function () { optimise(); });
+  $('optNow').addEventListener('click', function () { if (!optRun) optimise(); });
   // Changing the goal takes the suggestion the last run already found for it instead of calculating again.
   // Without a result beginner mode starts a run; a run that is still going is restarted for the new goal.
   $('goal').addEventListener('input', function () {
     const goal = GOAL_W[parseFloat($('goal').value)] ? parseFloat($('goal').value) : 0;
     if (optRun) { queueAuto(true); return; }
-    if (!optResult) { if (!document.body.classList.contains('pro')) optDone = null; return; }
+    if (!optResult) { if (!document.body.classList.contains('pro')) { optDone = null; optBtnSig = null; optButton(); } return; }
     const e = optResult.picks[goal];
     applyVariant(e);
     showAlternatives(optResult.picks, goal, optResult.tmin);
@@ -1870,7 +1887,7 @@
     b.addEventListener('click', function () {
       if (b.dataset.lang === CL.LANG) return;
       CL.setLang(b.dataset.lang);
-      optDone = null; // the suggestions were written in the previous language: let beginner mode run again
+      optDone = null; optBtnSig = null; // the suggestions were written in the previous language: the button offers a new run
       refreshLanguage();
       compute();
     });

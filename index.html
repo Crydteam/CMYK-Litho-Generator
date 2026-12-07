@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LithoChroma – CMYK lithophane generator</title>
-<link rel="stylesheet" href="css/style.css?v=2026-12-07a">
+<link rel="stylesheet" href="css/style.css?v=2026-12-07b">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -198,6 +198,7 @@
       <button type="button" data-view="relief" aria-pressed="false" data-i18n="view.relief">Thickness</button>
       <button type="button" data-view="unlit" aria-pressed="false" data-i18n="view.unlit">Without light (estimate)</button>
     </div>
+    <div id="optRow"><button type="button" id="optNow" disabled data-i18n="opt.now">Optimize</button><span class="hint" id="optNowHint" role="status"></span></div>
     <div id="splitRow" hidden><span data-i18n="view.orig">Original</span><input type="range" id="split" autocomplete="off" min="0" max="100" step="1" value="50" data-i18n-aria="split.aria" aria-label="Dividing line between original and preview"><span data-i18n="split.sim">Preview</span></div>
     <div id="canvasWrap">
       <div id="busy" role="status" hidden><span id="busyText"></span><progress id="busyBar" max="100" value="0"></progress><button type="button" id="busyCancel" class="link" data-i18n="opt.cancel">Cancel</button></div>
@@ -260,14 +261,14 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=2026-12-07a"></script>
-<script src="js/i18n.js?v=2026-12-07a"></script>
-<script src="js/color.js?v=2026-12-07a"></script>
-<script src="js/solver.js?v=2026-12-07a"></script>
-<script src="js/mesh.js?v=2026-12-07a"></script>
-<script src="js/zip.js?v=2026-12-07a"></script>
-<script src="js/threemf.js?v=2026-12-07a"></script>
-<script src="js/calib.js?v=2026-12-07a"></script>
-<script src="js/app.js?v=2026-12-07a"></script>
+<script src="data/filaments.js?v=2026-12-07b"></script>
+<script src="js/i18n.js?v=2026-12-07b"></script>
+<script src="js/color.js?v=2026-12-07b"></script>
+<script src="js/solver.js?v=2026-12-07b"></script>
+<script src="js/mesh.js?v=2026-12-07b"></script>
+<script src="js/zip.js?v=2026-12-07b"></script>
+<script src="js/threemf.js?v=2026-12-07b"></script>
+<script src="js/calib.js?v=2026-12-07b"></script>
+<script src="js/app.js?v=2026-12-07b"></script>
 </body>
 </html>
