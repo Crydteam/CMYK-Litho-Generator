@@ -5,7 +5,7 @@ the set uses and whether a print has confirmed it.
 
 | Set | Status | Use it for | Page |
 | --- | --- | --- | --- |
-| eSUN PLA+ CMYK | Validated by a test print, tuning frozen | Any photo; the safe choice, and the best greens of the three | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
+| eSUN PLA+ CMYK | Validated by a test print on 2026-12-05; tuned further since, not printed again | Any photo; the safe choice, and the best greens of the three | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
 | Snapmaker SnapSpeed PLA CMYK | Measured with the color card, not printed | Any photo; colors close to eSUN, denser white, so darker shadows and a brighter lamp | [snapmaker-snapspeed-pla-cmyk.md](snapmaker-snapspeed-pla-cmyk.md) |
 | SUNLU PLA+ CMYK Lithophane | Measured with the color card, not printed | Pictures with blue, red and warm tones; weak in green and turquoise, faces come out sallow; thin prints, bright lamp | [sunlu-pla-plus-cmyk.md](sunlu-pla-plus-cmyk.md) |
 | Bambu Lab PLA Basic CMYK | TD values only, calculated, not printed | Portraits: the weak colors give skin tones; needs at least 5 color layers | [bambu-pla-basic-cmyk.md](bambu-pla-basic-cmyk.md) |
@@ -20,12 +20,12 @@ row rests on a print.
 - **Solver tuning** (the rules that choose the color stacks and shape the relief): `CL.SOLVER_TUNING`
   in the same file, one complete block per set. A set without its own block uses `default`.
 
-## Tuning the next set without touching a confirmed one
+## Tuning a set
 
-1. Copy the `default` block under the id of the new set and change values only there.
-2. If a set needs a rule the solver does not have yet, add it behind a new switch and leave that
-   switch off (or at the old value) in every frozen block.
-3. Run `node tests/run.js`. The test "Frozen set" computes a test image with the frozen set and
-   compares the result with a stored checksum. If it fails, the change has altered a confirmed set.
-   Put the change behind a switch and leave the stored checksum alone.
-4. When a print confirms the new set, freeze it the same way: add a page here and a checksum test.
+1. A set without its own block uses `default`. To give a set other values, copy the `default` block
+   under the id of the set and change values only there.
+2. A new solver rule gets a switch, and every block names it: the test "Tuning block" in
+   `tests/run.js` fails when a block misses a switch that `default` has.
+3. Run `node tests/run.js`.
+4. No set is frozen any more (eSUN was until 2026-12-07). When a tuning changes, the page of the set
+   says so, and a print made before the change no longer confirms the current values.

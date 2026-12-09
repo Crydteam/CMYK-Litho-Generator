@@ -516,6 +516,11 @@
     // the rows are laid in after small islands were merged, so that step does not clump them into blocks.
     const FAR = SCREEN && p.skinScreen === true, FAR_DL = p.skinScreenDL > 0 ? p.skinScreenDL : 0.45, FAR_L = p.skinScreenL > 0 ? p.skinScreenL : 0.35, FAR_X0 = p.skinScreenFrom > 0 ? Math.round(bx * p.skinScreenFrom) : 0;
     const FAR_WL = p.skinScreenWL >= 0 ? p.skinScreenWL : 0.01;
+    // Strength of the skin screen: the share of colored rows is multiplied by it before it is rounded to
+    // whole rows (1 = as calculated, below paler, above redder; above 1 three of four rows are allowed).
+    // skinScreenCols gives one strength per column band instead, left to right: the portrait test card
+    // prints the levels side by side, and the level read off the print is then set as skinScreenGain.
+    const FAR_G = p.skinScreenGain > 0 ? p.skinScreenGain : 1, FAR_COLS = Array.isArray(p.skinScreenCols) && p.skinScreenCols.length ? p.skinScreenCols : null;
     let FAR_W = -1; // the bare carrier: no layer of any filament (only without key filaments)
     if (FAR && !hasKey) for (let k = 0; k < nc && FAR_W < 0; k++) { let n = 0; for (let q = 0; q < nb; q++) n += digits[k * nb + q]; if (!n) FAR_W = k; } // only right of FAR_X0: the portrait test card shows both ways side by side
     const farK = FAR ? new Int32Array(bx * by).fill(-1) : null, farF = FAR ? new Float32Array(bx * by) : null, farBase = FAR ? new Int32Array(bx * by) : null, farY = FAR ? new Float32Array(bx * by).fill(NaN) : null;
@@ -558,7 +563,8 @@
           if (res < res2) { res2 = res; k2 = k; f2 = fr; }
         }
         if (k2 >= 0 && SCREEN[bj & 3] < f2) choice[b] = k2;
-        if (FAR && bi >= FAR_X0 && tL >= FAR_L && tA * tA + tB * tB >= GRAY_TO * GRAY_TO) {
+        const farG = !FAR ? 0 : FAR_COLS ? FAR_COLS[Math.min(FAR_COLS.length - 1, (bi * FAR_COLS.length / bx) | 0)] : FAR_G;
+        if (farG > 0 && bi >= FAR_X0 && tL >= FAR_L && tA * tA + tB * tB >= GRAY_TO * GRAY_TO) {
           // Two bases are tried: the stack chosen above and the bare carrier. The carrier as the base keeps a
           // face in one piece: without it a tone at the border between two stacks (white and one yellow layer,
           // say) got a plain patch of the second stack in the middle of the lined area.
@@ -579,8 +585,8 @@
               if (Math.abs(dLp) > FAR_DL) continue;
               const vx = labK[1] - aB, vy = labK[2] - bB, vv = vx * vx + vy * vy;
               if (vv < 1e-8) continue;
-              let fr = (dAB * vx + dBB * vy) / vv;
-              if (fr <= 0.125) continue; fr = fr > 0.375 ? 0.5 : 0.25; // whole rows: every fourth or every second
+              let fr = farG * (dAB * vx + dBB * vy) / vv;
+              if (fr <= 0.125) continue; fr = fr > 0.375 ? (farG > 1 && fr > 0.625 ? 0.75 : 0.5) : 0.25; // whole rows: every fourth or every second
               const ex = dAB - fr * vx, ey = dBB - fr * vy, res = ex * ex + ey * ey;
               if (res < resF && res + FAR_WL * dLp * dLp < rank) { rank = res + FAR_WL * dLp * dLp; kf = k; ff = fr; kb = kB; }
             }
@@ -857,7 +863,10 @@
       // next, which then hangs in the air ("floating regions") and strings. Such a ridge may stand one layer
       // (p.h) above what is left without it, no more.
       if (p.narrow !== false) {
-        const k = Math.max(2, Math.round(p.thin / (p.cell / mB))) - 1, one = p.h > 0 ? p.h : 0.1;
+        // p.narrowX (1 without it): the width that counts as printable, in nozzle widths. A slicer lays lines a
+        // little wider than the nozzle (0.42 mm and more for 0.4 mm), so a ridge exactly as wide as the nozzle
+        // is still left out in single layers; 1.5 asks for a ridge of three pixels at 0.2 mm.
+        const k = Math.max(2, Math.round(p.thin * (p.narrowX > 1 ? p.narrowX : 1) / (p.cell / mB))) - 1, one = p.h > 0 ? p.h : 0.1;
         const o2 = runs(runs(runs(runs(relief, w, H, 1, w, true, 0, k), H, w, w, 1, true, 0, k), w, H, 1, w, false, -k, 0), H, w, w, 1, false, -k, 0);
         for (let q = 0; q < relief.length; q++) if (relief[q] > o2[q] + one) relief[q] = o2[q] + one;
       }
