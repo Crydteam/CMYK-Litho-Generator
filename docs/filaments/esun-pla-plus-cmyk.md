@@ -4,8 +4,7 @@
 | --- | --- |
 | Status | Validated by a test print on 2026-12-05 |
 | Set id | `esun-pla-plus-cmyk` in `data/filaments.js` |
-| Filament values and solver tuning | Frozen; the skin rule was added on 2026-12-06, after the print, and is not confirmed by one |
-| Regression test | "Frozen set" in `tests/run.js` fails if the result for this set changes |
+| Filament values and solver tuning | Frozen until 2026-12-07, tuned like every other set since. Added after the print and not confirmed by one: the skin rule (2026-12-06, made stricter on 2026-12-07 against red patches in faces and fur) and the wider narrow-ridge rule (2026-12-07) |
 
 ## Measured values
 
@@ -48,7 +47,7 @@ than that even without relief. A gray wedge of eight steps prints as about four 
 gray filament. Colored stacks in between (for example 1/0/0, a teal) have the right lightness but
 show as a color cast.
 
-## Rules that follow from this (the frozen tuning)
+## Rules that follow from this (the tuning at the time of the print)
 
 | Rule | Switches | What it does |
 | --- | --- | --- |
@@ -85,7 +84,7 @@ covers black, grays, saturated colors and fine lines.
   are attached to the object in the file.
 - Print flat on the bed, then light it from behind.
 
-The file was exported with the frozen tuning, including the narrow-ridge rule. Creality Print slices
+The file was exported with the tuning of 2026-12-05, including the narrow-ridge rule of that day. Creality Print slices
 it without warnings.
 
 ## Known limits

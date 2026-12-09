@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LithoChroma – CMYK lithophane generator</title>
-<link rel="stylesheet" href="css/style.css?v=2026-12-07d">
+<link rel="stylesheet" href="css/style.css?v=2026-12-07v">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -19,6 +19,7 @@
 
 <main>
   <aside id="panel">
+    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="make" data-i18n="tab.make">Lithophane</button><button type="button" role="tab" aria-selected="false" data-tab="cal" data-i18n="tab.cal">Calibration</button></div>
     <label class="modebar" data-i18n-title="mode.title" title="Pro mode shows every setting">
       <span class="m-simple" data-i18n="mode.simple">Beginner</span>
       <input type="checkbox" class="switch" role="switch" autocomplete="off" data-p="pro" data-i18n-aria="mode.aria" aria-label="Pro mode">
@@ -97,24 +98,6 @@
       <div class="fil"><span></span><input type="color" autocomplete="off" data-p="cyan_hex" data-role="cyan" data-i18n-aria="color.x:fil.cyan" aria-label="Color Cyan"><select autocomplete="off" data-p="cyan_db" data-str="1" data-role="cyan" data-i18n-aria="filament.x:fil.cyan" aria-label="Filament Cyan"></select><input type="number" autocomplete="off" data-p="cyan_td" data-role="cyan" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.cyan" aria-label="TD Cyan"><select class="slot" autocomplete="off" data-p="cyan_slot" data-i18n-aria="slot.x:fil.cyan" aria-label="Slot of Cyan"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="cyan_name" data-role="cyan" data-i18n-aria="name3mf.x:fil.cyan" aria-label="Name of Cyan in the 3MF"></div>
       <div class="fil"><span></span><input type="color" autocomplete="off" data-p="magenta_hex" data-role="magenta" data-i18n-aria="color.x:fil.magenta" aria-label="Color Magenta"><select autocomplete="off" data-p="magenta_db" data-str="1" data-role="magenta" data-i18n-aria="filament.x:fil.magenta" aria-label="Filament Magenta"></select><input type="number" autocomplete="off" data-p="magenta_td" data-role="magenta" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.magenta" aria-label="TD Magenta"><select class="slot" autocomplete="off" data-p="magenta_slot" data-i18n-aria="slot.x:fil.magenta" aria-label="Slot of Magenta"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="magenta_name" data-role="magenta" data-i18n-aria="name3mf.x:fil.magenta" aria-label="Name of Magenta in the 3MF"></div>
       <div class="fil"><span></span><input type="color" autocomplete="off" data-p="yellow_hex" data-role="yellow" data-i18n-aria="color.x:fil.yellow" aria-label="Color Yellow"><select autocomplete="off" data-p="yellow_db" data-str="1" data-role="yellow" data-i18n-aria="filament.x:fil.yellow" aria-label="Filament Yellow"></select><input type="number" autocomplete="off" data-p="yellow_td" data-role="yellow" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.yellow" aria-label="TD Yellow"><select class="slot" autocomplete="off" data-p="yellow_slot" data-i18n-aria="slot.x:fil.yellow" aria-label="Slot of Yellow"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="yellow_name" data-role="yellow" data-i18n-aria="name3mf.x:fil.yellow" aria-label="Name of Yellow in the 3MF"></div>
-      <details class="tdbox">
-        <summary data-i18n="td.unknown">TD value unknown?</summary>
-        <div class="lab stacked"><strong data-i18n="td.print">Print TD stairs</strong><button type="button" class="q" aria-expanded="false" aria-controls="h_td" data-i18n-aria="explain:td.name" aria-label="Explanation: TD stairs">?</button></div>
-        <p class="hint tip" id="h_td" data-i18n="h.td" hidden>A stepped plate for reading off the TD value: every step is as thick as the number printed on it (in mm). Print it in the filament you want to measure and light it from behind. The thinnest step that lets no more light through is the TD value. Because of the first layer, 0.2 mm is the thinnest step and 10 mm the thickest.</p>
-        <div class="row3"><label><span data-i18n="td.from">From</span><input type="number" id="td_from" autocomplete="off" data-p="td_from" min="0.2" max="10" step="0.1" data-i18n-aria="td.from.aria" aria-label="TD stairs from, mm"></label><label><span data-i18n="td.to">To</span><input type="number" id="td_to" autocomplete="off" data-p="td_to" min="0.2" max="10" step="0.1" data-i18n-aria="td.to.aria" aria-label="TD stairs to, mm"></label><label><span data-i18n="td.step">Step</span><input type="number" id="td_step" autocomplete="off" data-p="td_step" min="0.1" max="5" step="0.1" data-i18n-aria="td.step.aria" aria-label="TD stairs step size, mm"></label></div>
-        <p class="hint" id="tdInfo"></p>
-        <button id="exportCal" class="wide" type="button" data-i18n="td.download">Download TD stairs (3MF)</button>
-        <p class="hint" data-i18n-html="td.printline"><strong>Print:</strong> layer height 0.1 mm, first layer 0.2 mm, 100% infill.</p>
-        <p id="tdMsg" class="hint" role="status"></p>
-      </details>
-      <details class="tdbox">
-        <summary data-i18n="mix.q">Colors come out wrong?</summary>
-        <p class="hint" data-i18n="card.intro">A small test print shows how your filaments really mix. You print a card, lay it on the screen and take a photo of it. After that the preview uses your filaments as they are.</p>
-        <button id="cardOpen" class="wide" type="button" data-i18n="card.open">Calibrate colors with a test print</button>
-        <p id="cardState" class="hint" role="status"></p>
-        <div id="cardVals" class="hint"></div>
-        <button id="cardClear" class="wide" type="button" data-i18n="card.clear" hidden>Remove calibration</button>
-      </details>
       <details class="pro-only">
         <summary data-i18n="adv">Advanced</summary>
         <div class="row"><span class="lab"><label for="tau" data-i18n="lab.tau">Residual transmission</label><button type="button" class="q" aria-expanded="false" aria-controls="h_tau" data-i18n-aria="explain:lab.tau" aria-label="Explanation: Residual transmission">?</button></span><input type="number" id="tau" autocomplete="off" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
@@ -129,9 +112,8 @@
       <p class="hint tip" id="h_layers" data-i18n-html="h.layers" hidden></p>
       <div class="checkrow"><label class="check"><input type="checkbox" id="cover_on" autocomplete="off" data-p="cover_on"> <span data-i18n="lab.coverOn">Hide colors without light</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_cover" data-i18n-aria="explain:lab.coverOn" aria-label="Explanation: Hide colors without light">?</button></div>
       <p class="hint tip" id="h_cover" data-i18n="h.cover" hidden>Adds an extra layer of the carrier filament between the color zone and the viewer, so the colors do not show through without light. Backlit, colors and brightness range stay the same. The whole image gets darker, though, because the light has to pass through more material; how much is shown below the preview. You make up for that with a brighter lamp. How thick the layer has to be depends on the filament and has not been checked on a print. It sits on the side facing the viewer: normally the relief side, with “Mirror” the smooth underside.</p>
-      <div class="checkrow"><label class="check"><input type="checkbox" id="skin_on" autocomplete="off" data-p="skin_on"> <span data-i18n="lab.skinOn">Skin tones as fine lines (experimental)</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_skin" data-i18n-aria="explain:lab.skinOn" aria-label="Explanation: Skin tones as fine lines (experimental)">?</button></div>
+      <div class="row"><span class="lab"><label for="skin_lvl" data-i18n="lab.skinOn">Skin tones as fine lines (experimental)</label><button type="button" class="q" aria-expanded="false" aria-controls="h_skin" data-i18n-aria="explain:lab.skinOn" aria-label="Explanation: Skin tones as fine lines (experimental)">?</button></span><select id="skin_lvl" autocomplete="off" data-p="skin_lvl"><option value="0" data-i18n="skin.lvl0">0 – off</option><option value="1">1</option><option value="2">2</option><option value="3" data-i18n="skin.lvl3">3 – as calculated</option><option value="4">4</option><option value="5">5</option></select></div>
       <p class="hint tip" id="h_skin" data-i18n="h.skin" hidden>For portraits. Skin lies between “no color” and one layer of magenta and yellow, which is already a strong red. With this option every second or every fourth line of the face is printed in that red and the lines in between stay white, so from a normal viewing distance they blend into a skin tone. Up close the lines are visible, each as wide as the nozzle. Calculated only: no print has confirmed this yet, so try a small portrait first.</p>
-      <p class="hint"><button type="button" class="link" id="skinTest" data-i18n="skin.test">Load the portrait test card</button> <span data-i18n="skin.testHint">Skin, lip and hair tones: left as usual, right as fine lines. Print it small (about 60 mm wide) before a whole portrait.</span></p>
       <div class="row pro-only"><span class="lab"><label for="cover" data-i18n="lab.cover">Cover layer</label></span><input type="number" id="cover" autocomplete="off" data-p="cover" min="0.2" max="2" step="0.1"><span class="unit">mm</span></div>
       <div class="pro-only">
       <div class="row"><span class="lab"><label for="layer" data-i18n="lab.layer">Layer height</label></span><input type="number" id="layer" autocomplete="off" data-p="layer" min="0.08" max="0.3" step="0.01"><span class="unit">mm</span></div>
@@ -155,6 +137,60 @@
       <div id="optAlt"></div>
       <input type="number" class="hidden" id="auto_zone" autocomplete="off" data-p="auto_zone" min="0" max="10" step="1" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="auto_range" autocomplete="off" data-p="auto_range" min="0" max="6" step="any" aria-hidden="true" tabindex="-1">
     </section>
+    <section class="caltab">
+      <h2 data-i18n="cal.fil">Filaments in use</h2>
+      <div class="lab stacked"><label for="calKit" data-i18n="lab.kit">Filament set</label></div>
+      <select id="calKit" autocomplete="off"></select>
+      <div id="calFils"></div>
+      <p class="hint" data-i18n="cal.pick">Open the test you need. The usual order is 1, 2, 3.</p>
+      <p class="hint"><span data-i18n="cal.fil.hint">All test prints on this tab use these filaments.</span> <button type="button" class="link" id="calFilEdit" data-i18n="cal.fil.edit">Change single filaments</button></p>
+    </section>
+    <section class="caltab">
+      <details class="calbox" name="calbox" id="cal_card">
+      <summary><h2 data-i18n="cal.card">1 · Measure the colors</h2><span class="sub" data-i18n="cal.card.sub">Color card. When the preview and the print do not match, or for a new filament set.</span></summary>
+        <p class="hint" data-i18n="card.intro">A small test print shows how your filaments really mix. You print a card, lay it on the screen and take a photo of it. After that the preview uses your filaments as they are. The card is always the same print, whatever was measured before, and a new measurement replaces the old one of that filament.</p>
+        <button id="cardOpen" class="wide" type="button" data-i18n="card.open">Calibrate colors with a test print</button>
+        <p id="cardState" class="hint" role="status"></p>
+        <div id="cardVals" class="hint"></div>
+        <button id="cardClear" class="wide" type="button" data-i18n="card.clear" hidden>Remove calibration</button>
+      </details>
+    </section>
+    <section class="caltab">
+      <details class="calbox" name="calbox" id="cal_plate">
+      <summary><h2 data-i18n="cal.plate">2 · Check the filament set</h2><span class="sub" data-i18n="cal.plate.sub">Test plate. Small photos in one print show what the set is good for.</span></summary>
+      <p class="hint"><span data-i18n="plate.intro">Several small test photos in one print, to see what a filament set is good for. Every photo is optimized on its own; all of them go into one 3MF.</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_plate" data-i18n-aria="explain:plate.head" aria-label="Explanation: Test plate">?</button></p>
+      <p class="hint tip" id="h_plate" data-i18n="h.plate" hidden></p>
+      <div class="row"><span class="lab"><label for="plateN" data-i18n="plate.n">Plate</label></span><select id="plateN" autocomplete="off"><option value="3" data-i18n="plate.n3">3 × 3 (9 photos)</option><option value="2" data-i18n="plate.n2">2 × 2 (4 photos)</option></select></div>
+      <div class="row"><span class="lab"><label for="plateSize" data-i18n="plate.size">Photo size</label></span><input type="number" id="plateSize" autocomplete="off" min="30" max="150" step="1" value="66"><span class="unit">mm</span></div>
+      <div id="plateList"></div>
+      <p class="hint" id="plateInfo"></p>
+      <button id="plateRun" class="wide" type="button" data-i18n="plate.run">Create test plate</button>
+      <button id="plateExport" class="wide" type="button" data-i18n="plate.export" disabled>Download test plate (3MF)</button>
+      <p id="plateMsg" class="hint" role="status"></p>
+      </details>
+    </section>
+    <section class="caltab">
+      <details class="calbox" name="calbox" id="cal_skin">
+      <summary><h2 data-i18n="cal.skin">3 · Tune skin tones</h2><span class="sub" data-i18n="cal.skin.sub">Portrait test card. When faces on the test plate come out pale or red.</span></summary>
+      <p class="hint" data-i18n="skin.testHint"></p>
+      <button type="button" class="wide" id="skinTest" data-i18n="skin.test">Load the portrait test card</button>
+      <div class="row"><span class="lab"><label for="skinLvlCal" data-i18n="skin.read">Level read off the card</label></span><select id="skinLvlCal" autocomplete="off"><option value="0" data-i18n="skin.lvl0">0 – off</option><option value="1">1</option><option value="2">2</option><option value="3" data-i18n="skin.lvl3">3 – as calculated</option><option value="4">4</option><option value="5">5</option></select></div>
+      <button type="button" class="wide" id="skinExport" data-i18n="skin.export" disabled>Download the card as 3MF</button>
+      <p class="hint" data-i18n="skin.readHint"></p>
+      </details>
+    </section>
+    <section class="caltab">
+      <details class="calbox" name="calbox" id="cal_td">
+      <summary><h2 data-i18n="cal.td">Extra · Measure a TD value</h2><span class="sub" data-i18n="cal.td.sub">TD stairs. Only for a filament whose TD value you do not know.</span></summary>
+        <div class="lab stacked"><strong data-i18n="td.print">Print TD stairs</strong><button type="button" class="q" aria-expanded="false" aria-controls="h_td" data-i18n-aria="explain:td.name" aria-label="Explanation: TD stairs">?</button></div>
+        <p class="hint tip" id="h_td" data-i18n="h.td" hidden>A stepped plate for reading off the TD value: every step is as thick as the number printed on it (in mm). Print it in the filament you want to measure and light it from behind. The thinnest step that lets no more light through is the TD value. Because of the first layer, 0.2 mm is the thinnest step and 10 mm the thickest.</p>
+        <div class="row3"><label><span data-i18n="td.from">From</span><input type="number" id="td_from" autocomplete="off" data-p="td_from" min="0.2" max="10" step="0.1" data-i18n-aria="td.from.aria" aria-label="TD stairs from, mm"></label><label><span data-i18n="td.to">To</span><input type="number" id="td_to" autocomplete="off" data-p="td_to" min="0.2" max="10" step="0.1" data-i18n-aria="td.to.aria" aria-label="TD stairs to, mm"></label><label><span data-i18n="td.step">Step</span><input type="number" id="td_step" autocomplete="off" data-p="td_step" min="0.1" max="5" step="0.1" data-i18n-aria="td.step.aria" aria-label="TD stairs step size, mm"></label></div>
+        <p class="hint" id="tdInfo"></p>
+        <button id="exportCal" class="wide" type="button" data-i18n="td.download">Download TD stairs (3MF)</button>
+        <p class="hint" data-i18n-html="td.printline"><strong>Print:</strong> layer height 0.1 mm, first layer 0.2 mm, 100% infill.</p>
+        <p id="tdMsg" class="hint" role="status"></p>
+      </details>
+    </section>
     <section id="exportBox">
       <h2><span class="step"></span> <span data-i18n="sec.export">Export</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_export" data-i18n-aria="explain:sec.export" aria-label="Explanation: Export">?</button></h2>
       <p class="hint tip" id="h_export" data-i18n="h.export" hidden>The 3MF loads in OrcaSlicer as one object with one part per filament. The parts are already assigned to the filament slots chosen under “Filaments”. After the export a window lists everything to set in the slicer; you can save it as a text file.</p>
@@ -162,7 +198,7 @@
       <button id="exportZip" class="wide pro-only" type="button" data-i18n="exp.zip">Separate STL files (.zip)</button>
       <p id="exportMsg" class="hint" role="status"></p>
     </section>
-    <div class="panelfoot"><button id="reset" class="link" type="button" data-i18n="reset.all">Reset settings</button></div>
+    <div class="panelfoot"><button id="setSave" class="link" type="button" data-i18n="set.save">Save settings</button><button id="setLoad" class="link" type="button" data-i18n="set.load">Load settings</button><button id="reset" class="link" type="button" data-i18n="reset.all">Reset settings</button><input type="file" id="setFileIn" class="hidden" accept=".json,application/json" aria-hidden="true" tabindex="-1"><p id="setMsg" class="hint" role="status"></p></div>
   </aside>
 
   <div id="stage">
@@ -187,6 +223,7 @@
         <p data-i18n="empty.why">The preview shows what your filaments can do by the calculation, not the photo itself. White filament always lets some light through, so black becomes dark gray, and a few thin color layers tint the light less strongly than a screen does. Gray or black as an additional key filament gives deeper darks; the goal “As color-accurate as possible” allows a thicker print with more contrast.</p>
       </div>
     </div>
+    <div id="plateView" hidden><p class="hint" id="plateViewNote"></p><canvas id="plateCanvas" role="img" data-i18n-aria="plate.view.aria" aria-label="Preview of the test plate"></canvas><button type="button" class="link" id="plateViewClose" data-i18n="plate.view.close">Back to the single image</button></div>
     <div id="views" role="group" data-i18n-aria="views.aria" aria-label="View">
       <button type="button" data-view="sim" class="on" aria-pressed="true" data-i18n="view.sim">Preview (backlit)</button>
       <button type="button" data-view="far" aria-pressed="false" data-i18n="view.far">From a distance</button>
@@ -261,14 +298,14 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=2026-12-07d"></script>
-<script src="js/i18n.js?v=2026-12-07d"></script>
-<script src="js/color.js?v=2026-12-07d"></script>
-<script src="js/solver.js?v=2026-12-07d"></script>
-<script src="js/mesh.js?v=2026-12-07d"></script>
-<script src="js/zip.js?v=2026-12-07d"></script>
-<script src="js/threemf.js?v=2026-12-07d"></script>
-<script src="js/calib.js?v=2026-12-07d"></script>
-<script src="js/app.js?v=2026-12-07d"></script>
+<script src="data/filaments.js?v=2026-12-07v"></script>
+<script src="js/i18n.js?v=2026-12-07v"></script>
+<script src="js/color.js?v=2026-12-07v"></script>
+<script src="js/solver.js?v=2026-12-07v"></script>
+<script src="js/mesh.js?v=2026-12-07v"></script>
+<script src="js/zip.js?v=2026-12-07v"></script>
+<script src="js/threemf.js?v=2026-12-07v"></script>
+<script src="js/calib.js?v=2026-12-07v"></script>
+<script src="js/app.js?v=2026-12-07v"></script>
 </body>
 </html>

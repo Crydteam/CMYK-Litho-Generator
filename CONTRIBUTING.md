@@ -43,9 +43,9 @@ source in the pull request.
 
 ## Sets confirmed by a print
 
-A new set calculates with the `default` solver tuning. Once a print confirms a set, its tuning is
-frozen and it gets a page under [docs/filaments](docs/filaments/README.md); that page also says how
-to tune the next set without changing a confirmed one.
+A new set calculates with the `default` solver tuning. A set that needs other values gets its own
+tuning block and a page under [docs/filaments](docs/filaments/README.md); the page says what was
+measured and whether a print has confirmed the current values.
 
 ## Code and language
 

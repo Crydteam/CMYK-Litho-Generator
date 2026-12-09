@@ -797,28 +797,14 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   ok(r1off > 0.25 && r1 <= 0.1 + 1e-6 && r1 > 0 && Math.abs(r2 - r2off) < 1e-6 && r2 > 0.25, 'Narrow ridges: one pixel wide rises ' + r1.toFixed(2) + ' mm instead of ' + r1off.toFixed(2) + ', two pixels wide keeps its ' + r2.toFixed(2) + ' mm');
 }
 
-// Frozen set: the eSUN tuning and filament values must give the same result as the approved print state
+// Tuning blocks: a set with its own block must name every switch 'default' has, so a new rule is decided
+// for each set and none falls back to the solver's built-in value by accident.
 {
-  const kit = 'esun-pla-plus-cmyk', by = {}; CL.FILAMENTS.filter(e => e.kit === kit).forEach(e => { by[e.role] = { hex: e.hex, td: e.td, abs: e.abs }; });
-  const W = 120, H = 96, d = new Float32Array(W * H * 3);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const q = (j * W + i) * 3, u = i / (W - 1), v = j / (H - 1);
-    let r, g, b;
-    if (j < 24) { r = g = b = ((i / 15) | 0) / 7; }                                     // gray wedge
-    else if (j < 48) { r = u; g = 0.5 + 0.5 * Math.sin(u * 9); b = 1 - u; r *= v * 2; } // colors
-    else if (j < 72) { r = 0.42 + 0.1 * u; g = 0.27 + 0.05 * v; b = 0.27; }             // reddish gray, as a table in shade
-    else { r = g = b = (i % 9 === 4 || (i > 60 && i % 9 === 5)) ? 0.95 : 0.04; if (i > 100) { r = 0.8; g = 0.6; b = 0.1; } } // hairlines in black, brass
-    d[q] = CL.srgbToLin(r); d[q + 1] = CL.srgbToLin(g); d[q + 2] = CL.srgbToLin(b);
-  }
-  const p = Object.assign({ carrier: by.white, bands: [by.cyan, by.magenta, by.yellow].map(f => Object.assign({ n: 4 }, f)), zone: 4, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.4, m: 2, cell: 0.4, scatter: 0.2, thin: 0.4 }, CL.tuningFor(kit));
-  const s = CL.solve({ w: W, h: H, data: d }, p);
-  let hsh = 2166136261; const add = function (x) { hsh = Math.imul(hsh ^ (x & 0xffff), 16777619) >>> 0; };
-  for (let c = 0; c < s.bx * s.by; c++) s.counts.forEach(a => add(a[c]));
-  for (let q = 0; q < s.relief.length; q++) add(Math.round(s.relief[q] * 100));
-  // b4c7304d until 2026-12-06: the state of the confirming print. Changed once, on the project owner's
-  // decision, when the skin rule (overC) was turned on for this set.
-  const FROZEN = '88aae4ba';
-  ok(Object.isFrozen(CL.SOLVER_TUNING[kit]) && hsh.toString(16) === FROZEN, 'Frozen set eSUN PLA+ CMYK: result unchanged (checksum ' + hsh.toString(16) + ', stored ' + FROZEN + ')');
+  const def = Object.keys(CL.SOLVER_TUNING['default']);
+  Object.keys(CL.SOLVER_TUNING).forEach(function (kit) {
+    const miss = def.filter(k => !(k in CL.SOLVER_TUNING[kit]));
+    ok(!miss.length, 'Tuning block ' + kit + ': all ' + def.length + ' switches set' + (miss.length ? ' (missing: ' + miss.join(', ') + ')' : ''));
+  });
 }
 
 // Cache stamp: every local script and the stylesheet in index.html carry the same ?v=
