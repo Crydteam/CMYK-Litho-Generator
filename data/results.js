@@ -6,7 +6,7 @@
     'esun-pla-plus-cmyk': [],
     'sunlu-pla-plus-cmyk': [],
     'snapmaker-snapspeed-pla-cmyk': [],
-    'bavaria-pla-cmyk-lithophane': [],
+    'bavaria-pla-cmyk-lithophane': ["calibration-card-2026-12-10.jpg"],
     'bambu-pla-basic-cmyk': [],
     'bambu-pla-palette': [],
     'extrudr-pla-litho': [],

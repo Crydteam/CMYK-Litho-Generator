@@ -22,8 +22,7 @@ and the color code, not a measurement.
 
 ### The colors are weak, so the set needs more color layers
 
-One layer of this magenta still lets 41 % of the green through; the magenta of eSUN, SUNLU and
-Snapmaker lets through 12 to 15 %. One layer of cyan removes only a third of the red. Each layer is
+One layer of this magenta still lets 41 % of the green through. One layer of cyan removes only a third of the red. Each layer is
 a small step, so the set gets its colors from many layers.
 
 Calculated on one family photo (0.1 mm layers, relief range 1.2 and 1.6 mm):
@@ -37,8 +36,6 @@ Calculated on one family photo (0.1 mm layers, relief range 1.2 and 1.6 mm):
 
 Use at least 5 color layers (the starting value of the tool). Below that the dark tones are missing
 and the picture stays flat. 7 layers gain nothing more on this photo and cost 6 more filament changes.
-
-For comparison, the SUNLU set on the same photo: color error 0.057, 19 % pale skin missed.
 
 ### Skin tones
 
