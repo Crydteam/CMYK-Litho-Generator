@@ -144,9 +144,13 @@
 
     // Extrudr PLA litho colors. TD values provided by the project owner; colors from a filament
     // database listing.
-    { id: 'extrudr-pla-lithowhite', brand: 'Extrudr', name: 'PLA Lithowhite', role: 'white', hex: '#f4f4f4', td: 6.4, note: 'PLA', kit: 'extrudr-pla-litho' },
-    { id: 'extrudr-pla-lithocyan', brand: 'Extrudr', name: 'PLA Lithocyan', role: 'cyan', hex: '#77b5fe', td: 1.8, note: 'PLA', kit: 'extrudr-pla-litho' },
-    { id: 'extrudr-pla-lithomagenta', brand: 'Extrudr', name: 'PLA Lithomagenta', role: 'magenta', hex: '#c51975', td: 4.2, note: 'PLA', kit: 'extrudr-pla-litho' },
-    { id: 'extrudr-pla-lithoyellow', brand: 'Extrudr', name: 'PLA Lithoyellow', role: 'yellow', hex: '#b19245', td: 7.5, note: 'PLA', kit: 'extrudr-pla-litho' },
+    // abs: from the project owner's reading of the old color card with 10 fields (2026-12), taken from the
+    // whole percent the page showed (white 70/66/70 % per mm; per 0.1 mm layer cyan 56/63/81, magenta
+    // 85/38/60, yellow 100/100/83 %). Coarse: 100 % is entered as 99.5 %. Not confirmed by a print, and not
+    // yet read from the color card with 30 fields.
+    { id: 'extrudr-pla-lithowhite', brand: 'Extrudr', name: 'PLA Lithowhite', role: 'white', hex: '#f4f4f4', td: 6.4, abs: [0.36, 0.42, 0.36], note: 'PLA; abs from the owner’s color card, coarse', kit: 'extrudr-pla-litho' },
+    { id: 'extrudr-pla-lithocyan', brand: 'Extrudr', name: 'PLA Lithocyan', role: 'cyan', hex: '#77b5fe', td: 1.8, abs: [5.8, 4.62, 2.11], note: 'PLA; abs from the owner’s color card, coarse', kit: 'extrudr-pla-litho' },
+    { id: 'extrudr-pla-lithomagenta', brand: 'Extrudr', name: 'PLA Lithomagenta', role: 'magenta', hex: '#c51975', td: 4.2, abs: [1.63, 9.68, 5.11], note: 'PLA; abs from the owner’s color card, coarse', kit: 'extrudr-pla-litho' },
+    { id: 'extrudr-pla-lithoyellow', brand: 'Extrudr', name: 'PLA Lithoyellow', role: 'yellow', hex: '#b19245', td: 7.5, abs: [0.05, 0.05, 1.86], note: 'PLA; abs from the owner’s color card, coarse', kit: 'extrudr-pla-litho' },
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

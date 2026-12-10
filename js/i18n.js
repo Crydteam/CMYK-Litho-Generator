@@ -180,6 +180,7 @@
     'res.cal': ['Calibration', 'Kalibrierung'],
     'res.more': ['More photos', 'Weitere Fotos'],
     'res.note.bavaria-pla-cmyk-lithophane': ['Measured with the color card on 2026-12-10 (two raw photos, 0.1 mm layers, 0.4 mm nozzle), not yet confirmed by a print. The colors are mild: by the calculation the set needs at least 3 color layers.', 'Gemessen mit der Farbkarte am 10.12.2026 (zwei RAW-Fotos, 0,1-mm-Schichten, 0,4-mm-Düse), noch nicht durch einen Druck bestätigt. Die Farben sind mild: Laut Rechnung braucht das Set mindestens 3 Farbschichten.'],
+    'res.note.extrudr-pla-litho': ['Measured with the old color card with 10 fields and taken over in whole percent, so the values are coarse. Not yet confirmed by a print.', 'Gemessen mit der alten Farbkarte mit 10 Feldern und in ganzen Prozent übernommen, die Werte sind deshalb grob. Noch nicht durch einen Druck bestätigt.'],
     'res.measured': ['measured', 'gemessen'],
     'tab.cal': ['Calibration', 'Kalibrierung'],
     'cal.card': ['1 · Measure the colors', '1 · Farben messen'],
