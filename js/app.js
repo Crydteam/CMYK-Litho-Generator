@@ -2553,6 +2553,8 @@
     const size = Math.max(30, Math.min(150, parseFloat($('plateSize').value) || 66));
     if (!ids.length) { msg.textContent = t('plate.none'); return; }
     const run = plateRunning = { cancel: false }, keep = read();
+    // the plate has its own goal (color-accurate unless chosen otherwise); the goal of the first tab comes back with the next image
+    apply({ goal: $('plateGoal').value });
     plateResult = null; $('plateExport').disabled = true; plateView(false);
     btn.textContent = t('plate.cancel');
     try {
@@ -2638,7 +2640,7 @@
       btn.textContent = t('plate.run');
       // The last photo stays loaded as it was optimized, so the result on screen and the button "Optimize"
       // stay true. The size the user had set comes back with the next image they load (see setFile).
-      if (!plateKeep) plateKeep = { lock: keep.lock, width: keep.width, height: keep.height };
+      if (!plateKeep) plateKeep = { lock: keep.lock, width: keep.width, height: keep.height, goal: keep.goal };
       optButton();
     }
   }
