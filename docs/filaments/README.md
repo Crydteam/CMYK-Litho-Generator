@@ -19,7 +19,7 @@ row rests on a print.
 ## Where a set shows up in the tool
 
 - In the list "Filament set" on the first tab and on the "Calibration" tab.
-- On the "Filament sets" tab: what the set suits (texts `res.good.<set>` and `res.bad.<set>` in
+- On the "Which filament?" tab: what the set suits (texts `res.good.<set>` and `res.bad.<set>` in
   `js/i18n.js`), its values, and the photos of test prints in `img/results/<set>/`
   (see [img/results/README.md](../../img/results/README.md); run `node tools/make-results.js` after
   adding photos).

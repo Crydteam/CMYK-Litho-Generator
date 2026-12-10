@@ -2813,7 +2813,9 @@
     out.innerHTML = fit.length ? fit.map(function (f, i) {
       return '<div class="helpkit' + (i ? '' : ' first') + '"><small>' + esc(t(i ? 'help.also' : 'help.pick')) + '</small><b>' + esc(CL.FILAMENT_KITS[f.kit]) + '</b><ul>' +
         f.lines.map(function (l) { return '<li class="' + (l.good ? 'good' : 'bad') + '">' + esc(l.text) + '</li>'; }).join('') + '</ul>' +
-        '<button type="button" class="link" data-kit="' + esc(f.kit) + '">' + esc(t('help.show')) + '</button></div>';
+        '<button type="button" class="link" data-kit="' + esc(f.kit) + '">' + esc(t('help.show')) + '</button>' +
+        // the shop link of the set, marked as what it is; it has no part in which set is suggested
+        ((CL.FILAMENT_LINKS || {})[f.kit] ? '<p class="helpbuy"><a href="' + esc(CL.FILAMENT_LINKS[f.kit]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</div>';
     }).join('') : '<p class="resnone">' + esc(t('help.nomatch')) + '</p>';
   }
   ['helpWhat', 'helpWish'].forEach(function (id) { $(id).addEventListener('change', resHelp); });

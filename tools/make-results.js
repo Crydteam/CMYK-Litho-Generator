@@ -1,5 +1,5 @@
 /* LithoChroma – lists the photos of test prints (img/results/<set>/) in data/results.js.
- * The "Filament sets" tab shows what that file names; a web page cannot look into a folder by itself.
+ * The "Which filament?" tab shows what that file names; a web page cannot look into a folder by itself.
  * Every filament set of data/filaments.js gets its folder. Put photos in and run:  node tools/make-results.js
  * File names (jpg, png, webp): a test photo's name for its print (portrait-light, portrait-dark, family, lake,
  * sunset, kingfisher, city-night, macaws, pets), plate… for the whole plate, calibration… or kalibrierung…
