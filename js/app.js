@@ -2258,7 +2258,7 @@
         return has(key) ? '<div class="resuse ' + cls + '"><h3>' + esc(t(head)) + '</h3><ul>' + t(key).split('|').map(function (x) { return '<li>' + esc(x.trim()) + '</li>'; }).join('') + '</ul></div>' : '';
       };
       const use = list('res.good.' + k, 'good', 'res.good') + list('res.bad.' + k, 'bad', 'res.bad');
-      return '<article id="res_' + esc(k) + '"><header><h2>' + esc(CL.FILAMENT_KITS[k]) + '</h2>' + (has('res.status.' + k) ? '<p class="resstatus">' + esc(t('res.status.' + k)) + '</p>' : '') + '</header>' +
+      return '<article id="res_' + esc(k) + '"><header><h2>' + esc(CL.FILAMENT_KITS[k]) + '</h2>' + '</header>' +
         '<div class="rescols"><div>' + (use || '<p class="resnone">' + esc(t('res.nouse')) + '</p>') + '</div><div>' + table + '</div></div>' +
         (n ? block(k, t('res.photos'), s.photos, false, function (p) { return t('plate.img.' + p.id); }) + block(k, t('res.plate'), s.plate, true, plain) +
           block(k, t('res.cal'), s.cal, true, plain) + block(k, t('res.more'), s.more, false, plain) : '<p class="resnone">' + esc(t('res.none')) + '</p>') + '</article>';
