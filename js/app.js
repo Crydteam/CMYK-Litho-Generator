@@ -2562,7 +2562,7 @@
       let imgs = {};
       const anyOwn = ids.some(function (id) { return plateOwn[id]; });
       if (ids.some(function (id) { return !plateOwn[id]; })) try { imgs = await plateImages(); } catch (e) { msg.textContent = t('plate.loadfail'); return; }
-      const bySlot = {}, items = [], shots = [], rows = Math.ceil(ids.length / n); // rows in use; the first photo sits top left
+      const bySlot = {}, tiles = [], items = [], shots = [], rows = Math.ceil(ids.length / n); // rows in use; the first photo sits top left
       let wMm = 0, hMm = 0, hz = 0, hLayer = 0, zTop = 0, base = 0, first = 0, tris = 0;
       for (let i = 0; i < ids.length && !run.cancel; i++) {
         const id = ids[i], name = plateName(id), own = plateOwn[id];
@@ -2584,12 +2584,14 @@
         // the field: the photo itself on a plate of test photos (as before), the square of the photo size once a photo of the user's own is on it
         const fw = anyOwn ? size : tw, fh = anyOwn ? size : th;
         const dx = col * (fw + PLATE_GAP) + (fw - tw) / 2, dy = (rows - 1 - row) * (fh + PLATE_GAP) + (fh - th) / 2;
+        // every photo is an object of its own in the file, so the slicer can leave one out or cancel it during the print
+        const tile = { name: (i + 1) + ' ' + name, zFlat: state.zFlat, parts: [] }; tiles.push(tile);
         parts().forEach(function (p) {
           const a = p.tris;
           if (!a.length) return;
           for (let q = 0; q < a.length; q += 3) { a[q] += dx; a[q + 1] += dy; }
-          const e = bySlot[p.fil.slot] || (bySlot[p.fil.slot] = { fil: p.fil, chunks: [], len: 0 });
-          e.chunks.push(a); e.len += a.length; tris += a.length / 9;
+          if (!bySlot[p.fil.slot]) bySlot[p.fil.slot] = { fil: p.fil };
+          tile.parts.push({ fil: p.fil, tris: a }); tris += a.length / 9;
         });
         CL.check3mf(tris); // too large already: say so now, not after the remaining photos
         // the backlit preview of this photo, for the overview of the whole plate
@@ -2607,14 +2609,10 @@
       msg.textContent = t('exp.mesh');
       await new Promise(function (r) { setTimeout(r, 30); });
       const list = Object.keys(bySlot).map(function (k) { return bySlot[k]; }).sort(function (a, b) { return a.fil.slot - b.fil.slot; });
-      const pl = list.map(function (e) {
-        const all = new Float32Array(e.len); let o = 0;
-        e.chunks.forEach(function (c) { all.set(c, o); o += c.length; });
-        e.chunks = null;
-        return { name: e.fil.name, hex: e.fil.hex, tris: all, slot: e.fil.slot };
-      });
+      const pl = [];
+      tiles.forEach(function (tl, ti) { tl.parts.forEach(function (p) { pl.push({ name: p.fil.name, hex: p.fil.hex, tris: p.tris, slot: p.fil.slot, group: ti, groupName: tl.name }); }); });
       const stem = 'lithochroma_' + (anyOwn ? 'plate_' : 'testplate_') + n + 'x' + n;
-      const fine = hz < hLayer ? CL.ranges3mf([{ min: base, max: zTop, layer: hz }]) : null;
+      const fine = hz < hLayer ? CL.ranges3mf(tiles.map(function (tl) { return [{ min: base, max: tl.zFlat, layer: hz }]; })) : null;
       const settings = Object.assign({ layer_height: Math.round(hLayer * 1000) / 1000 }, SLICER_PRESET);
       // overview: all photos side by side as they will lie on the plate
       let tile = 0;

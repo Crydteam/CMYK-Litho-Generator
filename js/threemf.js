@@ -27,16 +27,38 @@
    * never joined: a piece is at most 4096 lines (about 0.3 MB), and the mesh of a part is indexed when its
    * turn comes and dropped after it.
    */
+  /**
+   * The objects of the file: one for all parts, or one per `group` when parts carry one (p.group = running
+   * number from 0, p.groupName = its name). Each object is its own item on the plate, so a slicer can
+   * leave one out or cancel it during the print.
+   */
+  function groupsOf(parts, title) {
+    const grouped = parts.some(function (p) { return p.group !== undefined; }), at = {}, out = [];
+    parts.forEach(function (p, pi) {
+      const k = grouped ? String(p.group) : '0';
+      if (!at[k]) { at[k] = { name: (grouped && p.groupName) || title || 'LithoChroma', idx: [] }; out.push(at[k]); }
+      at[k].idx.push(pi);
+    });
+    return out;
+  }
+
   CL.model3mfChunks = function* (parts, title) {
     let all = 0;
     parts.forEach(function (p) { all += p.tris.length / 9; });
     CL.check3mf(all);
-    const asm = parts.length + 2; // object ID of the assembly
+    const asm = parts.length + 2; // object ID of the (first) assembly
+    const groups = groupsOf(parts, title), mats = [], matOf = {};
+    // one material per part; with several objects the same filament is listed once
+    const pindex = parts.map(function (p, pi) {
+      const k = groups.length > 1 ? p.name + '|' + p.hex : String(pi);
+      if (matOf[k] === undefined) { matOf[k] = mats.length; mats.push(p); }
+      return matOf[k];
+    });
     let head = '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n' +
       // CL.VERSION: the version of the page that writes the file (set in js/app.js), so a file sent in says what made it
       '<metadata name="Application">LithoChroma' + (CL.VERSION ? ' ' + esc(CL.VERSION) : '') + '</metadata>\n<resources>\n<basematerials id="1">\n';
-    parts.forEach(function (p) {
+    mats.forEach(function (p) {
       head += '<base name="' + esc(p.name) + '" displaycolor="' + esc(String(p.hex).toUpperCase()) + 'FF"/>\n';
     });
     yield head + '</basematerials>\n';
@@ -44,7 +66,7 @@
       const p = parts[pi];
       // Indexed and free of edges with more than two faces (see CL.indexMesh)
       const mesh = CL.indexMesh(p.tris), pos = mesh.pos, tri = mesh.tri;
-      yield '<object id="' + (pi + 2) + '" type="model" name="' + esc(p.name) + '" pid="1" pindex="' + pi + '">\n<mesh>\n<vertices>\n';
+      yield '<object id="' + (pi + 2) + '" type="model" name="' + esc(p.name) + '" pid="1" pindex="' + pindex[pi] + '">\n<mesh>\n<vertices>\n';
       // sep: the line break between two pieces belongs to the later one
       let chunk = [], sep = '';
       for (let i = 0; i < pos.length; i += 3) {
@@ -59,9 +81,15 @@
       }
       yield sep + chunk.join('\n') + '\n</triangles>\n</mesh>\n</object>\n';
     }
-    let tail = '<object id="' + asm + '" type="model" name="' + esc(title || 'LithoChroma') + '">\n<components>\n';
-    parts.forEach(function (p, pi) { tail += '<component objectid="' + (pi + 2) + '"/>\n'; });
-    yield tail + '</components>\n</object>\n</resources>\n<build>\n<item objectid="' + asm + '"/>\n</build>\n</model>\n';
+    let tail = '';
+    groups.forEach(function (gr, gi) {
+      tail += '<object id="' + (asm + gi) + '" type="model" name="' + esc(gr.name) + '">\n<components>\n';
+      gr.idx.forEach(function (pi) { tail += '<component objectid="' + (pi + 2) + '"/>\n'; });
+      tail += '</components>\n</object>\n';
+    });
+    tail += '</resources>\n<build>\n';
+    groups.forEach(function (gr, gi) { tail += '<item objectid="' + (asm + gi) + '"/>\n'; });
+    yield tail + '</build>\n</model>\n';
   };
 
   /** The same model as one string. Only for small models (tests, tools); an export uses the pieces. */
@@ -76,30 +104,39 @@
   // height is a global setting in these slicers and cannot be carried this way.
   // A part may carry its own slot number (p.slot); without one the parts are numbered in order.
   CL.config3mf = function (parts, title, settings) {
-    const out = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n  <object id="' + (parts.length + 2) + '">\n',
-      '    <metadata key="name" value="' + esc(title || 'LithoChroma') + '"/>\n    <metadata key="extruder" value="1"/>\n'];
-    Object.keys(settings || {}).forEach(function (k) {
-      out.push('    <metadata key="' + esc(k) + '" value="' + esc(settings[k]) + '"/>\n');
+    const out = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n'];
+    groupsOf(parts, title).forEach(function (gr, gi) {
+      out.push('  <object id="' + (parts.length + 2 + gi) + '">\n',
+        '    <metadata key="name" value="' + esc(gr.name) + '"/>\n    <metadata key="extruder" value="1"/>\n');
+      Object.keys(settings || {}).forEach(function (k) {
+        out.push('    <metadata key="' + esc(k) + '" value="' + esc(settings[k]) + '"/>\n');
+      });
+      gr.idx.forEach(function (pi) {
+        const p = parts[pi];
+        out.push('    <part id="' + (pi + 2) + '" subtype="normal_part">\n      <metadata key="name" value="' + esc(p.name) + '"/>\n',
+          '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n      <metadata key="extruder" value="' + (p.slot || pi + 1) + '"/>\n    </part>\n');
+      });
+      out.push('  </object>\n');
     });
-    parts.forEach(function (p, pi) {
-      out.push('    <part id="' + (pi + 2) + '" subtype="normal_part">\n      <metadata key="name" value="' + esc(p.name) + '"/>\n',
-        '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n      <metadata key="extruder" value="' + (p.slot || pi + 1) + '"/>\n    </part>\n');
-    });
-    out.push('  </object>\n</config>\n');
+    out.push('</config>\n');
     return out.join('');
   };
 
   /**
    * Height ranges with their own layer height for OrcaSlicer / Bambu Studio (Metadata/layer_config_ranges.xml).
-   * ranges: [{ min, max, layer }] in mm. The id is the running number of the object in the project (always 1 here),
-   * not the object ID from the model. extruder 0 = leave the filament of the parts unchanged.
+   * ranges: [{ min, max, layer }] in mm, or one such list per object of the file. The id is the running number of
+   * the object in the project (1 for a single object), not the object ID from the model. extruder 0 = leave the filament of the parts unchanged.
    */
   CL.ranges3mf = function (ranges) {
-    const out = ['<?xml version="1.0" encoding="utf-8"?>\n<objects>\n <object id="1">\n'];
-    ranges.forEach(function (r) {
-      out.push('  <range min_z="' + num(r.min) + '" max_z="' + num(r.max) + '">\n   <option opt_key="extruder">0</option>\n   <option opt_key="layer_height">' + num(r.layer) + '</option>\n  </range>\n');
+    const out = ['<?xml version="1.0" encoding="utf-8"?>\n<objects>\n'];
+    (Array.isArray(ranges[0]) ? ranges : [ranges]).forEach(function (list, oi) {
+      out.push(' <object id="' + (oi + 1) + '">\n');
+      list.forEach(function (r) {
+        out.push('  <range min_z="' + num(r.min) + '" max_z="' + num(r.max) + '">\n   <option opt_key="extruder">0</option>\n   <option opt_key="layer_height">' + num(r.layer) + '</option>\n  </range>\n');
+      });
+      out.push(' </object>\n');
     });
-    out.push(' </object>\n</objects>\n');
+    out.push('</objects>\n');
     return out.join('');
   };
 
