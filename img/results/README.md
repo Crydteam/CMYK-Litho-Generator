@@ -1,7 +1,7 @@
 # Fotos der Testdrucke / photos of test prints
 
-Ein Ordner je Filament-Set. Der Reiter „Ergebnisse" der Seite zeigt, was hier liegt.
-One folder per filament set. The "Results" tab of the page shows what is in here.
+Ein Ordner je Filament-Set. Der Reiter „Filament-Sets" der Seite zeigt, was hier liegt.
+One folder per filament set. The "Filament sets" tab of the page shows what is in here.
 
 ## Dateinamen / file names
 

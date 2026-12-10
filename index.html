@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LithoChroma – CMYK lithophane generator</title>
-<link rel="stylesheet" href="css/style.css?v=2026-12-10n">
+<link rel="stylesheet" href="css/style.css?v=2026-12-10q">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -19,7 +19,7 @@
 
 <main>
   <aside id="panel">
-    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="make" data-i18n="tab.make">Lithophane</button><button type="button" role="tab" aria-selected="false" data-tab="cal" data-i18n="tab.cal">Calibration</button><button type="button" role="tab" aria-selected="false" data-tab="res" data-i18n="tab.res">Results</button></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="make" data-i18n="tab.make">Lithophane</button><button type="button" role="tab" aria-selected="false" data-tab="cal" data-i18n="tab.cal">Calibration</button><button type="button" role="tab" aria-selected="false" data-tab="res" data-i18n="tab.res">Filament sets</button></div>
     <label class="modebar" data-i18n-title="mode.title" title="Pro mode shows every setting">
       <span class="m-simple" data-i18n="mode.simple">Beginner</span>
       <input type="checkbox" class="switch" role="switch" autocomplete="off" data-p="pro" data-i18n-aria="mode.aria" aria-label="Pro mode">
@@ -205,7 +205,7 @@
     </section>
     <div class="panelfoot"><button id="setSave" class="link" type="button" data-i18n="set.save">Save settings</button><button id="setLoad" class="link" type="button" data-i18n="set.load">Load settings</button><button id="reset" class="link" type="button" data-i18n="reset.all">Reset settings</button><input type="file" id="setFileIn" class="hidden" accept=".json,application/json" aria-hidden="true" tabindex="-1"><p id="setMsg" class="hint" role="status"></p></div>
     <section class="restab">
-      <h2 data-i18n="res.head">Test prints by filament set</h2>
+      <h2 data-i18n="res.head">Which filament set for what?</h2>
       <p class="hint" data-i18n="res.intro"></p>
       <div id="resNav"></div>
     </section>
@@ -313,14 +313,14 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=2026-12-10n"></script>
-<script src="js/i18n.js?v=2026-12-10n"></script>
-<script src="js/color.js?v=2026-12-10n"></script>
-<script src="js/solver.js?v=2026-12-10n"></script>
-<script src="js/mesh.js?v=2026-12-10n"></script>
-<script src="js/zip.js?v=2026-12-10n"></script>
-<script src="js/threemf.js?v=2026-12-10n"></script>
-<script src="js/calib.js?v=2026-12-10n"></script>
-<script src="js/app.js?v=2026-12-10n"></script>
+<script src="data/filaments.js?v=2026-12-10q"></script>
+<script src="js/i18n.js?v=2026-12-10q"></script>
+<script src="js/color.js?v=2026-12-10q"></script>
+<script src="js/solver.js?v=2026-12-10q"></script>
+<script src="js/mesh.js?v=2026-12-10q"></script>
+<script src="js/zip.js?v=2026-12-10q"></script>
+<script src="js/threemf.js?v=2026-12-10q"></script>
+<script src="js/calib.js?v=2026-12-10q"></script>
+<script src="js/app.js?v=2026-12-10q"></script>
 </body>
 </html>
