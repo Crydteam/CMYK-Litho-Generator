@@ -834,6 +834,21 @@ ok(CL.files3mf(xml, cfg).length === 4, '3MF: package files');
   ok(slotted.includes('<part id="2" subtype="normal_part">') && (slotted.match(/key="extruder" value="(\d)"/g) || []).join() === 'key="extruder" value="1",key="extruder" value="4",key="extruder" value="1",key="extruder" value="3"', '3MF: parts carry the chosen filament slots');
 }
 // Fine color zone: height range as a separate file in the package
+// Several objects in one file (test plate): every group is an object and an item of its own
+{
+  const tri = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0]);
+  const gp = [{ name: 'W', hex: '#ffffff', tris: tri, slot: 1, group: 0, groupName: '1 A' }, { name: 'C', hex: '#0086d6', tris: tri, slot: 2, group: 0, groupName: '1 A' },
+    { name: 'W', hex: '#ffffff', tris: tri, slot: 1, group: 1, groupName: '2 B' }];
+  const gx = CL.model3mf(gp, 'plate'), gc = CL.config3mf(gp, 'plate', { layer_height: 0.1 });
+  ok((gx.match(/<base /g) || []).length === 2 && (gx.match(/<item objectid=/g) || []).length === 2 && /<item objectid="5"\/>\n<item objectid="6"\/>/.test(gx) &&
+    /<object id="5" type="model" name="1 A">\n<components>\n<component objectid="2"\/>\n<component objectid="3"\/>\n<\/components>/.test(gx) &&
+    /<object id="6" type="model" name="2 B">\n<components>\n<component objectid="4"\/>\n<\/components>/.test(gx) && /id="4" type="model" name="W" pid="1" pindex="0"/.test(gx),
+    '3MF: parts with a group become one object and one plate item per group, the same filament is one material');
+  ok((gc.match(/<object id=/g) || []).length === 2 && (gc.match(/key="layer_height"/g) || []).length === 2 && /<object id="6">\n    <metadata key="name" value="2 B"\/>[\s\S]*<part id="4"[\s\S]*key="extruder" value="1"/.test(gc),
+    '3MF settings: every object carries the print settings and its own parts with their slots');
+  const gr = CL.ranges3mf([[{ min: 0.2, max: 0.7, layer: 0.08 }], [{ min: 0.2, max: 0.9, layer: 0.08 }]]);
+  ok(/<object id="1">\n  <range min_z="0.2" max_z="0.7">/.test(gr) && /<object id="2">\n  <range min_z="0.2" max_z="0.9">/.test(gr), '3MF height ranges: one list per object');
+}
 const rng = CL.ranges3mf([{ min: 0.2, max: 0.7, layer: 0.05 }]);
 ok(rng.includes('<object id="1">') && rng.includes('<range min_z="0.2" max_z="0.7">') && rng.includes('<option opt_key="layer_height">0.05</option>'), '3MF: height range of the fine color zone');
 ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges.xml'), '3MF: height range in the package');
