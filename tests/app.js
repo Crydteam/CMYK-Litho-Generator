@@ -265,6 +265,7 @@ S.results = async function () {
   e.input('helpWhat', 'green'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   const h1 = e.$('helpOut').innerHTML;
   ok(h1.indexOf('data-kit="esun-pla-plus-cmyk"') >= 0 && h1.indexOf('sunlu') < 0 && h1.indexOf(T['res.good.esun-pla-plus-cmyk'][0].split('|')[0]) >= 0, 'Set helper: a landscape suggests the set whose statement names greens, with that statement, and not the set that is weak there');
+  ok(h1.indexOf('href="' + e.CL.FILAMENT_LINKS['esun-pla-plus-cmyk'].replace(/&/g, '&amp;') + '"') >= 0 && h1.indexOf('rel="sponsored noopener"') >= 0 && h1.indexOf(e.CL.t('kit.ad')) >= 0, 'Set helper: a suggested set with a shop link shows it, marked as an affiliate link');
   e.input('helpWish', 'lamp'); e.$('helpWish').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWish') });
   e.input('helpWhat', 'gray'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   ok(e.$('helpOut').innerHTML.indexOf('data-kit="extrudr-pla-litho"') >= 0 && e.$('helpOut').innerHTML.indexOf('snapmaker') < 0, 'Set helper: a wish that a set is weak at keeps that set out');

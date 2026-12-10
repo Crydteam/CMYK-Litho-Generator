@@ -38,7 +38,7 @@ tool cannot add to it; new filaments come in by pull request.
    For a new set it prints a line "Set ... with its tuning" with the result of a small test
    picture; nothing to do there.
 4. Open `index.html` and check that the filament shows up in the list and, for a new set, on the
-   "Filament sets" tab.
+   "Which filament?" tab.
 5. Open a pull request. Say where the TD value comes from and, if you have already printed with
    it, how well preview and print matched. A photo of the backlit print helps.
 
@@ -79,7 +79,7 @@ Photos of a backlit print of a set go into `img/results/<key of the set>/`
 node tools/make-results.js
 ```
 
-which rewrites `data/results.js`, the list the "Filament sets" tab shows. Commit both.
+which rewrites `data/results.js`, the list the "Which filament?" tab shows. Commit both.
 
 ## Working on the code
 

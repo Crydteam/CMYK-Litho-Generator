@@ -1209,7 +1209,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   const head = html.slice(0, html.indexOf('</head>')), meta = function (k) { const m = head.match(new RegExp('<meta (?:name|property)="' + k + '" content="([^"]*)"')); return m ? m[1] : ''; };
   const icon = (head.match(/<link rel="icon" type="image\/svg\+xml" href="([^"]*)">/) || [])[1] || '';
   ok(meta('description').length > 80 && meta('description').length < 320 && meta('og:description') === meta('description') && meta('og:title') && meta('og:type') === 'website' && meta('theme-color') === '#161514' &&
-    /^https:\/\/fragmon\.github\.io\/CMYK-Litho-Generator\/$/.test(meta('og:url')) && meta('og:image') === meta('og:url') + 'docs/lithochroma.jpg' && fs.existsSync(path.join(__dirname, '..', 'docs', 'lithochroma.jpg')) && rd('README.md').indexOf(meta('og:url')) > 0,
+    /^https:\/\/crydteam\.github\.io\/CMYK-Litho-Generator\/$/.test(meta('og:url')) && meta('og:image') === meta('og:url') + 'docs/lithochroma.jpg' && fs.existsSync(path.join(__dirname, '..', 'docs', 'lithochroma.jpg')) && rd('README.md').indexOf(meta('og:url')) > 0,
     'Page head: description and share preview, with the picture that is in docs/');
   ok(/^data:image\/svg\+xml,%3Csvg /.test(icon) && icon.indexOf('#') < 0 && /%3C\/svg%3E$/.test(icon) && ['impressum.html', 'datenschutz.html'].every(function (f) { return rd(f).indexOf('href="' + icon + '"') > 0; }) &&
     !/<(?:link|script|img)[^>]+(?:href|src)="(?:https?:)?\/\//.test(html), 'Page head: the icon is part of the page (SVG data URL), the same on the legal pages; nothing is loaded from another host');

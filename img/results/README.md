@@ -1,29 +1,29 @@
-# Fotos der Testdrucke / photos of test prints
+# Photos of test prints
 
-Ein Ordner je Filament-Set. Der Reiter „Filament-Sets" der Seite zeigt, was hier liegt.
-One folder per filament set. The "Filament sets" tab of the page shows what is in here.
+One folder per filament set. The "Which filament?" tab of the page shows what is in here.
 
-## Dateinamen / file names
+## File names
 
-Format: `.jpg`, `.png` oder `.webp`. Längste Seite höchstens etwa 2000 Pixel, damit die Seite schnell lädt.
+Format: `.jpg`, `.png` or `.webp`. Longest side at most about 2000 pixels, so the page loads quickly.
 
-| Name beginnt mit | Bedeutung |
+| Name starts with | Meaning |
 | --- | --- |
-| `portrait-light`, `portrait-dark`, `family`, `lake`, `sunset`, `kingfisher`, `city-night`, `macaws`, `pets` | Foto des Drucks dieses Testbilds (durchleuchtet) |
-| `reference` oder `referenz` | Druck des Referenzfotos (`img/reference/kingfisher-scene.jpg`); steht bei jedem Set oben neben dem Original |
-| `plate` | die ganze Testplatte |
-| `calibration` oder `kalibrierung` | Farbkarte auf dem Bildschirm, Screenshots der Auswertung |
-| alles andere | erscheint unter „Weitere Fotos" |
+| `portrait-light`, `portrait-dark`, `family`, `lake`, `sunset`, `kingfisher`, `city-night`, `macaws`, `pets` | photo of the print of this test picture, lit from behind |
+| `reference` | print of the reference photo (`img/reference/kingfisher-scene.jpg`); shown at the top of every set next to the original |
+| `plate` | the whole test plate |
+| `calibration` | color card on the screen, screenshots of the evaluation |
+| anything else | appears under "More photos" |
 
-Referenzdruck unter mehreren Lampen: die Farbtemperatur in den Namen schreiben, zum Beispiel `reference-2900k.jpg`,
-`reference-4100k.jpg`, `reference-7100k.jpg`. Die Seite zeigt dann Knöpfe zum Umschalten; die Wahl gilt für alle Sets.
+Reference print under several lamps: put the color temperature into the name, for example `reference-2900k.jpg`,
+`reference-4100k.jpg`, `reference-7100k.jpg`. The page then shows buttons to switch between them; the choice applies
+to all sets.
 
-Mehrere Fotos derselben Art bekommen eine Endung: `plate-1.jpg`, `plate-2.jpg`, `calibration-1.png`.
+Several photos of the same kind get an ending: `plate-1.jpg`, `plate-2.jpg`, `calibration-1.png`.
 
-## Nach dem Ablegen / after adding photos
+## After adding photos
 
 ```
 node tools/make-results.js
 ```
 
-Das schreibt `data/results.js` neu. Die Tests melden, wenn dieser Schritt fehlt.
+This rewrites `data/results.js`. The tests report when this step is missing.

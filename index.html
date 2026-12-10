@@ -15,12 +15,12 @@
 <meta property="og:site_name" content="LithoChroma">
 <meta property="og:title" content="LithoChroma – CMYK lithophane generator">
 <meta property="og:description" content="LithoChroma turns a photo into a multi-color lithophane for multi-material 3D printers: thin layers of cyan, magenta and yellow filament under a white relief, lit from behind. It runs in the browser, exports a 3MF for the slicer, and the photo is never uploaded.">
-<meta property="og:url" content="https://fragmon.github.io/CMYK-Litho-Generator/">
-<meta property="og:image" content="https://fragmon.github.io/CMYK-Litho-Generator/docs/lithochroma.jpg">
+<meta property="og:url" content="https://crydteam.github.io/CMYK-Litho-Generator/">
+<meta property="og:image" content="https://crydteam.github.io/CMYK-Litho-Generator/docs/lithochroma.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <!-- The icon is part of the page (an SVG as data URL): no extra file, no request -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161514'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%23ffdca8'/%3E%3Ccircle cx='16' cy='12.5' r='5.5' fill='%2300a3ff' fill-opacity='.8'/%3E%3Ccircle cx='12' cy='19' r='5.5' fill='%23ec008c' fill-opacity='.8'/%3E%3Ccircle cx='20' cy='19' r='5.5' fill='%23f4d000' fill-opacity='.8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=2026-12-11h">
+<link rel="stylesheet" href="css/style.css?v=2026-12-11k">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -35,7 +35,7 @@
 
 <main>
   <aside id="panel">
-    <div class="tabs" role="group" data-i18n-aria="tabs.aria" aria-label="Section"><button type="button" aria-pressed="true" data-tab="make" data-i18n="tab.make">Lithophane</button><button type="button" aria-pressed="false" data-tab="cal" data-i18n="tab.cal">Calibration</button><button type="button" aria-pressed="false" data-tab="res" data-i18n="tab.res">Filament sets</button></div>
+    <div class="tabs" role="group" data-i18n-aria="tabs.aria" aria-label="Section"><button type="button" aria-pressed="true" data-tab="make" data-i18n="tab.make">Lithophane</button><button type="button" aria-pressed="false" data-tab="res" data-i18n="tab.res">Which filament?</button><button type="button" aria-pressed="false" data-tab="cal" data-i18n="tab.cal">Calibration</button></div>
     <label class="modebar" data-i18n-title="mode.title" title="Pro mode shows every setting">
       <span class="m-simple" data-i18n="mode.simple">Beginner</span>
       <input type="checkbox" class="switch" role="switch" autocomplete="off" data-p="pro" data-i18n-aria="mode.aria" aria-label="Pro mode">
@@ -251,6 +251,7 @@
     <div id="results"></div>
     <p id="fileMsg" role="alert" hidden></p>
     <div id="empty">
+      <div class="emptyCal"><h2 data-i18n="empty.cal.title">Start with a test print</h2><p data-i18n="empty.cal.text"></p><p data-i18n="empty.cal.order"></p></div>
       <h2 data-i18n="empty.title">Start with a photo</h2>
       <p data-i18n="empty.text">Drag an image into this window, paste it with Ctrl+V, or choose a file. It stays on your computer.</p>
       <button type="button" id="emptyPick" class="primary" data-i18n="empty.pick">Choose a photo</button>
@@ -351,14 +352,14 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=2026-12-11h"></script>
-<script src="js/i18n.js?v=2026-12-11h"></script>
-<script src="js/color.js?v=2026-12-11h"></script>
-<script src="js/solver.js?v=2026-12-11h"></script>
-<script src="js/mesh.js?v=2026-12-11h"></script>
-<script src="js/zip.js?v=2026-12-11h"></script>
-<script src="js/threemf.js?v=2026-12-11h"></script>
-<script src="js/calib.js?v=2026-12-11h"></script>
-<script src="js/app.js?v=2026-12-11h"></script>
+<script src="data/filaments.js?v=2026-12-11k"></script>
+<script src="js/i18n.js?v=2026-12-11k"></script>
+<script src="js/color.js?v=2026-12-11k"></script>
+<script src="js/solver.js?v=2026-12-11k"></script>
+<script src="js/mesh.js?v=2026-12-11k"></script>
+<script src="js/zip.js?v=2026-12-11k"></script>
+<script src="js/threemf.js?v=2026-12-11k"></script>
+<script src="js/calib.js?v=2026-12-11k"></script>
+<script src="js/app.js?v=2026-12-11k"></script>
 </body>
 </html>

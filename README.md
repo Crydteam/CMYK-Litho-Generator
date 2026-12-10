@@ -5,11 +5,22 @@ cyan, magenta and yellow filament that shows its image as soon as light shines t
 behind. The tool runs as a single HTML page in the browser, with no installation and no server;
 your image never leaves your computer.
 
-![LithoChroma right after opening: settings on the left, and on the right the start screen with the “Choose a photo” button, the five steps and a guide to the filament sets](docs/lithochroma.jpg)
+**Open it in the browser: https://crydteam.github.io/CMYK-Litho-Generator/**
+
+[![YouTube: CrydTeam Printing (English)](https://img.shields.io/badge/YouTube-CrydTeam%20Printing%20(English)-red?logo=youtube&logoColor=white)](https://www.youtube.com/@crydteamprinting)
+[![YouTube: CrydTeam 3D-Druck (Deutsch)](https://img.shields.io/badge/YouTube-CrydTeam%203D--Druck%20(Deutsch)-red?logo=youtube&logoColor=white)](https://www.youtube.com/@Crydteam3D-Druck)
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="docs/lithochroma.jpg"><img src="docs/lithochroma.jpg" alt="Lithophane tab: settings on the left, the backlit preview of the reference photo on the right, below it size, filament changes and filament weights"></a><br><sub><b>Lithophane.</b> Load a photo, pick the filament set, and the tool finds color layers and relief by itself. The preview shows the print lit from behind; the download is a 3MF with one part per filament.</sub></td>
+<td width="33%" valign="top"><a href="docs/lithochroma-sets.jpg"><img src="docs/lithochroma-sets.jpg" alt="Which filament? tab: a helper that suggests a set for a kind of picture, and a card per set with what it suits, its measured values and photos of test prints"></a><br><sub><b>Which filament?</b> Say what you want to print and get a suggestion. Every set has a card with what it suits, its measured values and photos of test prints under three lamps.</sub></td>
+<td width="33%" valign="top"><a href="docs/lithochroma-calibration.jpg"><img src="docs/lithochroma-calibration.jpg" alt="Calibration tab: the filaments in use and the test prints color card, test plate, TD stairs and portrait test card"></a><br><sub><b>Calibration.</b> A color card measures your filaments from a photo, a test plate prints several small photos at once, and TD stairs give the TD value of an unknown filament.</sub></td>
+</tr>
+</table>
 
 The preview shows what the calculation model expects. How far that has been checked differs per
 filament set: [docs/filaments](docs/filaments/README.md) says for each one whether it was measured
-with the color card and whether a print has confirmed it, and the “Filament sets” tab of the tool
+with the color card and whether a print has confirmed it, and the “Which filament?” tab of the tool
 shows photos of test prints. With a set that no print has confirmed, start with a small test print.
 
 The interface is in English and German. The first visit takes the browser's language (German for German browsers, English otherwise; a link can ask for one with `?lang=de` or `?lang=en`), and the EN / DE buttons at the top switch it; that choice is remembered.
@@ -25,13 +36,13 @@ The interface is in English and German. The first visit takes the browser's lang
 - The TD value of your filaments. It is already stored for some CMYK sets (see
   [Filaments](#filaments)); otherwise you measure it with the [TD stairs](#measuring-the-td-value-yourself).
 
-The page has three tabs: **Lithophane** (photo to print), **Calibration** (test prints that measure
-your filaments) and **Filament sets** (what each set in the list suits, its measured values and
-photos of test prints).
+The page has three tabs: **Lithophane** (photo to print), **Which filament?** (a helper that suggests
+a set, what each set in the list suits, its measured values and photos of test prints) and
+**Calibration** (test prints that measure your filaments).
 
 ## How to use it
 
-1. Open **https://fragmon.github.io/CMYK-Litho-Generator/** in the browser. To run it offline
+1. Open **https://crydteam.github.io/CMYK-Litho-Generator/** in the browser. To run it offline
    instead, click **Code → Download ZIP** on the GitHub page, unpack the ZIP file and double-click
    `index.html` (or start the [local server](#local-server-optional)).
 2. Until you load an image, the preview area lists these steps and offers an example photo.
@@ -184,7 +195,7 @@ and hair tones with more and more colored lines. Print the card, light it from b
 the number of the column you like best; that is the level of “Skin tones as fine lines”. The
 level is never set by itself.
 
-## The Filament sets tab
+## The “Which filament?” tab
 
 One section per set of the filament list: what the set suits, its values (color, TD and, if
 measured, how much red, green and blue light the filament lets through) and photos of test prints lit from
@@ -244,12 +255,12 @@ LithoChroma is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE
 modify and share it privately and for other noncommercial purposes. Commercial use is not
 permitted.
 
-Required Notice: Copyright 2026 Fragmon (https://github.com/Fragmon/CMYK-Litho-Generator)
+Required Notice: Copyright 2026 Fragmon (https://github.com/Crydteam/CMYK-Litho-Generator)
 
 ## Legal notice and privacy
 
-- [Legal notice (Impressum)](https://fragmon.github.io/CMYK-Litho-Generator/impressum.html?lang=en)
-- [Privacy policy (Datenschutzerklärung)](https://fragmon.github.io/CMYK-Litho-Generator/datenschutz.html?lang=en)
+- [Legal notice (Impressum)](https://crydteam.github.io/CMYK-Litho-Generator/impressum.html?lang=en)
+- [Privacy policy (Datenschutzerklärung)](https://crydteam.github.io/CMYK-Litho-Generator/datenschutz.html?lang=en)
 
 The filament links in the tool and in the release notes are affiliate links: if you buy through them,
 the project receives a small commission at no extra cost to you.
