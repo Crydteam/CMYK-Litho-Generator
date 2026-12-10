@@ -257,6 +257,20 @@ S.results = async function () {
   ok(srcs.length > 0 && srcs.every(function (u) { return /^img\/(results|reference|test)\//.test(u); }) && missing.length === 0, 'Filament sets tab: every picture and link is a file of this folder that exists (' + srcs.length + ' addresses' + (missing.length ? ', missing: ' + missing.join(', ') : '') + ')');
   ok(Object.keys(lib).every(function (k) { return lib[k].every(function (f) { return html.indexOf('img/results/' + encodeURIComponent(k) + '/' + encodeURIComponent(f)) >= 0; }); }), 'Filament sets tab: every photo listed in data/results.js is shown');
   ok(html.indexOf(e.CL.t('res.ref')) >= 0 && (html.match(/class="refpair"/g) || []).length >= kits.length, 'Filament sets tab: every set opens with the reference picture, with or without a print of it');
+  // the helper: every entry of its table points at a statement that exists in both languages, and a choice names a set
+  const fit = e.CL.RES_FIT, T = e.CL.I18N_TABLE, badRef = [];
+  Object.keys(fit).forEach(function (k) { Object.keys(fit[k]).forEach(function (c) { const f = fit[k][c], row = T['res.' + f[0] + '.' + k]; if (!kits.includes(k) || !row || row.some(function (x) { return !(x.split('|')[f[1]] || '').trim(); })) badRef.push(k + '/' + c); }); });
+  ok(Object.keys(fit).length >= 5 && badRef.length === 0, 'Set helper: every entry quotes a statement of its set that exists in English and German' + (badRef.length ? ' (' + badRef.join(', ') + ')' : ''));
+  ok(e.$('helpOut').innerHTML === '', 'Set helper: nothing is suggested before a choice');
+  e.input('helpWhat', 'green'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
+  const h1 = e.$('helpOut').innerHTML;
+  ok(h1.indexOf('data-kit="esun-pla-plus-cmyk"') >= 0 && h1.indexOf('sunlu') < 0 && h1.indexOf(T['res.good.esun-pla-plus-cmyk'][0].split('|')[0]) >= 0, 'Set helper: a landscape suggests the set whose statement names greens, with that statement, and not the set that is weak there');
+  e.input('helpWish', 'lamp'); e.$('helpWish').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWish') });
+  e.input('helpWhat', 'gray'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
+  ok(e.$('helpOut').innerHTML.indexOf('data-kit="extrudr-pla-litho"') >= 0 && e.$('helpOut').innerHTML.indexOf('snapmaker') < 0, 'Set helper: a wish that a set is weak at keeps that set out');
+  e.input('helpWhat', ''); e.input('helpWish', 'lamp'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
+  ok(e.$('helpOut').innerHTML.indexOf('data-kit="bavaria-pla-cmyk-lithophane"') >= 0 && e.$('helpOut').innerHTML.indexOf('sunlu') < 0, 'Set helper: a wish alone gives a suggestion too');
+  e.input('helpWish', ''); e.$('helpWish').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWish') });
   e.click(e.q('.lang button[data-lang="de"]')); await e.sleep(100);
   ok(e.$('results').innerHTML !== html && e.$('results').innerHTML.indexOf(e.CL.I18N_TABLE['res.ref'][1]) >= 0, 'Filament sets tab: the language switch redraws it in German');
   e.click(e.q('.tabs button[data-tab="make"]')); await e.sleep(50);

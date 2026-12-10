@@ -2780,8 +2780,49 @@
     }).join('');
     $('resNav').innerHTML = kits.map(function (k) { return '<button type="button" data-kit="' + esc(k) + '">' + esc(CL.FILAMENT_KITS[k]) + ' <small>· ' + esc(t('res.count', { n: (lib[k] || []).length })) + '</small></button>'; }).join('');
   }
+  /**
+   * What each set's statements (res.good.<set> / res.bad.<set>, split at |) say about a kind of picture or a wish:
+   * [list, number of the statement, weight]. The helper only ever quotes these statements; it has no texts of its own.
+   */
+  CL.RES_FIT = {
+    'esun-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], fast: ['good', 2, 2], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1] },
+    'snapmaker-snapspeed-pla-cmyk': { contrast: ['good', 0, 2], fast: ['good', 1, 2], color: ['good', 2, 1], face: ['bad', 0, 1], fur: ['bad', 1, 1], lamp: ['bad', 2, 2], soft: ['bad', 3, 1] },
+    'sunlu-pla-plus-cmyk': { warm: ['good', 0, 1], fast: ['good', 1, 2], green: ['bad', 0, 2], face: ['bad', 1, 1], lamp: ['bad', 2, 2] },
+    'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], fur: ['good', 1, 2], warm: ['good', 2, 2], lamp: ['good', 3, 1], fast: ['bad', 0, 2], contrast: ['bad', 1, 1], gray: ['bad', 2, 1] },
+    'extrudr-pla-litho': { face: ['good', 0, 2], soft: ['good', 1, 2], gray: ['good', 2, 2], lamp: ['good', 3, 1], fur: ['bad', 0, 1], warm: ['bad', 1, 1], contrast: ['bad', 2, 1], fast: ['bad', 3, 1] },
+    'bambu-pla-basic-cmyk': { face: ['good', 0, 2], soft: ['good', 1, 1], fast: ['bad', 0, 2], color: ['bad', 1, 1] }
+  };
+  /** The sets that fit a kind of picture and a wish, best first: [{ kit, score, lines: [{ good, text }] }]. The picture counts double. */
+  function resFit(what, wish) {
+    return Object.keys(CL.RES_FIT).filter(function (k) { return CL.FILAMENT_KITS[k]; }).map(function (k, i) {
+      let score = 0; const lines = [];
+      [[what, 2], [wish, 1]].forEach(function (c) {
+        const f = c[0] && CL.RES_FIT[k][c[0]];
+        if (!f) return;
+        const text = (t('res.' + f[0] + '.' + k).split('|')[f[1]] || '').trim();
+        score += (f[0] === 'good' ? 1 : -1) * f[2] * c[1];
+        if (text && !lines.some(function (l) { return l.text === text; })) lines.push({ good: f[0] === 'good', text: text });
+      });
+      return { kit: k, score: score, lines: lines, at: i };
+    }).sort(function (a, b) { return b.score - a.score || a.at - b.at; });
+  }
+  function resHelp() {
+    const what = $('helpWhat').value, wish = $('helpWish').value, out = $('helpOut');
+    if (!what && !wish) { out.textContent = ''; return; }
+    const fit = resFit(what, wish).filter(function (f) { return f.score > 0; }).slice(0, 2);
+    out.innerHTML = fit.length ? fit.map(function (f, i) {
+      return '<div class="helpkit' + (i ? '' : ' first') + '"><small>' + esc(t(i ? 'help.also' : 'help.pick')) + '</small><b>' + esc(CL.FILAMENT_KITS[f.kit]) + '</b><ul>' +
+        f.lines.map(function (l) { return '<li class="' + (l.good ? 'good' : 'bad') + '">' + esc(l.text) + '</li>'; }).join('') + '</ul>' +
+        '<button type="button" class="link" data-kit="' + esc(f.kit) + '">' + esc(t('help.show')) + '</button></div>';
+    }).join('') : '<p class="resnone">' + esc(t('help.nomatch')) + '</p>';
+  }
+  ['helpWhat', 'helpWish'].forEach(function (id) { $(id).addEventListener('change', resHelp); });
+  $('helpOut').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button[data-kit]'), el = b && document.getElementById('res_' + b.dataset.kit);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   function resShow() {
-    resList().then(resDraw, function () { $('results').innerHTML = '<p class="resnone">' + esc(t('res.fail')) + '</p>'; $('resNav').textContent = ''; });
+    resList().then(function (lib) { resDraw(lib); resHelp(); }, function () { $('results').innerHTML = '<p class="resnone">' + esc(t('res.fail')) + '</p>'; $('resNav').textContent = ''; });
   }
   // a lamp button swaps the print photo; a color temperature applies to every set that has a photo with it
   $('results').addEventListener('click', function (ev) {
