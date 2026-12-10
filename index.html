@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LithoChroma – CMYK lithophane generator</title>
-<link rel="stylesheet" href="css/style.css?v=2026-12-07v">
+<link rel="stylesheet" href="css/style.css?v=2026-12-10h">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -19,7 +19,7 @@
 
 <main>
   <aside id="panel">
-    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="make" data-i18n="tab.make">Lithophane</button><button type="button" role="tab" aria-selected="false" data-tab="cal" data-i18n="tab.cal">Calibration</button></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="make" data-i18n="tab.make">Lithophane</button><button type="button" role="tab" aria-selected="false" data-tab="cal" data-i18n="tab.cal">Calibration</button><button type="button" role="tab" aria-selected="false" data-tab="res" data-i18n="tab.res">Results</button></div>
     <label class="modebar" data-i18n-title="mode.title" title="Pro mode shows every setting">
       <span class="m-simple" data-i18n="mode.simple">Beginner</span>
       <input type="checkbox" class="switch" role="switch" autocomplete="off" data-p="pro" data-i18n-aria="mode.aria" aria-label="Pro mode">
@@ -90,14 +90,14 @@
       <h3><span data-i18n="lab.keys">Key filaments</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_key" data-i18n-aria="explain:lab.keys" aria-label="Explanation: Key filaments">?</button></h3>
       <p class="hint tip" id="h_key" data-i18n="h.key" hidden></p>
       <div class="fil head"><span></span><span></span><span data-i18n="head.fil">Filament</span><span data-i18n="head.td">TD mm</span><span data-i18n="head.slot">Slot</span></div>
-      <div class="fil"><input type="checkbox" autocomplete="off" data-p="white_on" data-i18n-aria="use.x:fil.white" aria-label="Use White"><input type="color" autocomplete="off" data-p="white_hex" data-role="white" data-i18n-aria="color.x:fil.white" aria-label="Color White"><select autocomplete="off" data-p="white_db" data-str="1" data-role="white" data-i18n-aria="filament.x:fil.white" aria-label="Filament White"></select><input type="number" autocomplete="off" data-p="white_td" data-role="white" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.white" aria-label="TD White"><select class="slot" autocomplete="off" data-p="white_slot" data-i18n-aria="slot.x:fil.white" aria-label="Slot of White"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="white_name" data-role="white" data-i18n-aria="name3mf.x:fil.white" aria-label="Name of White in the 3MF"></div>
-      <div class="fil"><input type="checkbox" autocomplete="off" data-p="grey_on" data-i18n-aria="use.x:fil.grey" aria-label="Use Gray"><input type="color" autocomplete="off" data-p="grey_hex" data-role="grey" data-i18n-aria="color.x:fil.grey" aria-label="Color Gray"><select autocomplete="off" data-p="grey_db" data-str="1" data-role="grey" data-i18n-aria="filament.x:fil.grey" aria-label="Filament Gray"></select><input type="number" autocomplete="off" data-p="grey_td" data-role="grey" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.grey" aria-label="TD Gray"><select class="slot" autocomplete="off" data-p="grey_slot" data-i18n-aria="slot.x:fil.grey" aria-label="Slot of Gray"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="grey_name" data-role="grey" data-i18n-aria="name3mf.x:fil.grey" aria-label="Name of Gray in the 3MF"></div>
-      <div class="fil"><input type="checkbox" autocomplete="off" data-p="black_on" data-i18n-aria="use.x:fil.black" aria-label="Use Black"><input type="color" autocomplete="off" data-p="black_hex" data-role="black" data-i18n-aria="color.x:fil.black" aria-label="Color Black"><select autocomplete="off" data-p="black_db" data-str="1" data-role="black" data-i18n-aria="filament.x:fil.black" aria-label="Filament Black"></select><input type="number" autocomplete="off" data-p="black_td" data-role="black" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.black" aria-label="TD Black"><select class="slot" autocomplete="off" data-p="black_slot" data-i18n-aria="slot.x:fil.black" aria-label="Slot of Black"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="black_name" data-role="black" data-i18n-aria="name3mf.x:fil.black" aria-label="Name of Black in the 3MF"></div>
+      <div class="fil"><input type="checkbox" autocomplete="off" data-p="white_on" data-i18n-aria="use.x:fil.white" aria-label="Use White"><input type="color" autocomplete="off" data-p="white_hex" data-role="white" data-i18n-aria="color.x:fil.white" aria-label="Color White"><select autocomplete="off" data-p="white_db" data-str="1" data-role="white" data-i18n-aria="filament.x:fil.white" aria-label="Filament White"></select><input type="number" autocomplete="off" data-p="white_td" data-role="white" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.white" aria-label="TD White"><select class="slot" autocomplete="off" data-p="white_slot" data-i18n-aria="slot.x:fil.white" aria-label="Slot of White"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="white_name" data-i18n-aria="name3mf.x:fil.white" aria-label="Name of White in the 3MF"></div>
+      <div class="fil"><input type="checkbox" autocomplete="off" data-p="grey_on" data-i18n-aria="use.x:fil.grey" aria-label="Use Gray"><input type="color" autocomplete="off" data-p="grey_hex" data-role="grey" data-i18n-aria="color.x:fil.grey" aria-label="Color Gray"><select autocomplete="off" data-p="grey_db" data-str="1" data-role="grey" data-i18n-aria="filament.x:fil.grey" aria-label="Filament Gray"></select><input type="number" autocomplete="off" data-p="grey_td" data-role="grey" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.grey" aria-label="TD Gray"><select class="slot" autocomplete="off" data-p="grey_slot" data-i18n-aria="slot.x:fil.grey" aria-label="Slot of Gray"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="grey_name" data-i18n-aria="name3mf.x:fil.grey" aria-label="Name of Gray in the 3MF"></div>
+      <div class="fil"><input type="checkbox" autocomplete="off" data-p="black_on" data-i18n-aria="use.x:fil.black" aria-label="Use Black"><input type="color" autocomplete="off" data-p="black_hex" data-role="black" data-i18n-aria="color.x:fil.black" aria-label="Color Black"><select autocomplete="off" data-p="black_db" data-str="1" data-role="black" data-i18n-aria="filament.x:fil.black" aria-label="Filament Black"></select><input type="number" autocomplete="off" data-p="black_td" data-role="black" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.black" aria-label="TD Black"><select class="slot" autocomplete="off" data-p="black_slot" data-i18n-aria="slot.x:fil.black" aria-label="Slot of Black"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="black_name" data-i18n-aria="name3mf.x:fil.black" aria-label="Name of Black in the 3MF"></div>
       <p class="hint" id="keyHint"></p>
       <h3 data-i18n="lab.colors">Colors</h3>
-      <div class="fil"><span></span><input type="color" autocomplete="off" data-p="cyan_hex" data-role="cyan" data-i18n-aria="color.x:fil.cyan" aria-label="Color Cyan"><select autocomplete="off" data-p="cyan_db" data-str="1" data-role="cyan" data-i18n-aria="filament.x:fil.cyan" aria-label="Filament Cyan"></select><input type="number" autocomplete="off" data-p="cyan_td" data-role="cyan" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.cyan" aria-label="TD Cyan"><select class="slot" autocomplete="off" data-p="cyan_slot" data-i18n-aria="slot.x:fil.cyan" aria-label="Slot of Cyan"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="cyan_name" data-role="cyan" data-i18n-aria="name3mf.x:fil.cyan" aria-label="Name of Cyan in the 3MF"></div>
-      <div class="fil"><span></span><input type="color" autocomplete="off" data-p="magenta_hex" data-role="magenta" data-i18n-aria="color.x:fil.magenta" aria-label="Color Magenta"><select autocomplete="off" data-p="magenta_db" data-str="1" data-role="magenta" data-i18n-aria="filament.x:fil.magenta" aria-label="Filament Magenta"></select><input type="number" autocomplete="off" data-p="magenta_td" data-role="magenta" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.magenta" aria-label="TD Magenta"><select class="slot" autocomplete="off" data-p="magenta_slot" data-i18n-aria="slot.x:fil.magenta" aria-label="Slot of Magenta"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="magenta_name" data-role="magenta" data-i18n-aria="name3mf.x:fil.magenta" aria-label="Name of Magenta in the 3MF"></div>
-      <div class="fil"><span></span><input type="color" autocomplete="off" data-p="yellow_hex" data-role="yellow" data-i18n-aria="color.x:fil.yellow" aria-label="Color Yellow"><select autocomplete="off" data-p="yellow_db" data-str="1" data-role="yellow" data-i18n-aria="filament.x:fil.yellow" aria-label="Filament Yellow"></select><input type="number" autocomplete="off" data-p="yellow_td" data-role="yellow" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.yellow" aria-label="TD Yellow"><select class="slot" autocomplete="off" data-p="yellow_slot" data-i18n-aria="slot.x:fil.yellow" aria-label="Slot of Yellow"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="yellow_name" data-role="yellow" data-i18n-aria="name3mf.x:fil.yellow" aria-label="Name of Yellow in the 3MF"></div>
+      <div class="fil"><span></span><input type="color" autocomplete="off" data-p="cyan_hex" data-role="cyan" data-i18n-aria="color.x:fil.cyan" aria-label="Color Cyan"><select autocomplete="off" data-p="cyan_db" data-str="1" data-role="cyan" data-i18n-aria="filament.x:fil.cyan" aria-label="Filament Cyan"></select><input type="number" autocomplete="off" data-p="cyan_td" data-role="cyan" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.cyan" aria-label="TD Cyan"><select class="slot" autocomplete="off" data-p="cyan_slot" data-i18n-aria="slot.x:fil.cyan" aria-label="Slot of Cyan"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="cyan_name" data-i18n-aria="name3mf.x:fil.cyan" aria-label="Name of Cyan in the 3MF"></div>
+      <div class="fil"><span></span><input type="color" autocomplete="off" data-p="magenta_hex" data-role="magenta" data-i18n-aria="color.x:fil.magenta" aria-label="Color Magenta"><select autocomplete="off" data-p="magenta_db" data-str="1" data-role="magenta" data-i18n-aria="filament.x:fil.magenta" aria-label="Filament Magenta"></select><input type="number" autocomplete="off" data-p="magenta_td" data-role="magenta" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.magenta" aria-label="TD Magenta"><select class="slot" autocomplete="off" data-p="magenta_slot" data-i18n-aria="slot.x:fil.magenta" aria-label="Slot of Magenta"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="magenta_name" data-i18n-aria="name3mf.x:fil.magenta" aria-label="Name of Magenta in the 3MF"></div>
+      <div class="fil"><span></span><input type="color" autocomplete="off" data-p="yellow_hex" data-role="yellow" data-i18n-aria="color.x:fil.yellow" aria-label="Color Yellow"><select autocomplete="off" data-p="yellow_db" data-str="1" data-role="yellow" data-i18n-aria="filament.x:fil.yellow" aria-label="Filament Yellow"></select><input type="number" autocomplete="off" data-p="yellow_td" data-role="yellow" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.yellow" aria-label="TD Yellow"><select class="slot" autocomplete="off" data-p="yellow_slot" data-i18n-aria="slot.x:fil.yellow" aria-label="Slot of Yellow"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="yellow_name" data-i18n-aria="name3mf.x:fil.yellow" aria-label="Name of Yellow in the 3MF"></div>
       <details class="pro-only">
         <summary data-i18n="adv">Advanced</summary>
         <div class="row"><span class="lab"><label for="tau" data-i18n="lab.tau">Residual transmission</label><button type="button" class="q" aria-expanded="false" aria-controls="h_tau" data-i18n-aria="explain:lab.tau" aria-label="Explanation: Residual transmission">?</button></span><input type="number" id="tau" autocomplete="off" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
@@ -124,8 +124,8 @@
       <div class="row"><span class="lab"><label for="tmin" data-i18n="lab.tmin">Relief min.</label></span><input type="number" id="tmin" autocomplete="off" data-p="tmin" min="0.1" max="3" step="0.1"><span class="unit">mm</span></div>
       <div class="row"><span class="lab"><label for="tmax" data-i18n="lab.tmax">Relief max.</label><button type="button" class="q" aria-expanded="false" aria-controls="h_tmax" data-i18n-aria="explain:lab.tmax" aria-label="Explanation: Relief max.">?</button></span><input type="number" id="tmax" autocomplete="off" data-p="tmax" min="0.3" max="6" step="0.1"><span class="unit">mm</span></div>
       <p class="hint tip" id="h_tmax" data-i18n="h.tmax" hidden>Thickest point of the relief above the color zone. Every layer is one brightness step, so more thickness gives a darker black and finer gradation.</p>
-      <div class="row"><span class="lab"><label for="swap" data-i18n="lab.swap">Filament change</label><button type="button" class="q" aria-expanded="false" aria-controls="h_swap" data-i18n-aria="explain:lab.swap" aria-label="Explanation: Filament change">?</button></span><input type="number" id="swap" autocomplete="off" data-p="swap" min="1" max="600" step="1"><span class="unit">s</span></div>
-      <p class="hint tip" id="h_swap" data-i18n="h.swap" hidden></p>
+      <div class="row"><span class="lab"><label for="swap" data-i18n="lab.swap">Filament change</label><button type="button" class="q" aria-expanded="false" aria-controls="h_swapTime" data-i18n-aria="explain:lab.swap" aria-label="Explanation: Filament change">?</button></span><input type="number" id="swap" autocomplete="off" data-p="swap" min="1" max="600" step="1"><span class="unit">s</span></div>
+      <p class="hint tip" id="h_swapTime" data-i18n="h.swapTime" hidden></p>
       <div class="checkrow"><label class="check"><input type="checkbox" id="fine" autocomplete="off" data-p="fine"> <span data-i18n="lab.fine">Fine color zone</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_fine" data-i18n-aria="explain:lab.fine" aria-label="Explanation: Fine color zone">?</button></div>
       <p class="hint tip" id="h_fine" data-i18n="h.fine" hidden>Prints the color zone at half the layer height; the relief keeps the normal one. Every color step is half as large, gradients get smoother. The number of color zone layers doubles in return, and so do the filament changes. In the slicer the color zone needs a height range with half the layer height: the 3MF carries it for OrcaSlicer and Bambu Studio, and the values are shown below the preview so you can check. The color zone never goes below 0.08 mm, the thinnest layer a 0.4 mm nozzle prints: set the layer height to 0.16 mm to get the full effect (0.08 mm color zone).</p>
       </div>
@@ -152,7 +152,12 @@
         <button id="cardOpen" class="wide" type="button" data-i18n="card.open">Calibrate colors with a test print</button>
         <p id="cardState" class="hint" role="status"></p>
         <div id="cardVals" class="hint"></div>
+        <div id="xVals" class="hint"></div>
+        <button id="xSkinSet" class="wide" type="button" hidden></button>
+        <button id="xSave" class="wide" type="button" data-i18n="x.save" hidden>Save this reading as a file</button>
+        <p id="xMsg" class="hint" role="status"></p>
         <button id="cardClear" class="wide" type="button" data-i18n="card.clear" hidden>Remove calibration</button>
+        <p class="hint"><button type="button" class="link" id="cardOld" data-i18n="card.old">I still have the old card with 10 fields</button></p>
       </details>
     </section>
     <section class="caltab">
@@ -170,16 +175,6 @@
       </details>
     </section>
     <section class="caltab">
-      <details class="calbox" name="calbox" id="cal_skin">
-      <summary><h2 data-i18n="cal.skin">3 · Tune skin tones</h2><span class="sub" data-i18n="cal.skin.sub">Portrait test card. When faces on the test plate come out pale or red.</span></summary>
-      <p class="hint" data-i18n="skin.testHint"></p>
-      <button type="button" class="wide" id="skinTest" data-i18n="skin.test">Load the portrait test card</button>
-      <div class="row"><span class="lab"><label for="skinLvlCal" data-i18n="skin.read">Level read off the card</label></span><select id="skinLvlCal" autocomplete="off"><option value="0" data-i18n="skin.lvl0">0 – off</option><option value="1">1</option><option value="2">2</option><option value="3" data-i18n="skin.lvl3">3 – as calculated</option><option value="4">4</option><option value="5">5</option></select></div>
-      <button type="button" class="wide" id="skinExport" data-i18n="skin.export" disabled>Download the card as 3MF</button>
-      <p class="hint" data-i18n="skin.readHint"></p>
-      </details>
-    </section>
-    <section class="caltab">
       <details class="calbox" name="calbox" id="cal_td">
       <summary><h2 data-i18n="cal.td">Extra · Measure a TD value</h2><span class="sub" data-i18n="cal.td.sub">TD stairs. Only for a filament whose TD value you do not know.</span></summary>
         <div class="lab stacked"><strong data-i18n="td.print">Print TD stairs</strong><button type="button" class="q" aria-expanded="false" aria-controls="h_td" data-i18n-aria="explain:td.name" aria-label="Explanation: TD stairs">?</button></div>
@@ -191,6 +186,16 @@
         <p id="tdMsg" class="hint" role="status"></p>
       </details>
     </section>
+    <section class="caltab">
+      <details class="calbox" name="calbox" id="cal_skin">
+      <summary><h2 data-i18n="cal.skin">3 · Tune skin tones</h2><span class="sub" data-i18n="cal.skin.sub">Portrait test card. When faces on the test plate come out pale or red.</span></summary>
+      <p class="hint" data-i18n="skin.testHint"></p>
+      <button type="button" class="wide" id="skinTest" data-i18n="skin.test">Load the portrait test card</button>
+      <div class="row"><span class="lab"><label for="skinLvlCal" data-i18n="skin.read">Level read off the card</label></span><select id="skinLvlCal" autocomplete="off"><option value="0" data-i18n="skin.lvl0">0 – off</option><option value="1">1</option><option value="2">2</option><option value="3" data-i18n="skin.lvl3">3 – as calculated</option><option value="4">4</option><option value="5">5</option></select></div>
+      <button type="button" class="wide" id="skinExport" data-i18n="skin.export" disabled>Download the card as 3MF</button>
+      <p class="hint" data-i18n="skin.readHint"></p>
+      </details>
+    </section>
     <section id="exportBox">
       <h2><span class="step"></span> <span data-i18n="sec.export">Export</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_export" data-i18n-aria="explain:sec.export" aria-label="Explanation: Export">?</button></h2>
       <p class="hint tip" id="h_export" data-i18n="h.export" hidden>The 3MF loads in OrcaSlicer as one object with one part per filament. The parts are already assigned to the filament slots chosen under “Filaments”. After the export a window lists everything to set in the slicer; you can save it as a text file.</p>
@@ -199,9 +204,15 @@
       <p id="exportMsg" class="hint" role="status"></p>
     </section>
     <div class="panelfoot"><button id="setSave" class="link" type="button" data-i18n="set.save">Save settings</button><button id="setLoad" class="link" type="button" data-i18n="set.load">Load settings</button><button id="reset" class="link" type="button" data-i18n="reset.all">Reset settings</button><input type="file" id="setFileIn" class="hidden" accept=".json,application/json" aria-hidden="true" tabindex="-1"><p id="setMsg" class="hint" role="status"></p></div>
+    <section class="restab">
+      <h2 data-i18n="res.head">Test prints by filament set</h2>
+      <p class="hint" data-i18n="res.intro"></p>
+      <div id="resNav"></div>
+    </section>
   </aside>
 
   <div id="stage">
+    <div id="results"></div>
     <div id="empty">
       <h2 data-i18n="empty.title">Start with a photo</h2>
       <p data-i18n="empty.text">Drag an image into this window, paste it with Ctrl+V, or choose a file. It stays on your computer.</p>
@@ -259,8 +270,8 @@
   <h2 id="cardTitle" data-i18n="card.open">Calibrate colors with a test print</h2>
   <ol id="cardSteps"><li data-i18n="card.s1">Print</li><li data-i18n="card.s2">Photograph</li><li data-i18n="card.s3">Apply</li></ol>
   <section id="cardP1">
-    <p data-i18n="card.p1">The card has ten numbered fields: white in three thicknesses, each color alone, and the colors mixed. It needs white, cyan, magenta and yellow, the same spools you print your pictures with.</p>
-    <button id="exportMix" class="wide" type="button" data-i18n="mix.download">Download color card (3MF)</button>
+    <p data-i18n="x.p1"></p>
+    <button id="exportX" class="wide" type="button" data-i18n="x.download">Download color card (3MF)</button>
     <p class="hint" data-i18n-html="mix.printline"><strong>Print:</strong> white, cyan, magenta and yellow, layer height 0.1 mm, first layer 0.2 mm, 100% infill.</p>
     <p id="mixMsg" class="hint" role="status"></p>
   </section>
@@ -269,7 +280,8 @@
       <p id="cardSmall" class="hint" data-i18n="card.small" hidden>This screen is too small for the card and the patches around it (about 13 × 10 cm are needed). Use a monitor, laptop or tablet.</p>
       <ol id="cardHow">
         <li data-i18n="card.how1">Make the room dark: lamp off, curtain closed. Light falling on the card from the front makes every field look brighter than it is. Screen at full brightness, night mode and automatic brightness off.</li>
-        <li data-i18n="card.how2">Hold the card by the strip at its bottom and put it against the dashed frame. Move the slider until the frame is as wide as the card. Numbers readable, your hand coming from below so that it covers none of the pink dots. A card without the strip is held by a piece of tape.</li>
+        <li class="x-only" data-i18n="x.how2"></li>
+        <li class="old-only" data-i18n="card.how2">Hold the card by the strip at its bottom and put it against the dashed frame. Move the slider until the frame is as wide as the card. Numbers readable, your hand coming from below so that it covers none of the pink dots. A card without the strip is held by a piece of tape.</li>
         <li data-i18n="card.how3">Take a photo, straight from the front, from about 30 cm, without flash. All four pink dots must be in the picture. A camera is better than a phone: phones brighten shadows and push colors, which costs accuracy. Best of all is a raw file from a Sony camera (ARW).</li>
         <li data-i18n="card.how4">Get the photo onto this device (for example by mail to yourself, or by cable) and choose it below.</li>
       </ol>
@@ -287,25 +299,28 @@
   </section>
   <section id="cardP3" hidden>
     <p id="cardResult" role="status"></p>
+    <p id="cardSaveMsg" role="status"></p>
     <div id="cardPairs"></div>
+    <div id="cardX"></div>
   </section>
   <div class="dlgbtns">
     <button type="button" id="cardCancel" data-i18n="card.cancel">Close</button>
     <button type="button" id="cardBack" data-i18n="card.back">Back</button>
+    <button type="button" id="cardSave" data-i18n="x.save" hidden>Save this reading as a file</button>
     <button type="button" id="cardNext" class="primary" data-i18n="card.next">Next</button>
   </div>
 </dialog>
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=2026-12-07v"></script>
-<script src="js/i18n.js?v=2026-12-07v"></script>
-<script src="js/color.js?v=2026-12-07v"></script>
-<script src="js/solver.js?v=2026-12-07v"></script>
-<script src="js/mesh.js?v=2026-12-07v"></script>
-<script src="js/zip.js?v=2026-12-07v"></script>
-<script src="js/threemf.js?v=2026-12-07v"></script>
-<script src="js/calib.js?v=2026-12-07v"></script>
-<script src="js/app.js?v=2026-12-07v"></script>
+<script src="data/filaments.js?v=2026-12-10h"></script>
+<script src="js/i18n.js?v=2026-12-10h"></script>
+<script src="js/color.js?v=2026-12-10h"></script>
+<script src="js/solver.js?v=2026-12-10h"></script>
+<script src="js/mesh.js?v=2026-12-10h"></script>
+<script src="js/zip.js?v=2026-12-10h"></script>
+<script src="js/threemf.js?v=2026-12-10h"></script>
+<script src="js/calib.js?v=2026-12-10h"></script>
+<script src="js/app.js?v=2026-12-10h"></script>
 </body>
 </html>

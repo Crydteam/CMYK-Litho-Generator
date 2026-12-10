@@ -124,7 +124,8 @@
       apply(a);
     });
   });
-  // Whoever changes color, TD or name by hand has "Custom values"
+  // Whoever changes color or TD by hand has "Custom values". Not the part name: it is a label for the slicer,
+  // so its field carries no data-role and leaves the list entry, the set and the optimization alone.
   document.querySelectorAll('input[data-role]').forEach(function (el) {
     el.addEventListener('input', function () { const a = {}; a[el.dataset.role + '_db'] = ''; apply(a); });
   });
@@ -412,6 +413,61 @@
       layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((Math.max(1, Math.round(0.2 / h)) * h + range) * 1000) / 1000, fine: false, cover: 0.6,
     };
   }
+  // ---------- Pro settings kept while beginner mode is on ----------
+  // Beginner mode writes the automatic values into the fields (see compute) and the next read() saves them, so
+  // one click on the mode switch would wipe what the user had set in pro mode. The switch to beginner therefore
+  // keeps those values under a key of their own, and the switch back to pro returns them. Which values: the keys
+  // autoSettings() returns, so the two cannot drift apart. With nothing kept (first switch to pro, storage
+  // blocked or full) the automatic values stay in the fields.
+  const PRO_KEPT = STORE + '.pro';
+  function proKeptDrop() { try { localStorage.removeItem(PRO_KEPT); } catch (e) { /* nothing was kept then */ } }
+  function proKeptSave(keep) {
+    // Remove first: if the new values cannot be written (storage full), older ones must not come back in their place
+    try { localStorage.removeItem(PRO_KEPT); localStorage.setItem(PRO_KEPT, JSON.stringify(keep)); } catch (e) { /* nothing is kept then */ }
+  }
+  /** The kept values this version can use, or null. Like settingsLoad: only known keys, only values of the type the field gives (v: read()). */
+  function proKeptRead(v) {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(PRO_KEPT) || 'null'); } catch (e) { d = null; }
+    if (!d || typeof d !== 'object') return null;
+    const take = {};
+    Object.keys(autoSettings(v)).forEach(function (k) {
+      const x = d[k];
+      if (typeof x !== typeof v[k] || (typeof x === 'number' && !isFinite(x)) || (typeof x === 'string' && x.length > 200)) return;
+      take[k] = x;
+    });
+    return Object.keys(take).length ? take : null;
+  }
+  const proSwitch = document.querySelector('[data-p="pro"]');
+  // Only a click on the switch counts. Reset and a settings file change the mode as well, but they replace the settings.
+  proSwitch.addEventListener('input', function () {
+    const v = read();
+    if (!v.pro) {
+      // compute() has not run yet: the fields still hold the pro values
+      const keep = {};
+      Object.keys(autoSettings(v)).forEach(function (k) { keep[k] = v[k]; });
+      proKeptSave(keep);
+      return;
+    }
+    const kept = proKeptRead(v);
+    if (kept) {
+      apply(kept);
+      const now = read(); // saved at once, before the kept copy goes
+      // The list of suggestions marks one as applied. It stays only if color zone and relief are back at that one;
+      // after a run in beginner mode they are not, and the button "Optimize" offers a run for the pro settings.
+      const e = optResult && optResult.picks[GOAL_W[now.goal] ? now.goal : 0];
+      if (e && (e.zone !== now.zone || Math.abs(e.tmaxField - now.tmax) > 1e-6)) { dropAlt(); $('optMsg').textContent = ''; }
+    }
+    proKeptDrop();
+    // compute() follows from the listener every setting has (see Events)
+  });
+  // In pro mode a new nozzle sets the color cell (see Events). The kept cell follows as well, or the switch back
+  // to pro would bring the cell of the old nozzle.
+  $('nozzle').addEventListener('input', function () {
+    if (proSwitch.checked) return;
+    const v = read(), kept = proKeptRead(v);
+    if (kept && 'cell' in kept) { kept.cell = autoSettings(v).cell; proKeptSave(kept); }
+  });
   // ---------- Computation ----------
   function geometry(v) {
     let res = v.res, warn = '';
@@ -530,6 +586,10 @@
     render(); info(); syncFormat();
     // A change of the settings no longer starts the optimization by itself: the button next to the views does
     if (modeChanged && optResult) { showAlternatives(optResult.picks, GOAL_W[v.goal] ? v.goal : 0, optResult.tmin); $('optMsg').textContent = ''; }
+    // A run that is going was started for other settings: it starts over, or its result would be applied to
+    // settings it was not made for. Not during a test plate, which drives its own runs, and not after a
+    // language switch (signature null), which changes no input.
+    if (optRun && !optRun.cancel && !plateRunning && optBtnSig !== null && optBtnSignature(v) !== optBtnSig) queueAuto(true);
     optButton(v);
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(compute, ms || 140); }
@@ -849,8 +909,8 @@
     return { list: [{ fil: { id: 'td-stairs', name: t('td.name'), hex: '#cccccc' }, tris: m.carrier }], card: card };
   }
   /** Color card: white, cyan, magenta and yellow as chosen, independent of the image. */
-  function mixParts() {
-    const v = read(), card = CL.colorCard();
+  function mixParts(x) {
+    const v = read(), card = x ? CL.expertCard({ cell: Math.round(v.nozzle * 10) / 10 }) : CL.colorCard();
     const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: card.sol, h: card.h, base: card.base, tmax: 0 });
     syncSlots(v);
     const fils = CARD_ROLES.map(function (n) { return fil(v, n); });
@@ -879,8 +939,112 @@
     const v = read(), on = CARD_ROLES.filter(function (r) { return cardAbs(v, r); }), off = CARD_ROLES.filter(function (r) { return !cardAbs(v, r); });
     const names = function (l) { return l.map(label).join(', '); };
     $('cardState').textContent = !on.length ? '' : (off.length ? t('card.state.part', { names: names(on), lost: names(off) }) : t('card.state.all', { names: names(on) })) + ' ' + t(cardFile ? 'card.saved.file' : 'card.saved.browser');
-    $('cardClear').hidden = !on.length;
     $('cardVals').innerHTML = on.length ? calLines(CARD_ROLES.map(function (r) { return fil(v, r); }), v) : '';
+    $('cardClear').hidden = !xStatus() && !on.length;
+  }
+
+  // ---------- Expert mode ----------
+  // The color card (CL.expertCard, 30 fields) is read from a photo like the old card with 10 fields. Its
+  // readings are kept per set of filaments, and the figures are worked out from them each time
+  // (CL.expertFit), so a later version can get more out of an old reading.
+  const X_STORE = 'lithochroma.expert.v1';
+  let xLib = {};
+  try { xLib = xClean(JSON.parse(localStorage.getItem(X_STORE) || 'null')); } catch (e) { xLib = {}; }
+  /** A stored reading of the expert card: only numbers of the expected shape are kept, anything else gives null. */
+  function xCleanOne(r) {
+    const N = CL.XCARD_FIELDS.length, num3 = function (a) { return Array.isArray(a) && a.length === 3 && a.every(function (x) { return typeof x === 'number' && isFinite(x) && x >= 0 && x <= 1; }); };
+    if (!r || typeof r !== 'object' || !Array.isArray(r.readings) || r.readings.length !== N || !r.readings.every(num3)) return null;
+    const round = function (a) { return a.map(function (x) { return Math.round(x * 1e5) / 1e5; }); };
+    const out = { cell: typeof r.cell === 'number' && r.cell >= 0.2 && r.cell <= 1.2 ? r.cell : 0.4, date: typeof r.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.date) ? r.date : '', readings: r.readings.map(round), caps: null, stats: null };
+    if (Array.isArray(r.caps) && r.caps.length === N && r.caps.every(num3)) out.caps = r.caps.map(round);
+    if (Array.isArray(r.stats) && r.stats.length === N && r.stats.every(function (s) { return s && num3(s.mean) && num3(s.mod); })) out.stats = r.stats.map(function (s) { return { mean: round(s.mean), mod: round(s.mod) }; });
+    return out;
+  }
+  function xClean(lib) {
+    const out = {};
+    if (!lib || typeof lib !== 'object') return out;
+    Object.keys(lib).slice(0, 50).forEach(function (k) { if (k.length > 300 || !/^[a-z0-9|#./]+$/.test(k)) return; const r = xCleanOne(lib[k]); if (r) out[k] = r; });
+    return out;
+  }
+  function xSave() { try { localStorage.setItem(X_STORE, JSON.stringify(xLib)); } catch (e) { /* does not matter */ } }
+  /** The skin level whose strength of rows is nearest to the factor the card asks for. */
+  function xLevel(gain) {
+    let lvl = 0, bd = Infinity;
+    if (gain > 0) for (let i = 1; i < SKIN_GAIN.length; i++) { const d = Math.abs(Math.log(SKIN_GAIN[i] / gain)); if (d < bd) { bd = d; lvl = i; } }
+    return lvl;
+  }
+  /** What the expert card found (CL.expertFit), as plain numbers for the settings file: to be read, not read back in. */
+  function xFigures(r, cell) {
+    const F = CL.XCARD_FIELDS, name = function (id) { return F[id - 1].label; };
+    const rd = function (x) { return typeof x === 'number' && isFinite(x) ? Math.round(x * 1e4) / 1e4 : null; }, r3 = function (a) { return a.map(rd); };
+    const out = { note: 'Worked out from "expert", the readings of the full calibration card. For reading; loading the file ignores this part.', cellMm: cell, deviation: rd(r.rms), lossOfAllFields: r3(r.k), absorptionPerMm: {}, lightLetThrough: {}, layers: {} };
+    CARD_ROLES.forEach(function (role, i) {
+      out.absorptionPerMm[role] = r3(r.abs[role]);
+      out.lightLetThrough[role + (i ? ', per 0.1 mm layer' : ', per 1 mm')] = r.abs[role].map(function (a) { return rd(Math.exp(-a * (i ? 0.1 : 1))); });
+    });
+    r.layers.forEach(function (l, f) { out.layers[CARD_ROLES[f + 1] + ', per layer in a stack of 1 / 2 / 3'] = l.map(rd); });
+    out.stacks = r.mixes.map(function (m) { return { field: name(m.id), measuredByCalculated: r3(m.dev) }; });
+    out.upsideDown = r.order.map(function (m) { return { field: name(m.b), against: name(m.a), ratio: r3(m.dev) }; });
+    out.white = r.white.map(function (m) { return { mm: m.thick, measuredByCalculated: r3(m.dev) }; });
+    out.rows = r.lines.map(function (m) { return { field: name(m.id), measuredByAreaBlend: r3(m.dev), thinnedColorByAreaBlend: rd(m.thin), rowsLeftToSee: rd(m.mod) }; });
+    out.blur = r.blur.map(function (b) { return { underMm: b.thick, sigmaMm: rd(b.sigma) }; });
+    out.skin = { partOfPerfectBlend: rd(r.skin.part), gain: rd(r.skin.gain), suggestedLevel: r.skin.gain > 0 ? xLevel(r.skin.gain) : null };
+    return out;
+  }
+  /** What the expert card found (CL.expertFit), as HTML. Only numbers and the fields' own labels go in. */
+  function xReport(r) {
+    const F = CL.XCARD_FIELDS, name = function (id) { return esc(F[id - 1].label); };
+    const pc = function (x) { return x === null || x === undefined ? '–' : (x * 100 < 10 ? dec(Math.round(x * 1000) / 10) : String(Math.round(x * 100))) + ' %'; };
+    const dv = function (x) { if (x === null || x === undefined) return '–'; const p = Math.round((x - 1) * 100); return (p > 0 ? '+' : p < 0 ? '−' : '±') + Math.abs(p) + ' %'; };
+    const row = function (head, cells) { return '<tr><th>' + head + '</th>' + cells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; };
+    const tab = function (head, cols, rows) { return '<h3>' + esc(head) + '</h3><table class="xtab"><thead>' + row('', cols.map(esc)) + '</thead><tbody>' + rows.join('') + '</tbody></table>'; };
+    const rgb = [t('x.c.r'), t('x.c.g'), t('x.c.b')];
+    let top = tab(t('x.r.abs'), rgb, CARD_ROLES.map(function (role, i) { const d = i ? 0.1 : 1; return row(esc(label(role)), r.abs[role].map(function (a) { return pc(Math.exp(-a * d)); })); }));
+    let h = tab(t('x.r.layers'), ['1', '2', '3'], r.layers.map(function (l, f) { return row(esc(label(CARD_ROLES[f + 1]) + ' (' + rgb[f] + ')'), l.map(pc)); }));
+    h += tab(t('x.r.mix'), rgb, r.mixes.map(function (m) { return row(name(m.id), m.dev.map(dv)); }));
+    h += tab(t('x.r.order'), rgb, r.order.map(function (m) { return row(name(m.b) + ' : ' + name(m.a), m.dev.map(dv)); }));
+    h += tab(t('x.r.white'), rgb, r.white.map(function (m) { return row(dec(m.thick) + ' mm', m.dev.map(dv)); }));
+    h += tab(t('x.r.lines'), rgb.concat([t('x.c.thin'), t('x.c.mod')]), r.lines.map(function (m) { return row(name(m.id), m.dev.map(dv).concat([dv(m.thin), pc(m.mod)])); }));
+    h += '<p>' + r.blur.map(function (b) { return esc(b.sigma === null ? t('x.r.blur.none', { t: dec(b.thick) }) : t('x.r.blur', { t: dec(b.thick), s: dec(Math.round(b.sigma * 100) / 100) })); }).join(' ') + '</p>';
+    top += '<p>' + esc(r.skin.gain ? t('x.r.skin', { p: Math.round(r.skin.part * 100), lvl: xLevel(r.skin.gain) }) : t('x.r.skin.none')) + '</p>';
+    return top + '<details class="xmore"><summary>' + esc(t('x.more')) + '</summary>' + h + '</details>';
+  }
+  /** The reading kept for the filaments in use: its figures, the file button, and the button for the suggested skin level. */
+  function xStatus() {
+    const rec = xLib[cardKey(read())], r = rec ? CL.expertFit(rec.readings, CL.PHOTO_FLOOR, rec.caps, rec.stats, { cell: rec.cell }) : null;
+    $('xVals').innerHTML = r && r.ok ? '<p>' + esc(t('x.stored', { date: rec.date || '?' })) + '</p>' + xReport(r) : '';
+    $('xSave').hidden = !rec;
+    if (!rec) $('xMsg').textContent = '';
+    // the level is a suggestion from one measurement: it is set only by this button
+    const lvl = r && r.ok && r.skin.gain > 0 ? xLevel(r.skin.gain) : null, sb = $('xSkinSet');
+    sb.hidden = lvl === null || String(lvl) === $('skin_lvl').value;
+    sb.dataset.lvl = lvl === null ? '' : String(lvl);
+    sb.textContent = lvl === null ? '' : t('x.skin.set', { lvl: lvl });
+    return !!rec;
+  }
+  /** Step 3 of the dialog for the expert card: every field next to what the model expects, then the figures. */
+  function xShow() {
+    const rd = cw.read, r = CL.expertFit(rd.readings, CL.PHOTO_FLOOR, rd.caps, rd.stats, { cell: cw.cell }), pairs = $('cardPairs');
+    pairs.textContent = '';
+    cw.fit = r.ok ? r : null;
+    $('cardNext').textContent = t('card.apply');
+    $('cardNext').disabled = !r.ok;
+    if (!r.ok) { $('cardResult').textContent = t(r.why === 'weak' ? 'card.weak' : 'card.few'); return; }
+    const bad = r.rms > 0.4;
+    if (bad) { cw.fit = null; $('cardNext').disabled = true; }
+    $('cardSave').disabled = !cw.fit;
+    $('cardResult').textContent = t(bad ? 'card.bad' : r.rms > 0.25 || rd.clipped ? 'card.rough' : 'card.good', { n: 15, p: Math.round(r.rms * 100) }) + (rd.clipped && !bad ? ' ' + t('card.clipnote') : '') + ' ' + t('x.apply.note');
+    const ex = function (n, thick) { return CL.cardExpect({ n: n, white: thick - CL.CARD_H * (n[0] + n[1] + n[2]) }, r.abs).map(function (x, ch) { return x * r.k[ch]; }); };
+    CL.XCARD_FIELDS.forEach(function (fd, n) {
+      const fig = document.createElement('figure'), pair = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span'), cap = document.createElement('figcaption');
+      const lines = fd.kind === 'lines', e = ex(fd.n, fd.thick), eo = lines ? ex(fd.on, fd.thick) : e;
+      pair.className = 'pair';
+      a.style.background = css(lines && rd.stats && rd.stats[n] ? rd.stats[n].mean : rd.readings[n]);
+      b.style.background = css(e.map(function (x, ch) { return lines ? fd.frac * eo[ch] + (1 - fd.frac) * x : x; }));
+      cap.textContent = fd.label;
+      pair.appendChild(a); pair.appendChild(b); fig.appendChild(pair); fig.appendChild(cap); pairs.appendChild(fig);
+    });
+    $('cardX').innerHTML = xReport(r);
   }
 
   // The guided calibration: print the card, photograph it on the screen, apply what the photo says.
@@ -889,13 +1053,13 @@
   const CARD_SCALE = 'lithochroma.card.scale';
   const css = function (lin) { return 'rgb(' + lin.map(function (x) { return Math.round(CL.linToSrgb(Math.max(0, Math.min(1, x))) * 255); }).join(',') + ')'; };
   const cardKey = function (v) { return CARD_ROLES.map(function (r) { return cardSig(v, r); }).join('/'); };
-  function cardStart() {
-    const v = read();
-    // a photo belongs to the filaments it was taken for
-    if (!cw || cw.key !== cardKey(v)) {
+  function cardStart(x) {
+    const v = read(), xm = x !== false; // false: the old card with 10 fields; anything else (a click hands over its event) the color card
+    // a photo belongs to the filaments it was taken for, and to its card
+    if (!cw || cw.key !== cardKey(v) || !!cw.x !== xm) {
       let k = 96 / 25.4; // CSS pixels per millimeter if the screen were what the browser assumes; the slider sets the real value
       try { const s = parseFloat(localStorage.getItem(CARD_SCALE)); if (s >= 2.4 && s <= 8) k = s; } catch (e) { /* does not matter */ }
-      cw = { key: cardKey(v), step: 1, fit: null, scale: k, photo: null, read: null, taps: [], note: '', load: 0 };
+      cw = { key: cardKey(v), x: xm, stage: xm ? CL.XCARD_STAGE : CL.CARD_STAGE, cell: Math.round(v.nozzle * 10) / 10, step: xm ? 1 : 2, fit: null, scale: k, photo: null, read: null, taps: [], note: '', load: 0 };
     }
     cardShow();
     const dlg = $('cardDlg');
@@ -903,7 +1067,7 @@
   }
   /** Draws what gets photographed: white under the card, gray and color patches, a dot in each corner. */
   function cardStageDraw() {
-    const st = CL.CARD_STAGE, k = cw.scale, el = $('cardStage');
+    const st = cw.stage, k = cw.scale, el = $('cardStage');
     el.textContent = '';
     el.style.width = st.w * k + 'px'; el.style.height = st.h * k + 'px';
     const box = function (at, bg, cls) {
@@ -930,11 +1094,12 @@
     if (!cw || !file) return;
     // of several pictures chosen quickly the last one counts, whichever is decoded first
     const mine = cw, id = ++cw.load;
-    const take = function (pixels) {
+    const take = function (pixels, linear) {
       cw.step = 2;
       cw.photo = pixels;
+      cw.linear = !!linear; // from a raw file: read as the light itself (CL.photoRead)
       cw.taps = []; cw.read = null; cw.fit = null; cw.note = '';
-      const dots = CL.photoDots(cw.photo), r = dots ? CL.photoRead(cw.photo, dots) : null;
+      const dots = CL.photoDots(cw.photo), r = dots ? CL.photoRead(cw.photo, dots, cw.stage, { linear: cw.linear }) : null;
       if (r && r.ok) cw.read = r;
       cardShow();
     };
@@ -945,8 +1110,8 @@
       rd.onload = function () {
         if (cw !== mine || cw.load !== id) return;
         let p = null;
-        try { p = CL.arwDecode(rd.result); } catch (e) { p = null; }
-        if (p) take(new ImageData(p.data, p.width, p.height)); else refuse('card.photo.raw');
+        try { p = CL.arwDecode(rd.result, mine.x ? 2 : 4); } catch (e) { p = null; } // the expert card has rows to look at: twice the detail
+        if (p) take(new ImageData(p.data, p.width, p.height), true); else refuse('card.photo.raw');
       };
       rd.onerror = function () { if (cw === mine && cw.load === id) refuse('card.photo.format'); };
       rd.readAsArrayBuffer(file);
@@ -956,7 +1121,9 @@
     im.onload = function () {
       URL.revokeObjectURL(url);
       if (cw !== mine || cw.load !== id) return;
-      const k = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+      // The expert card has rows 0.4 mm wide to look at. Shrinking a photo mixes neighboring pixels as camera
+      // bytes, not as light, which makes fine rows read darker than they are: a 12 megapixel photo is kept whole.
+      const k = Math.min(1, (mine.x ? 4800 : 1800) / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
       cv.width = Math.max(1, Math.round(im.naturalWidth * k)); cv.height = Math.max(1, Math.round(im.naturalHeight * k));
       const ctx = cv.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(im, 0, 0, cv.width, cv.height);
@@ -967,7 +1134,7 @@
   }
   /** The photo with what was read marked on it, or the dots tapped so far. */
   function cardPaint() {
-    const p = cw.photo, cv = $('cardCanvas'), st = CL.CARD_STAGE;
+    const p = cw.photo, cv = $('cardCanvas'), st = cw.stage;
     cv.width = p.width; cv.height = p.height;
     const ctx = cv.getContext('2d'), lw = Math.max(2, p.width / 450);
     ctx.putImageData(p, 0, 0);
@@ -1003,7 +1170,7 @@
     cw.taps.push(p);
     cw.note = '';
     if (cw.taps.length === 4) {
-      const r = CL.photoRead(cw.photo, cw.taps);
+      const r = CL.photoRead(cw.photo, cw.taps, cw.stage, { linear: cw.linear });
       if (r.ok) cw.read = r; else cw.note = 'card.photo.miss';
       cw.taps = [];
     }
@@ -1015,7 +1182,14 @@
     if (st !== 2 || cw.photo) $('cardDlg').style.width = '';
     [1, 2, 3].forEach(function (n) { $('cardP' + n).hidden = n !== st; });
     Array.prototype.forEach.call($('cardSteps').children, function (li, n) { li.classList.toggle('on', n === st - 1); if (n === st - 1) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
-    $('cardBack').hidden = st === 1;
+    $('cardBack').hidden = st === 1 || (!cw.x && st === 2 && !cw.photo); // the old card is no longer printed: it starts at the photo
+    $('cardTitle').textContent = t(cw.x ? 'card.open' : 'card.old.title');
+    $('cardDlg').classList.toggle('xcard', !!cw.x);
+    $('cardPairs').classList.toggle('x', !!cw.x);
+    $('cardX').innerHTML = '';
+    $('cardSave').hidden = !(st === 3 && cw.x); // the expert card's reading can be kept as a file without applying it
+    $('cardSave').disabled = true;
+    $('cardSaveMsg').textContent = '';
     $('cardNext').hidden = false;
     $('cardNext').disabled = false;
     if (st === 1) $('cardNext').textContent = t('card.printed');
@@ -1026,6 +1200,7 @@
       if (cw.photo) cardPaint();
       else { $('cardScale').value = cw.scale; cardStageDraw(); $('cardShotMsg').textContent = cw.note ? t(cw.note) : ''; }
     }
+    if (st === 3 && cw.x) { xShow(); return; }
     if (st === 3) {
       const readings = cw.read.readings, r = CL.cardFit(readings, CL.PHOTO_FLOOR, cw.read.caps);
       cw.fit = r.ok ? r : null;
@@ -1038,7 +1213,7 @@
       // fields that contradict each other this much give values worse than the built-in ones: not offered for use
       const bad = r.spare >= 1 && r.rms > 0.4;
       if (bad) { cw.fit = null; $('cardNext').disabled = true; }
-      $('cardResult').textContent = t(bad ? 'card.bad' : r.spare < 2 ? 'card.thin' : r.rms > 0.25 ? 'card.rough' : 'card.good', { n: r.used, p: p });
+      $('cardResult').textContent = t(bad ? 'card.bad' : r.spare < 2 ? 'card.thin' : r.rms > 0.25 || cw.read.clipped ? 'card.rough' : 'card.good', { n: r.used, p: p }) + (cw.read.clipped && !bad ? ' ' + t('card.clipnote') : '');
       // the fit explains each field up to a common factor (what all fields lose alike): scale it to the readings
       let k = 0, cnt = 0;
       CL.CARD_FIELDS.forEach(function (fd, n) {
@@ -1065,6 +1240,10 @@
       if (cardKey(v) !== cw.key) { cw = null; $('cardDlg').close(); cardStatus(); return; }
       const set = {};
       CARD_ROLES.forEach(function (r) { set[cardSig(v, r)] = cw.fit.abs[r]; });
+      if (cw.x) {
+        const rec = xCleanOne({ cell: cw.cell, date: new Date().toISOString().slice(0, 10), readings: cw.read.readings, caps: cw.read.caps, stats: cw.read.stats });
+        if (rec) { xLib[cw.key] = rec; xSave(); }
+      }
       cardChanged(set, []);
       cw = null; // used up: the next card starts fresh
       $('cardDlg').close();
@@ -1081,7 +1260,8 @@
       // a dot set by hand is taken back first, then the photo
       if (cw.photo && !cw.read && cw.taps.length) { cw.taps.pop(); cw.note = ''; cardShow(); return; }
       if (cw.photo) { cardRetake(); return; }
-      cw.step = 1; cw.note = '';
+      if (cw.x) cw.step = 1;
+      cw.note = '';
     }
     cardShow();
   }
@@ -1149,10 +1329,15 @@
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
   }
-  async function deflate(u8) {
-    if (typeof CompressionStream === 'undefined') return null;
-    const s = new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-    return new Uint8Array(await new Response(s).arrayBuffer());
+  /**
+   * What the user reads when an export fails. A model that is too large (CL.tooBig), or one the browser has
+   * no memory for (it reports that as a RangeError: string, array or buffer too long), gets words that say
+   * what to do; the technical message would not.
+   */
+  function exportFail(e, plate) {
+    const text = String((e && e.message) || e);
+    const big = (e && e.tooBig) || e instanceof RangeError || /out of memory|allocation/i.test(text);
+    return big ? (plate ? t('plate.toobig') : t('exp.toobig')) : t('exp.fail', { msg: text });
   }
   function printInfo(list) {
     const g = state.g, v = state.v, n2 = function (x) { return String(Math.round(x * 100) / 100); };
@@ -1238,14 +1423,14 @@
   $('slicerClose').addEventListener('click', function () { $('slicerDlg').close(); });
 
   function runExport(kind) {
-    const mix = kind === 'mix', cal = kind === 'cal' || mix; // cal: a calibration print, needs no image
+    const x = kind === 'x', mix = kind === 'mix' || x, cal = kind === 'cal' || mix; // cal: a calibration print, needs no image; x: the expert card
     if (!state && !cal) return;
-    const msg = $(mix ? 'mixMsg' : cal ? 'tdMsg' : 'exportMsg'), btns = document.querySelectorAll('#export3mf, #exportZip, #exportCal, #exportMix');
+    const msg = $(mix ? 'mixMsg' : cal ? 'tdMsg' : 'exportMsg'), btns = document.querySelectorAll('#export3mf, #exportZip, #exportCal, #exportMix, #exportX');
     btns.forEach(function (b) { b.disabled = true; });
     msg.textContent = t('exp.mesh');
     setTimeout(async function () {
       try {
-        const g = cal ? null : state.g, stairs = mix ? mixParts() : cal ? stairsParts() : null, all = cal ? stairs.list : parts();
+        const g = cal ? null : state.g, stairs = mix ? mixParts(x) : cal ? stairsParts() : null, all = cal ? stairs.list : parts();
         const list = all.filter(function (p) { return p.tris.length; });
         const skipped = all.filter(function (p) { return !p.tris.length; }).map(function (p) { return p.fil.name; });
         const stem = mix ? t('mix.stem') : cal ? t('td.stem') : 'lithochroma_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
@@ -1257,10 +1442,11 @@
           const fine = !cal && g.hz < g.h ? CL.ranges3mf([{ min: g.base, max: state.zFlat, layer: g.hz }]) : null;
           // Print settings travel with the object, so the slicer does not need to be set by hand
           const settings = Object.assign({ layer_height: cal ? 0.1 : Math.round(g.h * 1000) / 1000 }, SLICER_PRESET);
-          const files = CL.files3mf(CL.model3mf(pl, stem), CL.config3mf(pl, stem, settings), fine);
+          // The model text is written and deflated piece by piece: in one piece it does not fit into memory for a full plate
+          const files = CL.files3mf(CL.model3mfChunks(pl, stem), CL.config3mf(pl, stem, settings), fine);
           msg.textContent = t('exp.pack');
-          for (const f of files) { const c = await deflate(f.data); if (c) f.comp = c; }
-          download(CL.zipParts(files), stem + '.3mf', 'model/3mf');
+          await new Promise(function (ok) { setTimeout(ok, 30); }); // lets the message show before the page is busy
+          download(await CL.zipPack(files), stem + '.3mf', 'model/3mf');
         } else {
           const files = list.map(function (p) { return { name: p.fil.slot + '_' + p.fil.id + '.stl', data: CL.stl(p.tris) }; });
           files.push({ name: t('pi.file'), data: new TextEncoder().encode(printInfo(list)) });
@@ -1275,7 +1461,7 @@
         }
         showSlicer(cal ? slicerSections({ first: 0.2, layer: 0.1, slots: mix ? stairs.list : null, range: '', is3mf: true }) : printRows(list, kind === '3mf'), stem);
       } catch (e) {
-        msg.textContent = t('exp.fail', { msg: e.message });
+        msg.textContent = exportFail(e);
       }
       btns.forEach(function (b) { b.disabled = false; });
       syncActions();
@@ -1547,6 +1733,7 @@
       const v = read();
       optDone = v.pro ? null : optSignature(v); // a pro-mode run says nothing about the beginner settings
       optBtnSig = optBtnSignature(v); optButton(v);
+      const tun = tuning(); // read once: the set may change while the run is going, and one run must not mix two
       const plain = Object.assign({}, v, { auto_zone: 0, auto_range: 0 });
       const base = v.pro ? v : Object.assign({}, v, autoSettings(plain));
       // coarse first: enough for comparing and much faster
@@ -1554,7 +1741,7 @@
       const gC = geometry(coarse), dataC = readPixels(gC, coarse);
       const params = function (g, zone, range, vv) {
         const f = filaments(vv || v, zone);
-        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER, thin: g.m * g.res, ...tuning() };
+        return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: g.tmin + range, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER, thin: g.m * g.res, ...tun };
       };
       const variant = function (g, zone, range, r) {
         return { zone: zone, range: range, err: r.err, changes: r.changes, contrast: r.contrast,
@@ -1899,7 +2086,7 @@
       let imgs;
       try { imgs = await plateImages(); } catch (e) { msg.textContent = t('plate.loadfail'); return; }
       const bySlot = {}, items = [], shots = [], rows = Math.ceil(ids.length / n); // rows in use; the first photo sits top left
-      let wMm = 0, hMm = 0, hz = 0, hLayer = 0, zTop = 0, base = 0, first = 0;
+      let wMm = 0, hMm = 0, hz = 0, hLayer = 0, zTop = 0, base = 0, first = 0, tris = 0;
       for (let i = 0; i < ids.length && !run.cancel; i++) {
         const id = ids[i], name = t('plate.img.' + id);
         msg.textContent = t('plate.step', { i: i + 1, k: ids.length, name: name });
@@ -1919,8 +2106,9 @@
           if (!a.length) return;
           for (let q = 0; q < a.length; q += 3) { a[q] += dx; a[q + 1] += dy; }
           const e = bySlot[p.fil.slot] || (bySlot[p.fil.slot] = { fil: p.fil, chunks: [], len: 0 });
-          e.chunks.push(a); e.len += a.length;
+          e.chunks.push(a); e.len += a.length; tris += a.length / 9;
         });
+        CL.check3mf(tris); // too large already: say so now, not after the remaining photos
         // the backlit preview of this photo, for the overview of the whole plate
         const cv = document.createElement('canvas'), sim = state.sol.sim; cv.width = g.iw; cv.height = g.ih;
         const cx = cv.getContext('2d'), id8 = cx.createImageData(g.iw, g.ih);
@@ -1958,7 +2146,7 @@
       $('plateExport').disabled = false;
       plateView(true);
     } catch (e) {
-      msg.textContent = t('exp.fail', { msg: e.message });
+      msg.textContent = exportFail(e, true);
     } finally {
       plateRunning = null;
       btn.textContent = t('plate.run');
@@ -1976,13 +2164,13 @@
     try {
       msg.textContent = t('exp.mesh');
       await new Promise(function (ok) { setTimeout(ok, 30); });
-      const files = CL.files3mf(CL.model3mf(r.pl, r.stem), CL.config3mf(r.pl, r.stem, r.settings), r.fine);
+      const files = CL.files3mf(CL.model3mfChunks(r.pl, r.stem), CL.config3mf(r.pl, r.stem, r.settings), r.fine);
       msg.textContent = t('exp.pack');
-      for (const f of files) { const c = await deflate(f.data); if (c) f.comp = c; }
-      download(CL.zipParts(files), r.stem + '.3mf', 'model/3mf');
+      await new Promise(function (ok) { setTimeout(ok, 30); });
+      download(await CL.zipPack(files), r.stem + '.3mf', 'model/3mf');
       msg.textContent = t('plate.saved', { name: r.stem + '.3mf' });
       showSlicer(r.sections, r.stem);
-    } catch (e) { msg.textContent = t('exp.fail', { msg: e.message }); }
+    } catch (e) { msg.textContent = exportFail(e, true); }
     btn.disabled = !plateResult;
   });
 
@@ -2008,10 +2196,74 @@
   /** The two tabs of the side panel: making a lithophane, and the test prints for calibrating. */
   function showTab(name) {
     document.body.classList.toggle('tab-cal', name === 'cal');
+    document.body.classList.toggle('tab-res', name === 'res');
+    if (name === 'res') resShow();
     if (name === 'cal') { $('skinLvlCal').value = $('skin_lvl').value; calFilaments(); plateView(!!plateResult); } else plateView(false);
     document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === name)); });
   }
   document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { showTab(b.dataset.tab); }); });
+  // ---------- Results tab: photos of test prints per filament set ----------
+  // The list of photos (data/results.js, written by tools/make-results.js) is loaded when the tab is first opened.
+  const RES_IDS = ['portrait-light', 'portrait-dark', 'family', 'lake', 'sunset', 'kingfisher', 'city-night', 'macaws', 'pets'];
+  let resLoad = null;
+  function resList() {
+    if (CL.RESULTS) return Promise.resolve(CL.RESULTS);
+    return resLoad || (resLoad = new Promise(function (ok, fail) {
+      const sc = document.createElement('script'), cur = document.querySelector('script[src*="js/app.js"]'), q = cur ? (cur.getAttribute('src').split('?')[1] || '') : '';
+      sc.src = 'data/results.js' + (q ? '?' + q : '');
+      sc.onload = function () { if (CL.RESULTS) ok(CL.RESULTS); else fail(new Error('no data')); };
+      sc.onerror = function () { resLoad = null; fail(new Error('load')); };
+      document.head.appendChild(sc);
+    }));
+  }
+  /** Sorts the files of one set by what their names say (see img/results/README.md). */
+  function resSort(files) {
+    const out = { photos: [], plate: [], cal: [], more: [] };
+    files.forEach(function (f) {
+      const n = f.toLowerCase(), id = RES_IDS.filter(function (x) { return n.indexOf(x) === 0; })[0];
+      if (id) out.photos.push({ file: f, id: id });
+      else if (/^(plate|platte)/.test(n)) out.plate.push({ file: f });
+      else if (/^(cal|kal)/.test(n)) out.cal.push({ file: f });
+      else out.more.push({ file: f });
+    });
+    out.photos.sort(function (a, b) { return RES_IDS.indexOf(a.id) - RES_IDS.indexOf(b.id) || (a.file < b.file ? -1 : 1); });
+    return out;
+  }
+  function resDraw(lib) {
+    const kits = Object.keys(CL.FILAMENT_KITS).filter(function (k) { return k !== 'generic'; });
+    const url = function (k, f) { return 'img/results/' + encodeURIComponent(k) + '/' + encodeURIComponent(f); };
+    const fig = function (k, p, cap) {
+      const u = esc(url(k, p.file)), img = '<img src="' + u + '" alt="' + esc(cap) + '" loading="lazy">';
+      const body = p.id ? '<div class="duo"><img src="img/test/' + p.id + '.jpg" alt="" loading="lazy">' + img + '</div>' : img;
+      return '<figure><a href="' + u + '" target="_blank" rel="noopener">' + body + '</a><figcaption>' + esc(cap) + '</figcaption></figure>';
+    };
+    const block = function (k, head, list, wide, cap) {
+      return list.length ? '<h3>' + esc(head) + '</h3><div class="resgrid' + (wide ? ' wide' : '') + '">' + list.map(function (p) { return fig(k, p, cap(p)); }).join('') + '</div>' : '';
+    };
+    const plain = function (p) { return p.file.replace(/\.[a-z]+$/i, ''); };
+    $('results').innerHTML = kits.map(function (k) {
+      const s = resSort(lib[k] || []), n = (lib[k] || []).length;
+      const fils = CL.FILAMENTS.filter(function (f) { return f.kit === k; });
+      const line = fils.map(function (f) { return '<span><i style="background:' + esc(f.hex) + '"></i>' + esc(f.name) + ' · TD ' + esc(dec(f.td)) + (f.abs ? ' · ' + esc(t('res.measured')) : '') + '</span>'; }).join('');
+      // the measured values in short: how much red, green and blue light each filament lets through
+      const pc = function (a, d) { const p = Math.exp(-a * d) * 100; return (p < 10 ? dec(Math.round(p * 10) / 10) : String(Math.round(p))) + ' %'; };
+      const meas = fils.filter(function (f) { return f.abs; }), noteKey = 'res.note.' + k;
+      const vals = meas.length ? '<h3>' + esc(t('x.r.abs')) + '</h3><table class="xtab"><thead><tr><th></th>' + ['x.c.r', 'x.c.g', 'x.c.b'].map(function (c) { return '<td>' + esc(t(c)) + '</td>'; }).join('') + '</tr></thead><tbody>' +
+        meas.map(function (f) { return '<tr><th>' + esc(label(f.role)) + '</th>' + f.abs.map(function (a) { return '<td>' + pc(a, f.role === 'white' ? 1 : 0.1) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' +
+        (t(noteKey) !== noteKey ? '<p class="resnone">' + esc(t(noteKey)) + '</p>' : '') : '';
+      return '<article id="res_' + esc(k) + '"><h2>' + esc(CL.FILAMENT_KITS[k]) + '</h2><div class="resfil">' + line + '</div>' + vals +
+        (n ? block(k, t('res.photos'), s.photos, false, function (p) { return t('plate.img.' + p.id); }) + block(k, t('res.plate'), s.plate, true, plain) +
+          block(k, t('res.cal'), s.cal, true, plain) + block(k, t('res.more'), s.more, false, plain) : '<p class="resnone">' + esc(t('res.none')) + '</p>') + '</article>';
+    }).join('');
+    $('resNav').innerHTML = kits.map(function (k) { return '<button type="button" data-kit="' + esc(k) + '">' + esc(CL.FILAMENT_KITS[k]) + ' <small>· ' + esc(t('res.count', { n: (lib[k] || []).length })) + '</small></button>'; }).join('');
+  }
+  function resShow() {
+    resList().then(resDraw, function () { $('results').innerHTML = '<p class="resnone">' + esc(t('res.fail')) + '</p>'; $('resNav').textContent = ''; });
+  }
+  $('resNav').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button[data-kit]'), el = b && document.getElementById('res_' + b.dataset.kit);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   // The test card is an image like any other, but the user stays on this tab: the preview shows the card,
   // and the button below the level exports it (the same export as on the first tab).
   $('skinTest').addEventListener('click', function () { loadSkinTest(); plateView(false); });
@@ -2066,7 +2318,22 @@
     download([JSON.stringify(d, null, 2)], 'lithochroma_diagnose.json', 'application/json');
     $('debugMsg').textContent = t('debug.done');
   });
-  $('exportMix').addEventListener('click', function () { runExport('mix'); });
+  $('exportX').addEventListener('click', function () { runExport('x'); });
+  $('cardOld').addEventListener('click', function () { cardStart(false); });
+  $('xSkinSet').addEventListener('click', function () {
+    const lvl = $('xSkinSet').dataset.lvl;
+    if (!lvl) return;
+    $('skin_lvl').value = lvl; $('skin_lvl').dispatchEvent(new Event('input', { bubbles: true }));
+    xStatus();
+  });
+  $('skin_lvl').addEventListener('input', function () { xStatus(); });
+  $('xSave').addEventListener('click', function () { if (xLib[cardKey(read())]) $('xMsg').textContent = t('x.saved', { name: settingsWrite('colorcard') }); });
+  // in the dialog: the reading on show, whether or not it gets applied
+  $('cardSave').addEventListener('click', function () {
+    if (!cw || !cw.x || !cw.fit || !cw.read) return;
+    const rec = xCleanOne({ cell: cw.cell, date: new Date().toISOString().slice(0, 10), readings: cw.read.readings, caps: cw.read.caps, stats: cw.read.stats });
+    if (rec) $('cardSaveMsg').textContent = t('x.saved', { name: settingsWrite('colorcard', rec, cw.fit) });
+  });
   $('cardOpen').addEventListener('click', cardStart);
   $('cardNext').addEventListener('click', cardNext);
   $('cardBack').addEventListener('click', cardBack);
@@ -2091,7 +2358,7 @@
     const f = Array.prototype.filter.call(ev.clipboardData.files || [], function (x) { return /^image\//.test(x.type); })[0];
     if (f) { ev.preventDefault(); cardLoad(f); }
   });
-  $('cardClear').addEventListener('click', function () { const v = read(); cw = null; cardChanged({}, CARD_ROLES.map(function (r) { return cardSig(v, r); })); cardStatus(); clearOpt(); schedule(); });
+  $('cardClear').addEventListener('click', function () { const v = read(); cw = null; delete xLib[cardKey(v)]; xSave(); cardChanged({}, CARD_ROLES.map(function (r) { return cardSig(v, r); })); cardStatus(); clearOpt(); schedule(); });
   ['td_from', 'td_to', 'td_step'].forEach(function (id) { $(id).addEventListener('input', tdInfo); });
   $('nozzle').addEventListener('input', function () { if (document.body.classList.contains('pro')) apply({ cell: Math.round(parseFloat($('nozzle').value) * 10) / 10 }); });
   // ---------- Settings as a file ----------
@@ -2099,19 +2366,36 @@
   // per filament set can be kept and moved to another browser. Not the image, and not what belongs to it
   // (crop, rotation, magnifier, the result of the optimization).
   const SET_SKIP = ['rot', 'offX', 'offY', 'zoom', 'auto_zone', 'auto_range'];
-  function settingsSave() {
+  /**
+   * The settings file as an object. rec, fit: a reading of the expert card that is not applied (yet) and what
+   * CL.expertFit made of it; the file then holds its absorptions as the color card's values, so loading the
+   * file applies that reading. Without them: the values in use and the stored reading, if there is one.
+   */
+  function settingsFile(rec, fit) {
     const v = read(), keep = {}, cal = {};
     Object.keys(v).forEach(function (k) { if (SET_SKIP.indexOf(k) < 0) keep[k] = v[k]; });
-    CARD_ROLES.forEach(function (r) { const a = cardAbs(v, r); if (a) cal[cardSig(v, r)] = a; });
-    const name = 'lithochroma_settings_' + (String(kitSel.value || '').replace(/[^a-z0-9-]/gi, '') || 'custom') + '.json';
-    download([JSON.stringify({ app: 'LithoChroma', kind: 'settings', version: 1, saved: new Date().toISOString(), settings: keep, calibration: cal }, null, 2)], name, 'application/json');
-    $('setMsg').textContent = t('set.saved', { name: name });
+    CARD_ROLES.forEach(function (r) { const a = fit ? fit.abs[r].map(function (x) { return Math.round(x * 1e4) / 1e4; }) : cardAbs(v, r); if (a) cal[cardSig(v, r)] = a; });
+    const out = { app: 'LithoChroma', kind: 'settings', version: 1, saved: new Date().toISOString(), settings: keep, calibration: cal }, x = rec || xLib[cardKey(v)];
+    if (x) {
+      out.expert = x;
+      const f = fit || CL.expertFit(x.readings, CL.PHOTO_FLOOR, x.caps, x.stats, { cell: x.cell });
+      if (f && f.ok) out.report = xFigures(f, x.cell);
+    }
+    return out;
   }
+  /** Writes the settings file; returns its name. stem: 'settings', or 'expert' for the one from the expert card. */
+  function settingsWrite(stem, rec, fit) {
+    const name = 'lithochroma_' + stem + '_' + (String(kitSel.value || '').replace(/[^a-z0-9-]/gi, '') || 'custom') + '.json';
+    download([JSON.stringify(settingsFile(rec, fit), null, 2)], name, 'application/json');
+    return name;
+  }
+  function settingsSave() { $('setMsg').textContent = t('set.saved', { name: settingsWrite('settings') }); }
   /** Takes over a settings file: only keys this version knows, only values of the type it expects. */
   function settingsLoad(text) {
     let d = null;
     try { d = JSON.parse(text); } catch (e) { d = null; }
     if (!d || d.app !== 'LithoChroma' || d.kind !== 'settings' || !d.settings || typeof d.settings !== 'object') { $('setMsg').textContent = t('set.bad'); return; }
+    proKeptDrop(); // the file replaces the settings; pro values kept from before must not come back over it
     const cur = read(), take = {};
     let n = 0;
     Object.keys(cur).forEach(function (k) {
@@ -2125,6 +2409,7 @@
     dropAlt(); clearOpt();
     apply(checkDb(Object.assign({}, cur, take, { auto_zone: 0, auto_range: 0 })));
     if (calN) cardChanged(cal, []);
+    { const xr = xCleanOne(d.expert); if (xr) { xLib[cardKey(read())] = xr; xSave(); } } // a reading of the expert card: belongs to the file's filaments
     syncKit(); cardStatus(); tdInfo(); calFilaments(); $('skinLvlCal').value = $('skin_lvl').value; optBtnSig = null;
     if (source) { syncAspect(); compute(); } else read();
     $('setMsg').textContent = t('set.loaded', { n: n }) + (calN ? t('set.loaded.cal', { n: calN }) : '.');
@@ -2140,7 +2425,7 @@
     rd.onerror = function () { $('setMsg').textContent = t('set.bad'); };
     rd.readAsText(f);
   });
-  $('reset').addEventListener('click', function () { dropAlt(); $('optMsg').textContent = ''; apply(DEFAULTS); syncKit(); cardStatus(); tdInfo(); fitToImage(); compute(); });
+  $('reset').addEventListener('click', function () { proKeptDrop(); dropAlt(); $('optMsg').textContent = ''; apply(DEFAULTS); syncKit(); cardStatus(); tdInfo(); fitToImage(); compute(); });
   window.addEventListener('resize', function () { if (state) render(); });
 
   // ---------- Language ----------
@@ -2149,7 +2434,7 @@
     document.querySelectorAll('.lang button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === CL.LANG)); });
     relabelLists(); cardStatus(); if (cw && $('cardDlg').open) cardShow(); syncNames(); showFileName(); showRanges(); tdInfo(); plateLabels(); plateInfo(); calFilaments();
     // status lines were written in the previous language
-    $('optMsg').textContent = ''; $('exportMsg').textContent = ''; $('tdMsg').textContent = ''; $('mixMsg').textContent = ''; dropAlt();
+    $('optMsg').textContent = ''; $('exportMsg').textContent = ''; $('tdMsg').textContent = ''; $('mixMsg').textContent = ''; $('xMsg').textContent = ''; dropAlt();
     if (optRun) $('optimise').textContent = t('opt.cancel');
   }
   document.querySelectorAll('.lang button').forEach(function (b) {
@@ -2158,6 +2443,7 @@
       CL.setLang(b.dataset.lang);
       optDone = null; optBtnSig = null; // the suggestions were written in the previous language: the button offers a new run
       refreshLanguage();
+      if (document.body.classList.contains('tab-res')) resShow();
       compute();
     });
   });

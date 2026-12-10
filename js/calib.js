@@ -197,11 +197,11 @@
    * (0 = nothing to check the readings against), why: 'few' | 'weak' when not ok }.
    */
   CL.CARD_T_MIN = 0.003; // darkest reading that still counts (a patch at about 5 % of the slider)
-  CL.cardFit = function (readings, floor, caps) {
-    const T_MIN = floor > 0 ? floor : CL.CARD_T_MIN;
+  CL.cardFit = function (readings, floor, caps, fields) {
+    const T_MIN = floor > 0 ? floor : CL.CARD_T_MIN, FD = fields || CL.CARD_FIELDS; // fields: another card's plain fields (CL.expertFit)
     // yb: where a reading is only "at most this bright", the darkness it stands for at least; else 0
     const all = [], ya = [[], [], []], yb = [[], [], []];
-    CL.CARD_FIELDS.forEach(function (fd, i) {
+    FD.forEach(function (fd, i) {
       const t = readings[i];
       if (!t) return;
       all.push([1, fd.white, CL.CARD_H * fd.n[0], CL.CARD_H * fd.n[1], CL.CARD_H * fd.n[2]]);
@@ -490,6 +490,8 @@
   /**
    * Reads the stage from a photo.
    *   img: { data: RGBA bytes, width, height }, dots: the four corner dots in the photo (any order)
+   *   stage: the stage that was photographed (default CL.CARD_STAGE)
+   *   opt: { linear: the picture comes from a raw file (CL.arwDecode): its values are the light itself }
    * Returns { ok, why, readings, clipped, room, h, turn }
    *   room: room light thrown back by the card, as a share of the screen's white (already taken off the readings)
    *   readings[i]: [R,G,B] share of the screen's light field i lets through (0 = too dark to tell)
@@ -499,8 +501,9 @@
    *   clipped: the white is at the camera's limit, bright fields may read too dark
    *   h: stage millimeters -> photo pixels, for drawing what was read
    */
-  CL.photoRead = function (img, dots) {
-    const st = CL.CARD_STAGE, W = img.width, H = img.height, d = img.data;
+  CL.photoRead = function (img, dots, stage, opt) {
+    const linear = !!(opt && opt.linear);
+    const st = stage || CL.CARD_STAGE, W = img.width, H = img.height, d = img.data;
     const fail = function (why) { return { ok: false, why: why, readings: null, caps: null, clipped: false, room: 0, h: null, turn: 0 }; };
     if (!dots || dots.length !== 4) return fail('dots');
     const ord = CL.photoOrder(dots);
@@ -523,6 +526,7 @@
     let colors = st.colors;
     for (let turn = 0; turn < 8; turn++) {
       const set = turn < 4 ? st.colors : st.colors3; // first the stage as it is, then the earlier one
+      if (!set) continue;
       const h = CL.homography(st.dots, [0, 1, 2, 3].map(function (i) { return ord[(i + turn) % 4]; }));
       if (!h) continue;
       const g = st.grays.map(function (p) { return med(h, p.at); }), c = set.map(function (p) { return med(h, p.at); });
@@ -594,7 +598,7 @@
         }
         return pts;
       });
-      if (curve.some(function (p) { return p.length < 5; })) return fail('refs');
+      if (!linear && curve.some(function (p) { return p.length < 5; })) return fail('refs');
       tone = function (ch, b) {
         const p = curve[ch], c = dec(b);
         if (c <= p[0].c) return p[0].l;
@@ -609,6 +613,15 @@
         const lo = p[p.length - 2], hi = p[p.length - 1];
         return Math.min(2.5, hi.l + (hi.l - lo.l) * (c - hi.c) / (hi.c - lo.c));
       };
+      if (linear) {
+        // A raw file holds the light itself: brightness is the camera's value above its black, in units of
+        // the white patch. No curve through the gray patches. That curve would have to be carried on beyond
+        // its brightest patch, because the bare white beside the card is often brighter than the patches
+        // (they sit near the edge of the picture, where a lens is darker), and it would take the screen's
+        // own curve for the camera's: two photos of one card came out 40 % apart in red that way.
+        const topG = byLevel[0], unit = [0, 1, 2].map(function (ch) { return 1 / Math.max(1e-6, dec(G[topG][ch]) - zero[ch]); });
+        tone = function (ch, b) { return Math.max(0, dec(b) - zero[ch]) * unit[ch]; };
+      }
       // How the camera mixes the screen's colors: camera = M x screen. Phones push colors apart (a pure
       // red comes out redder than the red in white), which means negative shares of the other two colors.
       // Those cannot be seen on a pure color, where the camera has nothing to take away from; they show on
@@ -630,7 +643,13 @@
         // where the patches leave it open how the taking-away is split between the other two colors: evenly
         const a = (r + 1) % 3, b = (r + 2) % 3, lam = 1e-3 * seen;
         A[a][a] += lam; A[b][b] += lam; A[a][b] -= lam; A[b][a] -= lam;
-        const x = gauss(A);
+        let x = null;
+        if (linear) {
+          // the color patches may all be darker than the plane says (edge of the picture): only their
+          // proportions count, so the shares are fitted freely and then brought to a sum of 1
+          const f = gauss(A.slice(0, 3).map(function (row) { return [row[0], row[1], row[2], row[4]]; })), sum = f ? f[0] + f[1] + f[2] : 0;
+          x = sum > 0.2 ? f.map(function (v) { return v / sum; }) : null;
+        } else x = gauss(A);
         if (!x) return fail('refs');
         M.push([x[0], x[1], x[2]]);
       }
@@ -685,8 +704,247 @@
       return out;
     });
     if (readings.some(function (r) { return !r; })) return fail('refs');
+    // A stage whose card has fields with a pattern of lines (st.lines): per field the mean over the whole
+    // measuring area, row by row, instead of the median, and how much of the pattern is left to see.
+    // Done for every field: the plain ones show what noise alone gives.
+    let stats = null;
+    if (st.lines) stats = st.fields.map(function (at) {
+      const N = 48, rows = [], p = mid(at);
+      for (let j = 0; j < N; j++) {
+        const sum = [0, 0, 0];
+        let n = 0;
+        for (let i = 0; i < N; i++) {
+          // between the four pixels around the point: a point on the edge of a row counts for both sides
+          const q = CL.project(bestH, at[0] + at[2] * (i + 0.5) / N, at[1] + at[3] * (j + 0.5) / N), x = Math.floor(q[0] - 0.5), y = Math.floor(q[1] - 0.5);
+          if (x < 0 || y < 0 || x >= W - 1 || y >= H - 1) continue;
+          const u = q[0] - 0.5 - x, v = q[1] - 0.5 - y, o = (y * W + x) * 4, o2 = o + W * 4;
+          const a = toScreen([d[o], d[o + 1], d[o + 2]], tone, inv), b = toScreen([d[o + 4], d[o + 5], d[o + 6]], tone, inv), c = toScreen([d[o2], d[o2 + 1], d[o2 + 2]], tone, inv), e = toScreen([d[o2 + 4], d[o2 + 5], d[o2 + 6]], tone, inv);
+          const t = [0, 1, 2].map(function (ch) { return (a[ch] * (1 - u) + b[ch] * u) * (1 - v) + (c[ch] * (1 - u) + e[ch] * u) * v; }); // mixed as light, not as camera bytes
+          sum[0] += t[0]; sum[1] += t[1]; sum[2] += t[2]; n++;
+        }
+        if (n) rows.push(sum.map(function (v, ch) { return Math.max(0, (v / n - room[ch]) / Math.max(0.05, level[ch] * shade(ch, p))); }));
+      }
+      if (rows.length < N / 2) return null;
+      const mean = [0, 1, 2].map(function (ch) { let m = 0; rows.forEach(function (r) { m += r[ch] / rows.length; }); return Math.min(1, m); });
+      // the brightest and the darkest quarter of the rows: (bright - dark) / (bright + dark)
+      const mod = [0, 1, 2].map(function (ch) {
+        const a = rows.map(function (r) { return r[ch]; }).sort(function (u, v) { return u - v; }), q = Math.max(1, a.length >> 2);
+        let lo = 0, hi = 0;
+        for (let i = 0; i < q; i++) { lo += a[i]; hi += a[a.length - 1 - i]; }
+        return hi + lo > 1e-6 ? (hi - lo) / (hi + lo) : 0;
+      });
+      return { mean: mean, mod: mod };
+    });
     const clipped = G[byLevel[0]].some(function (b) { return b >= 252; });
-    return { ok: true, why: '', readings: readings, caps: caps, clipped: clipped, room: Math.max(room[0] / level[0], room[1] / level[1], room[2] / level[2]), diag: diag, colors: colors, h: bestH, turn: bestTurn };
+    return { ok: true, why: '', readings: readings, caps: caps, clipped: clipped, room: Math.max(room[0] / level[0], room[1] / level[1], room[2] / level[2]), stats: stats, diag: diag, colors: colors, h: bestH, turn: bestTurn };
+  };
+
+  // ---------- Expert card ----------
+  // One card for everything the model takes for granted and a photo can check: each color in 1, 2 and 3
+  // layers (does the second layer hold back as much as the first?), the colors stacked (do they multiply,
+  // does the order matter?), white in six thicknesses (does it darken along a straight line, which way does
+  // it tint?), and rows of color next to rows without (do they blend into one tone under the relief, and
+  // how much of the rows is left to see?). 30 fields of 12 x 12 mm on 72 x 60 mm, a grip below.
+  // It is read like the color card, on its own stage (CL.XCARD_STAGE), and is not offered in the normal
+  // interface: the app shows it only in its hidden expert mode.
+  CL.XCARD_COLS = 6;
+  CL.XCARD_PITCH = 12; // mm from field to field
+  /**
+   * The fields in reading order.
+   *   kind: 'single' | 'mix' | 'white' | 'lines', thick: mm in total, n: layers of [cyan, magenta, yellow],
+   *   order: the filaments from the bottom up, white: mm of white in the light path,
+   *   lines only: every row or rows of the cells get the stack `on` instead of n (frac: share of those rows)
+   */
+  CL.XCARD_FIELDS = (function () {
+    const F = [], L = ['C', 'M', 'Y'];
+    const name = function (n, order) { return order.filter(function (f) { return n[f] > 0; }).map(function (f) { return L[f] + (n[f] > 1 ? n[f] : ''); }).join('+'); };
+    const add = function (o) {
+      o.order = o.order || [0, 1, 2];
+      o.id = F.length + 1;
+      o.white = Math.round((o.thick - CL.CARD_H * (o.n[0] + o.n[1] + o.n[2])) * 1000) / 1000;
+      F.push(o);
+    };
+    [0, 1, 2].forEach(function (f) { [1, 2, 3].forEach(function (k) { const n = [0, 0, 0]; n[f] = k; add({ kind: 'single', thick: 1, n: n, label: L[f] + ' ×' + k }); }); });
+    [[[1, 1, 0]], [[1, 0, 1]], [[0, 1, 1]], [[0, 1, 1], [2, 1, 0]], [[1, 1, 1]], [[1, 1, 1], [2, 1, 0]]].forEach(function (m) { add({ kind: 'mix', thick: 1, n: m[0], order: m[1], label: name(m[0], m[1] || [0, 1, 2]) }); });
+    [0.6, 0.8, 1, 1.4, 2, 3].forEach(function (d) { add({ kind: 'white', thick: d, n: [0, 0, 0], label: 'W ' + d }); });
+    const fr = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
+    [[1, [0, 0, 0], [0, 1, 1], 0.25], [1, [0, 0, 0], [0, 1, 1], 0.5], [1, [0, 0, 0], [0, 1, 1], 0.75], [1, [0, 0, 1], [0, 1, 1], 0.25], [1, [0, 0, 1], [0, 1, 1], 0.5],
+      [2, [0, 0, 0], [0, 1, 1], 0.5], [2, [0, 0, 0], [0, 1, 1], 0.25], [1, [0, 0, 0], [1, 0, 0], 0.5], [1, [0, 0, 0], [0, 1, 0], 0.5]].forEach(function (l) {
+      const base = l[1][0] + l[1][1] + l[1][2] ? name(l[1], [0, 1, 2]) : 'W';
+      add({ kind: 'lines', thick: l[0], n: l[1], on: l[2], frac: l[3], label: name(l[2], [0, 1, 2]) + ' ' + fr[l[3]] + ' / ' + base + (l[0] !== 1 ? ' · ' + l[0] + ' mm' : '') });
+    });
+    return F;
+  })();
+  /** Whether cell row `cj` of a lines field gets the stack `on`: every fourth row, every second, or three of four. */
+  CL.xcardRow = function (frac, cj) { return frac <= 0.25 ? (cj & 3) === 0 : frac <= 0.5 ? (cj & 1) === 0 : (cj & 3) !== 3; };
+
+  /**
+   * o: { cell: width of a color cell in mm = nozzle width (default 0.4) }
+   * Returns the same as CL.colorCard, plus cell.
+   */
+  CL.expertCard = function (o) {
+    const res = 0.2, P = Math.round(CL.XCARD_PITCH / res), EMBOSS = 0.4, GRIP = 60; // field 60 px, grip 12 mm
+    let M = Math.max(1, Math.round(((o && o.cell) || 0.4) / res));
+    if (P % M) M = 2; // a cell width the fields cannot be cut into: the common one
+    const cols = CL.XCARD_COLS, F = CL.XCARD_FIELDS, rows = Math.ceil(F.length / cols), X = cols * P, Y = rows * P + GRIP, bx = X / M, by = Y / M, Lz = CL.CARD_ZONE;
+    const zoneTop = CL.CARD_BASE + Lz * CL.CARD_H, flat = CL.CARD_THICK - zoneTop;
+    const relief = new Float32Array(X * Y).fill(flat);
+    const counts = [], lo = [], hi = [];
+    for (let f = 0; f < 3; f++) { counts.push(new Uint8Array(bx * by)); lo.push(new Uint8Array(bx * by)); hi.push(new Uint8Array(bx * by)); }
+    const c0 = Math.ceil(6 / M), c1 = Math.floor(54 / M); // color in the cells c0 .. c1-1 of a field: inside the rim
+    F.forEach(function (fd, i) {
+      const x0 = (i % cols) * P, y0 = ((i / cols) | 0) * P, top = fd.thick - zoneTop;
+      // framed block 10.8 x 10.8 mm: a raised rim 0.6 mm wide, inside it the measuring area at the field's thickness
+      for (let j = 3; j <= 56; j++) for (let k = 3; k <= 56; k++) {
+        const rim = j <= 5 || j >= 54 || k <= 5 || k >= 54;
+        relief[(y0 + j) * X + x0 + k] = top + (rim ? EMBOSS : 0);
+      }
+      for (let cj = c0; cj < c1; cj++) {
+        const n = fd.kind === 'lines' && CL.xcardRow(fd.frac, cj - c0) ? fd.on : fd.n;
+        for (let ci = c0; ci < c1; ci++) {
+          const q = (y0 / M + cj) * bx + x0 / M + ci;
+          let k = 0;
+          fd.order.forEach(function (f) { counts[f][q] = n[f]; lo[f][q] = k; k += n[f]; hi[f][q] = k; });
+        }
+      }
+    });
+    // three ridges on the grip, to feel which side is the bottom
+    for (let r = 0; r < 3; r++) for (let j = 0; j < 5; j++) for (let k = 40; k < X - 40; k++) relief[(rows * P + 12 + r * 15 + j) * X + k] = flat + EMBOSS;
+    let volume = 0;
+    for (let q = 0; q < relief.length; q++) volume += (zoneTop + relief[q]) * res * res;
+    return {
+      sol: { w: X, h: Y, bx: bx, by: by, m: M, counts: counts, lo: lo, hi: hi, zoneLayers: Lz, relief: relief },
+      X: X, Y: Y, F: 0, res: res, h: CL.CARD_H, base: CL.CARD_BASE, fields: F, cols: cols, rows: rows, grip: GRIP * res, cell: M * res,
+      volume: volume, maxHeight: 3 + EMBOSS,
+    };
+  };
+
+  /** The stage of the expert card: laid out like CL.CARD_STAGE, with a taller place for the card. */
+  CL.XCARD_STAGE = (function () {
+    const W = 124, H = 110, lv = [0.06, 0.25, 0.015, 0.7, 1, 0.5, 0, 0.35, 0.03, 0.12], cx = 26, cy = 35, P = CL.XCARD_PITCH;
+    const st = { w: W, h: H, dotR: 3.5, dots: [[6, 6], [W - 6, 6], [W - 6, 100], [6, 100]],
+      white: [14, 28, 96, 67], card: [cx, cy, 72, 60], grip: [cx, 95, 72, 12], grays: [], colors: [], fields: [], lines: true,
+      room: [[28, 99.5, 6, 6], [90, 99.5, 6, 6]],
+      whites: [[17, 36, 4.5, 8], [102.5, 36, 4.5, 8], [17, 61, 4.5, 8], [102.5, 61, 4.5, 8], [17, 85, 4.5, 8], [102.5, 85, 4.5, 8], [52, 29.5, 20, 3]] };
+    lv.forEach(function (l, i) { st.grays.push({ lv: l, at: [12.7 + i * 10, 4, 8.6, 9] }); });
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]].forEach(function (c, i) { st.colors.push({ rgb: c, lv: 0.5, at: [25 + i * 13, 16, 9, 9] }); });
+    // measuring area: the middle 4.8 x 4.8 mm of a field's 9.6 mm of color: whole periods of the line patterns at 0.4 mm cells
+    CL.XCARD_FIELDS.forEach(function (f, i) { st.fields.push([cx + (i % CL.XCARD_COLS) * P + 3.6, cy + ((i / CL.XCARD_COLS) | 0) * P + 3.6, 4.8, 4.8]); });
+    return st;
+  })();
+
+  // linear sRGB -> Oklab
+  const oklab = function (c) {
+    const l = Math.cbrt(0.4122214708 * c[0] + 0.5363325363 * c[1] + 0.0514459929 * c[2]), m = Math.cbrt(0.2119034982 * c[0] + 0.6806995451 * c[1] + 0.1073969566 * c[2]), s = Math.cbrt(0.0883024619 * c[0] + 0.2817188376 * c[1] + 0.6299787005 * c[2]);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  };
+
+  /**
+   * What a reading of the expert card says.
+   *   readings, caps, stats: as CL.photoRead gives them for CL.XCARD_STAGE; o: { cell: mm, of the printed card }
+   * The absorptions come from the plain fields (each color alone, white): CL.cardFit over 15 fields. All
+   * else is compared with what those absorptions make the model expect.
+   * Returns { ok, why, abs, rms, k, layers, mixes, order, white, lines, blur, skin }
+   *   k: [R,G,B] what all fields lose alike (a factor per color, as CL.cardFit takes it)
+   *   layers[f][n-1]: share of its own color's light ONE layer lets through, as seen in a stack of n layers
+   *     (f: cyan in red, magenta in green, yellow in blue; null = too dark to tell). Alike for 1, 2, 3 = layers multiply.
+   *   mixes: [{ id, dev: [R,G,B] }] reading / expected (1 = as the model says; null = too dark)
+   *   order: [{ a, b, dev }] the same stack upside down: reading of field b / field a
+   *   white: [{ id, thick, dev }] reading / the straight line through all white fields
+   *   lines: [{ id, dev, thin, mod }] dev: [R,G,B] reading / what the two stacks give when their light adds up by
+   *     area (as the solver takes it); thin: the same ratio if the rows acted like one evenly thinned color instead
+   *     (in the channel where the two stacks differ most); mod: how much of the rows is left to see, above what
+   *     plain fields show (0..1)
+   *   blur: [{ thick, sigma }] width in mm of the blur that turns the printed rows into what the photo shows
+   *     (camera included, so an upper limit; null = rows not seen any more)
+   *   skin: { eff: [{ id, frac, eff, ideal }], part, gain } how far rows on white move the color from white toward
+   *     the full stack (eff), against what a perfect blend of light would (ideal); part = eff / ideal over the
+   *     fields, gain = 1 / part: the factor on the rows that would make up for it
+   */
+  CL.expertFit = function (readings, floor, caps, stats, o) {
+    const F = CL.XCARD_FIELDS, T_MIN = floor > 0 ? floor : CL.CARD_T_MIN, Hh = CL.CARD_H, cell = (o && o.cell) || 0.4;
+    const bad = function (why) { return { ok: false, why: why }; };
+    if (!readings || readings.length !== F.length || readings.some(function (r) { return !r; })) return bad('few');
+    const idx = function (pred) { const out = []; F.forEach(function (f, i) { if (pred(f)) out.push(i); }); return out; };
+    const pure = idx(function (f) { return f.kind === 'single' || f.kind === 'white'; });
+    const fit = CL.cardFit(pure.map(function (i) { return readings[i]; }), floor, caps ? pure.map(function (i) { return caps[i]; }) : null, pure.map(function (i) { return F[i]; }));
+    if (!fit.ok) return bad(fit.why);
+    const abs = fit.abs;
+    const expect = function (n, thick) { return CL.cardExpect({ n: n, white: thick - Hh * (n[0] + n[1] + n[2]) }, abs); };
+    const seen = function (i, ch) { return readings[i][ch] > T_MIN && !(caps && caps[i] && caps[i][ch] > 0); };
+    const k = [0, 1, 2].map(function (ch) {
+      let ks = 0, kn = 0;
+      pure.forEach(function (i) { if (seen(i, ch)) { ks += Math.log(readings[i][ch] / Math.max(1e-9, expect(F[i].n, F[i].thick)[ch])); kn++; } });
+      return kn ? Math.exp(ks / kn) : 1;
+    });
+    const dev = function (i) { const e = expect(F[i].n, F[i].thick); return [0, 1, 2].map(function (ch) { return seen(i, ch) && k[ch] * e[ch] > T_MIN ? readings[i][ch] / (k[ch] * e[ch]) : null; }); };
+    const single = idx(function (f) { return f.kind === 'single'; });
+    const layers = [0, 1, 2].map(function (f) {
+      return single.filter(function (i) { return F[i].n[f] > 0; }).map(function (i) {
+        if (!seen(i, f)) return null;
+        const T = readings[i][f] / (k[f] * Math.exp(-abs.white[f] * F[i].white));
+        return Math.pow(Math.min(1, Math.max(1e-6, T)), 1 / F[i].n[f]);
+      });
+    });
+    const mixIdx = idx(function (f) { return f.kind === 'mix'; });
+    const mixes = mixIdx.map(function (i) { return { id: F[i].id, dev: dev(i) }; });
+    const order = [];
+    mixIdx.forEach(function (i) {
+      if (F[i].order[0] === 0) return;
+      const a = mixIdx.filter(function (j) { return F[j].order[0] === 0 && F[j].n.join() === F[i].n.join(); })[0];
+      if (a === undefined) return;
+      order.push({ a: F[a].id, b: F[i].id, dev: [0, 1, 2].map(function (ch) { return seen(a, ch) && seen(i, ch) ? readings[i][ch] / readings[a][ch] : null; }) });
+    });
+    const white = idx(function (f) { return f.kind === 'white'; }).map(function (i) { return { id: F[i].id, thick: F[i].thick, dev: dev(i) }; });
+    // a stack as the card shows it plain, where it has such a field at 1 mm; else, and for other thicknesses, by the model
+    const ref = function (n, thick, ch) {
+      const i = idx(function (f) { return f.kind !== 'lines' && f.thick === 1 && f.order[0] === 0 && f.n.join() === n.join(); })[0];
+      const v = i !== undefined && seen(i, ch) ? readings[i][ch] : k[ch] * expect(n, 1)[ch];
+      return v * Math.exp(-abs.white[ch] * (thick - 1));
+    };
+    const plain = idx(function (f) { return f.kind !== 'lines'; });
+    const noise = [0, 1, 2].map(function (ch) {
+      if (!stats) return 0;
+      const a = plain.filter(function (i) { return stats[i]; }).map(function (i) { return stats[i].mod[ch]; }).sort(function (u, v) { return u - v; });
+      return a.length ? a[a.length >> 1] : 0;
+    });
+    const lineIdx = idx(function (f) { return f.kind === 'lines'; }), blur = [];
+    const lines = lineIdx.map(function (i) {
+      const fd = F[i], m = stats && stats[i] ? stats[i].mean : readings[i];
+      let best = 0, bestD = 0;
+      const dv = [0, 1, 2].map(function (ch) {
+        const on = ref(fd.on, fd.thick, ch), off = ref(fd.n, fd.thick, ch), lin = fd.frac * on + (1 - fd.frac) * off;
+        if (off - on > bestD) { bestD = off - on; best = ch; }
+        return lin > T_MIN && m[ch] > T_MIN ? m[ch] / lin : null;
+      });
+      const on = ref(fd.on, fd.thick, best), off = ref(fd.n, fd.thick, best), m0 = on + off > 0 ? (off - on) / (off + on) : 0;
+      const thin = Math.pow(on, fd.frac) * Math.pow(off, 1 - fd.frac) / Math.max(1e-9, fd.frac * on + (1 - fd.frac) * off);
+      const mod = stats && stats[i] ? Math.max(0, stats[i].mod[best] - noise[best]) : null;
+      if (fd.frac === 0.5 && fd.on[1] && fd.on[2] && !fd.n[2] && mod !== null) {
+        // rows every second cell: a wave of 2 cells; what a blur of width sigma leaves of it (first harmonic, read as above)
+        const P = 2 * cell;
+        blur.push({ thick: fd.thick, sigma: mod > 0.004 && m0 > 0 ? P / (Math.PI * Math.SQRT2) * Math.sqrt(Math.max(0, Math.log(1.146 * m0 / mod))) : null });
+      }
+      return { id: fd.id, dev: dv, thin: thin, mod: mod };
+    });
+    // Rows on white, as the skin screen lays them: how far they move the color from white toward the full
+    // stack, against the share of rows (the solver takes that to be the same).
+    const wI = idx(function (f) { return f.kind === 'white' && f.thick === 1; })[0], sI = idx(function (f) { return f.kind === 'mix' && f.n.join() === '0,1,1' && f.order[0] === 0; })[0];
+    const sc = 1 / Math.max(1e-6, readings[wI][0], readings[wI][1], readings[wI][2]);
+    const lab = function (c) { return oklab(c.map(function (x) { return Math.max(0, x * sc); })); };
+    const w = lab(readings[wI]), s = lab(readings[sI]), vx = s[1] - w[1], vy = s[2] - w[2], vv = vx * vx + vy * vy;
+    const eff = [];
+    let gs = 0, gn = 0;
+    lineIdx.forEach(function (i) {
+      const fd = F[i];
+      if (fd.thick !== 1 || fd.n[0] + fd.n[1] + fd.n[2] || fd.on.join() !== '0,1,1') return;
+      const proj = function (c) { return vv > 1e-8 ? ((c[1] - w[1]) * vx + (c[2] - w[2]) * vy) / vv : 0; };
+      const e = proj(lab(stats && stats[i] ? stats[i].mean : readings[i])), ideal = proj(lab(readings[sI].map(function (x, ch) { return fd.frac * x + (1 - fd.frac) * readings[wI][ch]; })));
+      eff.push({ id: fd.id, frac: fd.frac, eff: e, ideal: ideal });
+      if (e > 0.02 && ideal > 0.02) { gs += Math.log(ideal / e); gn++; }
+    });
+    return { ok: true, why: '', abs: abs, rms: fit.rms, spare: fit.spare, k: k, layers: layers, mixes: mixes, order: order, white: white, lines: lines, blur: blur,
+      skin: { eff: eff, part: gn ? Math.exp(-gs / gn) : null, gain: gn ? Math.exp(gs / gn) : null } };
   };
 
   // ---------- Sony raw files ----------
@@ -695,11 +953,11 @@
   // is read here: Sony ARW with Sony's own compression (one byte per pixel).
 
   /**
-   * Reads a Sony ARW file (ArrayBuffer). Returns { data: RGBA bytes (sRGB), width, height } at a quarter of
-   * the sensor's width and height, white balanced as shot and exposed so the brightest parts are near white;
+   * Reads a Sony ARW file (ArrayBuffer). bin: 4 (default) or 2 sensor pixels per picture pixel and side.
+   * Returns { data: RGBA bytes (sRGB), width, height } at a quarter (or half) of the sensor's width and height, white balanced as shot and exposed so the brightest parts are near white;
    * or null when the file is not one this reader knows.
    */
-  CL.arwDecode = function (buf) {
+  CL.arwDecode = function (buf, bin) {
     const f = new Uint8Array(buf), n = f.length;
     if (n < 16 || f[0] !== 0x49 || f[1] !== 0x49 || f[2] !== 42) return null; // little-endian TIFF
     const u16 = function (o) { return o + 1 < n ? f[o] | f[o + 1] << 8 : 0; };
@@ -753,16 +1011,16 @@
     // the part of the sensor the picture uses (left, top / width, height), if stated
     let x0 = 0, y0 = 0, cw = W, ch = H;
     if (raw[0x74c7] && raw[0x74c8] && raw[0x74c7][0] + raw[0x74c8][0] <= W && raw[0x74c7][1] + raw[0x74c8][1] <= H) { x0 = raw[0x74c7][0] & ~1; y0 = raw[0x74c7][1] & ~1; cw = raw[0x74c8][0]; ch = raw[0x74c8][1]; }
-    // 4 x 4 sensor pixels (four red, eight green, four blue) -> one picture pixel, linear
-    const ow = cw >> 2, oh = ch >> 2, L = new Float32Array(ow * oh * 3), rng = white - black, hist = new Uint32Array(1024);
+    // 4 x 4 sensor pixels (four red, eight green, four blue) -> one picture pixel, linear; or 2 x 2 for fine detail
+    const B = bin === 2 ? 2 : 4, nq = B * B / 4, ow = Math.floor(cw / B), oh = Math.floor(ch / B), L = new Float32Array(ow * oh * 3), rng = white - black, hist = new Uint32Array(1024);
     for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
       let r = 0, g = 0, b = 0;
-      for (let j = 0; j < 4; j += 2) for (let i = 0; i < 4; i += 2) {
-        const o = (y0 + y * 4 + j) * W + x0 + x * 4 + i;
+      for (let j = 0; j < B; j += 2) for (let i = 0; i < B; i += 2) {
+        const o = (y0 + y * B + j) * W + x0 + x * B + i;
         r += R[o]; g += R[o + 1] + R[o + W]; b += R[o + W + 1];
       }
       const q = (y * ow + x) * 3;
-      L[q] = (r / 4 - black) / rng; L[q + 1] = (g / 8 - black) / rng; L[q + 2] = (b / 4 - black) / rng;
+      L[q] = (r / nq - black) / rng; L[q + 1] = (g / (2 * nq) - black) / rng; L[q + 2] = (b / nq - black) / rng;
       hist[Math.max(0, Math.min(1023, Math.round(L[q + 1] * 1023)))]++;
     }
     // exposure: the brightest 0.3 % of the picture end up near white
