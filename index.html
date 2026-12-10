@@ -2,9 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- What this page may do, enforced by the browser: scripts, styles and data only from its own folder, pictures
+     also from memory (blob:, data: for the photo, the previews and the icon), workers only from its own code
+     (blob:), requests only to its own address (the optional local server). Nothing from or to another host. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; child-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LithoChroma – CMYK lithophane generator</title>
-<link rel="stylesheet" href="css/style.css?v=2026-12-10q">
+<meta name="description" content="LithoChroma turns a photo into a multi-color lithophane for multi-material 3D printers: thin layers of cyan, magenta and yellow filament under a white relief, lit from behind. It runs in the browser, exports a 3MF for the slicer, and the photo is never uploaded.">
+<meta name="theme-color" content="#161514">
+<!-- Share preview: plain tags, nothing is loaded from them. The picture is docs/lithochroma.jpg on the public page. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="LithoChroma">
+<meta property="og:title" content="LithoChroma – CMYK lithophane generator">
+<meta property="og:description" content="LithoChroma turns a photo into a multi-color lithophane for multi-material 3D printers: thin layers of cyan, magenta and yellow filament under a white relief, lit from behind. It runs in the browser, exports a 3MF for the slicer, and the photo is never uploaded.">
+<meta property="og:url" content="https://fragmon.github.io/CMYK-Litho-Generator/">
+<meta property="og:image" content="https://fragmon.github.io/CMYK-Litho-Generator/docs/lithochroma.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<!-- The icon is part of the page (an SVG as data URL): no extra file, no request -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161514'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%23ffdca8'/%3E%3Ccircle cx='16' cy='12.5' r='5.5' fill='%2300a3ff' fill-opacity='.8'/%3E%3Ccircle cx='12' cy='19' r='5.5' fill='%23ec008c' fill-opacity='.8'/%3E%3Ccircle cx='20' cy='19' r='5.5' fill='%23f4d000' fill-opacity='.8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css?v=2026-12-10v">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -19,7 +35,7 @@
 
 <main>
   <aside id="panel">
-    <div class="tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-tab="make" data-i18n="tab.make">Lithophane</button><button type="button" role="tab" aria-selected="false" data-tab="cal" data-i18n="tab.cal">Calibration</button><button type="button" role="tab" aria-selected="false" data-tab="res" data-i18n="tab.res">Filament sets</button></div>
+    <div class="tabs" role="group" data-i18n-aria="tabs.aria" aria-label="Section"><button type="button" aria-pressed="true" data-tab="make" data-i18n="tab.make">Lithophane</button><button type="button" aria-pressed="false" data-tab="cal" data-i18n="tab.cal">Calibration</button><button type="button" aria-pressed="false" data-tab="res" data-i18n="tab.res">Filament sets</button></div>
     <label class="modebar" data-i18n-title="mode.title" title="Pro mode shows every setting">
       <span class="m-simple" data-i18n="mode.simple">Beginner</span>
       <input type="checkbox" class="switch" role="switch" autocomplete="off" data-p="pro" data-i18n-aria="mode.aria" aria-label="Pro mode">
@@ -28,7 +44,7 @@
 
     <section>
       <h2><span class="step"></span> <span data-i18n="sec.image">Image</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_image" data-i18n-aria="explain:sec.image" aria-label="Explanation: Image">?</button></h2>
-      <p class="hint tip" id="h_image" data-i18n="h.image" hidden>Drag an image in, click, or paste with Ctrl+V. The whole photo is always exported. The mouse wheel only magnifies the preview for a closer look; with a fixed format you drag the crop.</p>
+      <p class="hint tip" id="h_image" data-i18n="h.image" hidden>Drag an image in, click, or paste with Ctrl+V. The whole photo is always exported. The mouse wheel only magnifies the preview for a closer look; where the page itself scrolls (a narrow or very low window), hold Ctrl while you turn the wheel. With a fixed format you drag the crop.</p>
       <label id="drop" for="file">
         <input type="file" id="file" accept="image/*">
         <strong data-i18n="drop.strong">Drop an image here</strong><span data-i18n="drop.rest"> or click</span>
@@ -40,7 +56,7 @@
       <button id="fit" class="link" type="button" data-i18n="fit">Show whole image</button>
       <div class="checkrow"><label class="check"><input type="checkbox" id="autolevel" autocomplete="off" data-p="autolevel"> <span data-i18n="lab.autolevel">Automatic contrast</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_autolevel" data-i18n-aria="explain:lab.autolevel" aria-label="Explanation: Automatic contrast">?</button></div>
       <p class="hint tip" id="h_autolevel" data-i18n="h.autolevel" hidden></p>
-      <div class="row"><span class="lab"><label for="lamp" data-i18n="lab.lamp">Lamp</label><button type="button" class="q" aria-expanded="false" aria-controls="h_lamp" data-i18n-aria="explain:lab.lamp" aria-label="Explanation: Lamp">?</button></span><select id="lamp" autocomplete="off" data-p="lamp"><option value="6500" data-i18n="lamp.cold">Cool white</option><option value="4000" data-i18n="lamp.neutral">Neutral white</option><option value="3000" data-i18n="lamp.warm">Warm white</option></select></div>
+      <div class="row pick"><span class="lab"><label for="lamp" data-i18n="lab.lamp">Lamp</label><button type="button" class="q" aria-expanded="false" aria-controls="h_lamp" data-i18n-aria="explain:lab.lamp" aria-label="Explanation: Lamp">?</button></span><select id="lamp" autocomplete="off" data-p="lamp"><option value="6500" data-i18n="lamp.cold">Cool white</option><option value="4000" data-i18n="lamp.neutral">Neutral white</option><option value="3000" data-i18n="lamp.warm">Warm white</option></select></div>
       <p class="hint tip" id="h_lamp" data-i18n="h.lamp" hidden></p>
       <div class="checkrow pro-only"><label class="check"><input type="checkbox" autocomplete="off" data-p="mirror"> <span data-i18n="lab.mirror">Mirror</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_mirror" data-i18n-aria="explain:lab.mirror" aria-label="Explanation: Mirror">?</button></div>
       <p class="hint tip pro-only" id="h_mirror" data-i18n="h.mirror" hidden>Turn on if the smooth underside will face the viewer.</p>
@@ -51,7 +67,7 @@
 
     <section>
       <h2><span class="step"></span> <span data-i18n="sec.size">Size</span></h2>
-      <div class="row"><span class="lab"><label for="format" data-i18n="lab.format">Format</label><button type="button" class="q" aria-expanded="false" aria-controls="h_format" data-i18n-aria="explain:lab.format" aria-label="Explanation: Format">?</button></span><select id="format" class="span2" autocomplete="off">
+      <div class="row pick"><span class="lab"><label for="format" data-i18n="lab.format">Format</label><button type="button" class="q" aria-expanded="false" aria-controls="h_format" data-i18n-aria="explain:lab.format" aria-label="Explanation: Format">?</button></span><select id="format" autocomplete="off">
         <option value="" data-i18n="fmt.free">Free</option>
         <optgroup data-i18n-label="fmt.group" label="LED panels 48 × 145 mm">
           <option value="145x96" data-i18n="fmt.2l">145 × 96 mm (2 landscape)</option>
@@ -74,6 +90,7 @@
       <p class="hint tip" id="h_nozzle" data-i18n="h.nozzle" hidden>The nozzle sets the size of the color cells (as wide as the nozzle). In beginner mode the tool chooses layers, relief and color cells itself; pro mode shows the values below the preview.</p>
       <div class="row pro-only"><span class="lab"><label for="frame" data-i18n="lab.frame">Frame</label></span><input type="number" id="frame" autocomplete="off" data-p="frame" min="0.8" max="30" step="0.2"><span class="unit">mm</span></div>
       <div class="row pro-only"><span class="lab"><label for="res" data-i18n="lab.res">Relief resolution</label></span><input type="number" id="res" autocomplete="off" data-p="res" min="0.1" max="1" step="0.05"><span class="unit">mm/px</span></div>
+      <div class="row pro-only"><span class="lab"><label for="stand_gap" data-i18n="lab.standGap">Stand: play in the slot</label></span><input type="number" id="stand_gap" autocomplete="off" data-p="stand_gap" min="0" max="1" step="0.05"><span class="unit">mm</span></div>
       <div class="row pro-only"><span class="lab"><label for="cell" data-i18n="lab.cell">Color cell</label><button type="button" class="q" aria-expanded="false" aria-controls="h_cell" data-i18n-aria="explain:lab.cell" aria-label="Explanation: Color cell">?</button></span><input type="number" id="cell" autocomplete="off" data-p="cell" min="0.2" max="4" step="0.1"><span class="unit">mm</span></div>
       <p class="hint tip pro-only" id="h_cell" data-i18n="h.cell" hidden>Edge length of a color cell. Two to three times the line width prints well. Brightness is resolved more finely than color.</p>
     </section>
@@ -83,6 +100,7 @@
       <p class="hint tip" id="h_fil" data-i18n-html="h.fil" hidden>Pick a filament from the list or enter your own color and TD (transmission distance, in mm). The color mix is calculated from these. The list comes from <code>data/filaments.js</code>; please add new filaments by pull request.</p>
       <div class="lab stacked"><label for="kit" data-i18n="lab.kit">Filament set</label><button type="button" class="q" aria-expanded="false" aria-controls="h_kit" data-i18n-aria="explain:lab.kit" aria-label="Explanation: Filament set">?</button></div>
       <select id="kit" autocomplete="off"></select>
+      <p id="kitMsg" class="hint" role="status"></p>
       <p class="hint" id="kitBuy" hidden><a id="kitBuyLink" href="#" target="_blank" rel="sponsored noopener" data-i18n="kit.buy">Buy this set</a> <span data-i18n="kit.ad">(affiliate link: the project gets a small commission)</span></p>
       <div class="checkrow"><label class="check"><input type="checkbox" id="swap_on" autocomplete="off" data-p="swap_on"> <span data-i18n="lab.swapOn">Suggest a better filament</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_swap" data-i18n-aria="explain:lab.swapOn" aria-label="Explanation: Suggest a better filament">?</button></div>
       <p class="hint tip" id="h_swap" data-i18n="h.swap" hidden>After each result the tool calculates your image again with one filament replaced at a time: by the measured filaments of other makers in the list, by a filament half as strong, and by the other complete sets. If a swap clearly lowers the color error, it is listed below the preview. This takes a few seconds and is a calculation, not a print.</p>
@@ -98,6 +116,8 @@
       <div class="fil"><span></span><input type="color" autocomplete="off" data-p="cyan_hex" data-role="cyan" data-i18n-aria="color.x:fil.cyan" aria-label="Color Cyan"><select autocomplete="off" data-p="cyan_db" data-str="1" data-role="cyan" data-i18n-aria="filament.x:fil.cyan" aria-label="Filament Cyan"></select><input type="number" autocomplete="off" data-p="cyan_td" data-role="cyan" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.cyan" aria-label="TD Cyan"><select class="slot" autocomplete="off" data-p="cyan_slot" data-i18n-aria="slot.x:fil.cyan" aria-label="Slot of Cyan"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="cyan_name" data-i18n-aria="name3mf.x:fil.cyan" aria-label="Name of Cyan in the 3MF"></div>
       <div class="fil"><span></span><input type="color" autocomplete="off" data-p="magenta_hex" data-role="magenta" data-i18n-aria="color.x:fil.magenta" aria-label="Color Magenta"><select autocomplete="off" data-p="magenta_db" data-str="1" data-role="magenta" data-i18n-aria="filament.x:fil.magenta" aria-label="Filament Magenta"></select><input type="number" autocomplete="off" data-p="magenta_td" data-role="magenta" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.magenta" aria-label="TD Magenta"><select class="slot" autocomplete="off" data-p="magenta_slot" data-i18n-aria="slot.x:fil.magenta" aria-label="Slot of Magenta"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="magenta_name" data-i18n-aria="name3mf.x:fil.magenta" aria-label="Name of Magenta in the 3MF"></div>
       <div class="fil"><span></span><input type="color" autocomplete="off" data-p="yellow_hex" data-role="yellow" data-i18n-aria="color.x:fil.yellow" aria-label="Color Yellow"><select autocomplete="off" data-p="yellow_db" data-str="1" data-role="yellow" data-i18n-aria="filament.x:fil.yellow" aria-label="Filament Yellow"></select><input type="number" autocomplete="off" data-p="yellow_td" data-role="yellow" min="0.1" max="100" step="0.1" data-i18n-aria="td.x:fil.yellow" aria-label="TD Yellow"><select class="slot" autocomplete="off" data-p="yellow_slot" data-i18n-aria="slot.x:fil.yellow" aria-label="Slot of Yellow"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><input type="text" class="filname pro-only" autocomplete="off" data-p="yellow_name" data-i18n-aria="name3mf.x:fil.yellow" aria-label="Name of Yellow in the 3MF"></div>
+      <div class="row pick pro-only"><span class="lab"><label for="slots" data-i18n="lab.slots">Filament slots on the printer</label><button type="button" class="q" aria-expanded="false" aria-controls="h_slots" data-i18n-aria="explain:lab.slots" aria-label="Explanation: Filament slots on the printer">?</button></span><select id="slots" autocomplete="off" data-p="slots"><option value="0" data-i18n="slots.0">not set</option><option value="4">4</option><option value="5">5</option><option value="6" data-i18n="slots.6">6 or more</option></select></div>
+      <p class="hint tip pro-only" id="h_slots" data-i18n="h.slots" hidden></p>
       <details class="pro-only">
         <summary data-i18n="adv">Advanced</summary>
         <div class="row"><span class="lab"><label for="tau" data-i18n="lab.tau">Residual transmission</label><button type="button" class="q" aria-expanded="false" aria-controls="h_tau" data-i18n-aria="explain:lab.tau" aria-label="Explanation: Residual transmission">?</button></span><input type="number" id="tau" autocomplete="off" data-p="tau" min="0.5" max="50" step="0.5"><span class="unit">%</span></div>
@@ -112,7 +132,8 @@
       <p class="hint tip" id="h_layers" data-i18n-html="h.layers" hidden></p>
       <div class="checkrow"><label class="check"><input type="checkbox" id="cover_on" autocomplete="off" data-p="cover_on"> <span data-i18n="lab.coverOn">Hide colors without light</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_cover" data-i18n-aria="explain:lab.coverOn" aria-label="Explanation: Hide colors without light">?</button></div>
       <p class="hint tip" id="h_cover" data-i18n="h.cover" hidden>Adds an extra layer of the carrier filament between the color zone and the viewer, so the colors do not show through without light. Backlit, colors and brightness range stay the same. The whole image gets darker, though, because the light has to pass through more material; how much is shown below the preview. You make up for that with a brighter lamp. How thick the layer has to be depends on the filament and has not been checked on a print. It sits on the side facing the viewer: normally the relief side, with “Mirror” the smooth underside.</p>
-      <div class="row"><span class="lab"><label for="skin_lvl" data-i18n="lab.skinOn">Skin tones as fine lines (experimental)</label><button type="button" class="q" aria-expanded="false" aria-controls="h_skin" data-i18n-aria="explain:lab.skinOn" aria-label="Explanation: Skin tones as fine lines (experimental)">?</button></span><select id="skin_lvl" autocomplete="off" data-p="skin_lvl"><option value="0" data-i18n="skin.lvl0">0 – off</option><option value="1">1</option><option value="2">2</option><option value="3" data-i18n="skin.lvl3">3 – as calculated</option><option value="4">4</option><option value="5">5</option></select></div>
+      <div class="lab stacked"><label for="skin_lvl" data-i18n="lab.skinOn">Skin tones as fine lines (experimental)</label><button type="button" class="q" aria-expanded="false" aria-controls="h_skin" data-i18n-aria="explain:lab.skinOn" aria-label="Explanation: Skin tones as fine lines (experimental)">?</button></div>
+      <select id="skin_lvl" autocomplete="off" data-p="skin_lvl"><option value="0" data-i18n="skin.lvl0">0 – off</option><option value="1">1</option><option value="2">2</option><option value="3" data-i18n="skin.lvl3">3 – as calculated</option><option value="4">4</option><option value="5">5</option></select>
       <p class="hint tip" id="h_skin" data-i18n="h.skin" hidden>For portraits. Skin lies between “no color” and one layer of magenta and yellow, which is already a strong red. With this option every second or every fourth line of the face is printed in that red and the lines in between stay white, so from a normal viewing distance they blend into a skin tone. Up close the lines are visible, each as wide as the nozzle. Calculated only: no print has confirmed this yet, so try a small portrait first.</p>
       <div class="row pro-only"><span class="lab"><label for="cover" data-i18n="lab.cover">Cover layer</label></span><input type="number" id="cover" autocomplete="off" data-p="cover" min="0.2" max="2" step="0.1"><span class="unit">mm</span></div>
       <div class="pro-only">
@@ -130,10 +151,10 @@
       <p class="hint tip" id="h_fine" data-i18n="h.fine" hidden>Prints the color zone at half the layer height; the relief keeps the normal one. Every color step is half as large, gradients get smoother. The number of color zone layers doubles in return, and so do the filament changes. In the slicer the color zone needs a height range with half the layer height: the 3MF carries it for OrcaSlicer and Bambu Studio, and the values are shown below the preview so you can check. The color zone never goes below 0.08 mm, the thinnest layer a 0.4 mm nozzle prints: set the layer height to 0.16 mm to get the full effect (0.08 mm color zone).</p>
       </div>
       <h3 class="pro-only" data-i18n="opt.head">Optimize automatically</h3>
-      <div class="row"><span class="lab"><label for="goal" data-i18n="lab.goal">Goal</label><button type="button" class="q" aria-expanded="false" aria-controls="h_opt" data-i18n-aria="explain:lab.goal" aria-label="Explanation: Goal">?</button></span><select id="goal" class="span2" autocomplete="off" data-p="goal"><option value="0" data-i18n="goal.0">Balanced</option><option value="1" data-i18n="goal.1">As thin and fast as possible</option><option value="2" data-i18n="goal.2">As color-accurate as possible</option></select></div>
+      <div class="row pick"><span class="lab"><label for="goal" data-i18n="lab.goal">Goal</label><button type="button" class="q" aria-expanded="false" aria-controls="h_opt" data-i18n-aria="explain:lab.goal" aria-label="Explanation: Goal">?</button></span><select id="goal" autocomplete="off" data-p="goal"><option value="0" data-i18n="goal.0">Balanced</option><option value="1" data-i18n="goal.1">As thin and fast as possible</option><option value="2" data-i18n="goal.2">As color-accurate as possible</option></select></div>
       <p class="hint tip" id="h_opt" data-i18n-html="h.opt" hidden></p>
       <button id="optimise" class="wide pro-only" type="button" data-i18n="opt.run">Find best settings</button>
-      <p class="hint" id="optMsg" role="status"></p>
+      <p class="hint" id="optMsg"></p><p class="sr" id="optLive" role="status"></p>
       <div id="optAlt"></div>
       <input type="number" class="hidden" id="auto_zone" autocomplete="off" data-p="auto_zone" min="0" max="10" step="1" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="auto_range" autocomplete="off" data-p="auto_range" min="0" max="6" step="any" aria-hidden="true" tabindex="-1">
     </section>
@@ -141,8 +162,9 @@
       <h2 data-i18n="cal.fil">Filaments in use</h2>
       <div class="lab stacked"><label for="calKit" data-i18n="lab.kit">Filament set</label></div>
       <select id="calKit" autocomplete="off"></select>
+      <p id="calKitMsg" class="hint" role="status"></p>
       <div id="calFils"></div>
-      <p class="hint" data-i18n="cal.pick">Open the test you need. The usual order is 1, 2, 3.</p>
+      <p class="hint" data-i18n="cal.pick">Open the test you need. The usual order is 1, then 2; the two extras are for when you need them.</p>
       <p class="hint"><span data-i18n="cal.fil.hint">All test prints on this tab use these filaments.</span> <button type="button" class="link" id="calFilEdit" data-i18n="cal.fil.edit">Change single filaments</button></p>
     </section>
     <section class="caltab">
@@ -152,11 +174,14 @@
         <button id="cardOpen" class="wide" type="button" data-i18n="card.open">Calibrate colors with a test print</button>
         <p id="cardState" class="hint" role="status"></p>
         <div id="cardVals" class="hint"></div>
+        <p class="hint" id="cardCopyRow" hidden><button type="button" class="link" id="cardCopy" data-i18n="card.copy">Copy as entries for the filament list</button> <span id="cardCopyMsg" role="status"></span></p>
+        <textarea id="cardCopyOut" class="copyout" rows="5" readonly wrap="off" spellcheck="false" autocomplete="off" data-i18n-aria="card.copy.label" aria-label="Entries for data/filaments.js" hidden></textarea>
         <div id="xVals" class="hint"></div>
         <button id="xSkinSet" class="wide" type="button" hidden></button>
         <button id="xSave" class="wide" type="button" data-i18n="x.save" hidden>Save this reading as a file</button>
         <p id="xMsg" class="hint" role="status"></p>
         <button id="cardClear" class="wide" type="button" data-i18n="card.clear" hidden>Remove calibration</button>
+        <p id="cardUndo" class="hint" role="status"></p>
         <p class="hint"><button type="button" class="link" id="cardOld" data-i18n="card.old">I still have the old card with 10 fields</button></p>
       </details>
     </section>
@@ -165,9 +190,11 @@
       <summary><h2 data-i18n="cal.plate">2 · Check the filament set</h2><span class="sub" data-i18n="cal.plate.sub">Test plate. Small photos in one print show what the set is good for.</span></summary>
       <p class="hint"><span data-i18n="plate.intro">Several small test photos in one print, to see what a filament set is good for. Every photo is optimized on its own; all of them go into one 3MF.</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_plate" data-i18n-aria="explain:plate.head" aria-label="Explanation: Test plate">?</button></p>
       <p class="hint tip" id="h_plate" data-i18n="h.plate" hidden></p>
-      <div class="row"><span class="lab"><label for="plateN" data-i18n="plate.n">Plate</label></span><select id="plateN" autocomplete="off"><option value="3" data-i18n="plate.n3">3 × 3 (9 photos)</option><option value="2" data-i18n="plate.n2">2 × 2 (4 photos)</option></select></div>
+      <div class="row pick"><span class="lab"><label for="plateN" data-i18n="plate.n">Plate</label></span><select id="plateN" autocomplete="off"><option value="3" data-i18n="plate.n3">3 × 3 (9 photos)</option><option value="2" data-i18n="plate.n2">2 × 2 (4 photos)</option></select></div>
       <div class="row"><span class="lab"><label for="plateSize" data-i18n="plate.size">Photo size</label></span><input type="number" id="plateSize" autocomplete="off" min="30" max="150" step="1" value="66"><span class="unit">mm</span></div>
       <div id="plateList"></div>
+      <button id="plateAdd" class="link" type="button" data-i18n="plate.add">Add photos of your own</button><input type="file" id="plateFile" class="hidden" accept="image/*" multiple aria-hidden="true" tabindex="-1">
+      <p class="hint" id="plateOwnNote" data-i18n="plate.own.note" hidden></p>
       <p class="hint" id="plateInfo"></p>
       <button id="plateRun" class="wide" type="button" data-i18n="plate.run">Create test plate</button>
       <button id="plateExport" class="wide" type="button" data-i18n="plate.export" disabled>Download test plate (3MF)</button>
@@ -188,22 +215,24 @@
     </section>
     <section class="caltab">
       <details class="calbox" name="calbox" id="cal_skin">
-      <summary><h2 data-i18n="cal.skin">3 · Tune skin tones</h2><span class="sub" data-i18n="cal.skin.sub">Portrait test card. When faces on the test plate come out pale or red.</span></summary>
+      <summary><h2 data-i18n="cal.skin">Extra · Skin tones by eye</h2><span class="sub" data-i18n="cal.skin.sub">Portrait test card. To pick the level of the fine skin lines on a print yourself.</span></summary>
       <p class="hint" data-i18n="skin.testHint"></p>
       <button type="button" class="wide" id="skinTest" data-i18n="skin.test">Load the portrait test card</button>
-      <div class="row"><span class="lab"><label for="skinLvlCal" data-i18n="skin.read">Level read off the card</label></span><select id="skinLvlCal" autocomplete="off"><option value="0" data-i18n="skin.lvl0">0 – off</option><option value="1">1</option><option value="2">2</option><option value="3" data-i18n="skin.lvl3">3 – as calculated</option><option value="4">4</option><option value="5">5</option></select></div>
       <button type="button" class="wide" id="skinExport" data-i18n="skin.export" disabled>Download the card as 3MF</button>
+      <p id="skinMsg" class="hint" role="status"></p>
+      <div class="row pick"><span class="lab"><label for="skinLvlCal" data-i18n="skin.read">Level read off the card</label></span><select id="skinLvlCal" autocomplete="off"><option value="0" data-i18n="skin.lvl0">0 – off</option><option value="1">1</option><option value="2">2</option><option value="3" data-i18n="skin.lvl3">3 – as calculated</option><option value="4">4</option><option value="5">5</option></select></div>
       <p class="hint" data-i18n="skin.readHint"></p>
       </details>
     </section>
     <section id="exportBox">
       <h2><span class="step"></span> <span data-i18n="sec.export">Export</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_export" data-i18n-aria="explain:sec.export" aria-label="Explanation: Export">?</button></h2>
-      <p class="hint tip" id="h_export" data-i18n="h.export" hidden>The 3MF loads in OrcaSlicer as one object with one part per filament. The parts are already assigned to the filament slots chosen under “Filaments”. After the export a window lists everything to set in the slicer; you can save it as a text file.</p>
+      <p class="hint tip" id="h_export" data-i18n="h.export" hidden>The 3MF loads in OrcaSlicer as one object with one part per filament. The parts are already assigned to the filament slots chosen under “Filaments”. After the export a window lists everything to set in the slicer; you can save it as a text file. The same window offers a stand that fits the print.</p>
+      <p id="exportStale" class="hint" hidden><span id="exportStaleText"></span> <button type="button" id="exportOpt" class="link" data-i18n="exp.stale.btn">Optimize now</button></p>
       <button id="export3mf" class="primary" type="button" data-i18n="exp.3mf">Download 3MF</button>
       <button id="exportZip" class="wide pro-only" type="button" data-i18n="exp.zip">Separate STL files (.zip)</button>
       <p id="exportMsg" class="hint" role="status"></p>
     </section>
-    <div class="panelfoot"><button id="setSave" class="link" type="button" data-i18n="set.save">Save settings</button><button id="setLoad" class="link" type="button" data-i18n="set.load">Load settings</button><button id="reset" class="link" type="button" data-i18n="reset.all">Reset settings</button><input type="file" id="setFileIn" class="hidden" accept=".json,application/json" aria-hidden="true" tabindex="-1"><p id="setMsg" class="hint" role="status"></p></div>
+    <div class="panelfoot"><button id="setSave" class="link" type="button" data-i18n="set.save">Save settings</button><button id="projSave" class="link" type="button" data-i18n="proj.save">Save project (with photo)</button><button id="setLoad" class="link" type="button" data-i18n="set.load">Load settings or project</button><button id="reset" class="link" type="button" data-i18n="reset.all">Reset settings</button><button id="wipe" class="link" type="button" data-i18n="wipe">Delete saved data</button><input type="file" id="setFileIn" class="hidden" accept=".json,application/json" aria-hidden="true" tabindex="-1"><p id="setMsg" class="hint" role="status"></p></div>
     <section class="restab">
       <h2 data-i18n="res.head">Which filament set for what?</h2>
       <p class="hint" data-i18n="res.intro"></p>
@@ -213,10 +242,12 @@
 
   <div id="stage">
     <div id="results"></div>
+    <p id="fileMsg" role="alert" hidden></p>
     <div id="empty">
       <h2 data-i18n="empty.title">Start with a photo</h2>
       <p data-i18n="empty.text">Drag an image into this window, paste it with Ctrl+V, or choose a file. It stays on your computer.</p>
       <button type="button" id="emptyPick" class="primary" data-i18n="empty.pick">Choose a photo</button>
+      <button type="button" id="emptyExample" data-i18n="empty.example">Load the reference photo</button>
       <ol>
         <li data-i18n-html="empty.s1"></li>
         <li data-i18n-html="empty.s2"></li>
@@ -237,30 +268,30 @@
     <div id="plateView" hidden><p class="hint" id="plateViewNote"></p><canvas id="plateCanvas" role="img" data-i18n-aria="plate.view.aria" aria-label="Preview of the test plate"></canvas><button type="button" class="link" id="plateViewClose" data-i18n="plate.view.close">Back to the single image</button></div>
     <div id="views" role="group" data-i18n-aria="views.aria" aria-label="View">
       <button type="button" data-view="sim" class="on" aria-pressed="true" data-i18n="view.sim">Preview (backlit)</button>
-      <button type="button" data-view="far" aria-pressed="false" data-i18n="view.far">From a distance</button>
       <button type="button" data-view="orig" aria-pressed="false" data-i18n="view.orig">Original</button>
       <button type="button" data-view="compare" aria-pressed="false" data-i18n="view.compare">Compare</button>
-      <button type="button" data-view="cyan" aria-pressed="false"><span class="chip"></span><span data-i18n="fil.cyan">Cyan</span></button>
-      <button type="button" data-view="magenta" aria-pressed="false"><span class="chip"></span><span data-i18n="fil.magenta">Magenta</span></button>
-      <button type="button" data-view="yellow" aria-pressed="false"><span class="chip"></span><span data-i18n="fil.yellow">Yellow</span></button>
-      <button type="button" data-view="relief" aria-pressed="false" data-i18n="view.relief">Thickness</button>
       <button type="button" data-view="unlit" aria-pressed="false" data-i18n="view.unlit">Without light (estimate)</button>
+      <button type="button" data-view="miss" aria-pressed="false" data-i18n="view.miss">Deviation (calculated)</button>
     </div>
     <div id="optRow"><button type="button" id="optNow" disabled data-i18n="opt.now">Optimize</button><span class="hint" id="optNowHint" role="status"></span></div>
     <div id="splitRow" hidden><span data-i18n="view.orig">Original</span><input type="range" id="split" autocomplete="off" min="0" max="100" step="1" value="50" data-i18n-aria="split.aria" aria-label="Dividing line between original and preview"><span data-i18n="split.sim">Preview</span></div>
+    <p id="missNote" class="hint" data-i18n-html="view.miss.note" hidden></p>
     <div id="canvasWrap">
-      <div id="busy" role="status" hidden><span id="busyText"></span><progress id="busyBar" max="100" value="0"></progress><button type="button" id="busyCancel" class="link" data-i18n="opt.cancel">Cancel</button></div>
-      <canvas id="view" role="img" data-i18n-aria="canvas.aria" aria-label="Preview of the lithophane. The mouse wheel magnifies the view, dragging moves it."></canvas></div>
+      <div id="busy" hidden><span id="busyText"></span><progress id="busyBar" max="100" value="0" data-i18n-aria="opt.bar.aria" aria-label="Progress of the optimization"></progress><button type="button" id="busyCancel" class="link" data-i18n="opt.cancel">Cancel</button></div>
+      <canvas id="view" role="img" data-i18n-aria="canvas.aria" aria-label="Preview of the lithophane. The mouse wheel magnifies the view (with Ctrl held where the page itself scrolls), dragging moves it."></canvas>
+      <p id="zoomNote" role="status" hidden></p></div>
     <div id="info"></div>
     <div id="swapHints" hidden></div>
-    <p class="hint" id="debugRow" hidden><button type="button" id="debugBtn" class="link" data-i18n="debug.btn">Save diagnosis file</button> <span id="debugMsg"></span></p>
+    <p class="hint" id="debugRow" hidden><button type="button" id="shotBtn" class="link" data-i18n="shot.btn">Save this view as a picture (PNG)</button> · <button type="button" id="debugBtn" class="link" data-i18n="debug.btn">Save diagnosis file</button> <span id="debugMsg"></span></p>
   </div>
 </main>
 
 <dialog id="slicerDlg" aria-labelledby="slicerTitle">
   <h2 id="slicerTitle" data-i18n="dlg.title">Slicer settings</h2>
   <div id="slicerBody"></div>
+  <p id="standMsg" class="hint" role="status"></p>
   <div class="dlgbtns">
+    <button type="button" id="slicerStand" data-i18n="stand.btn" hidden>Download a stand (3MF)</button>
     <button type="button" id="slicerSave" data-i18n="dlg.save">Save as text file</button>
     <button type="button" id="slicerClose" class="primary" data-i18n="dlg.close" autofocus>Close</button>
   </div>
@@ -313,14 +344,14 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=2026-12-10q"></script>
-<script src="js/i18n.js?v=2026-12-10q"></script>
-<script src="js/color.js?v=2026-12-10q"></script>
-<script src="js/solver.js?v=2026-12-10q"></script>
-<script src="js/mesh.js?v=2026-12-10q"></script>
-<script src="js/zip.js?v=2026-12-10q"></script>
-<script src="js/threemf.js?v=2026-12-10q"></script>
-<script src="js/calib.js?v=2026-12-10q"></script>
-<script src="js/app.js?v=2026-12-10q"></script>
+<script src="data/filaments.js?v=2026-12-10v"></script>
+<script src="js/i18n.js?v=2026-12-10v"></script>
+<script src="js/color.js?v=2026-12-10v"></script>
+<script src="js/solver.js?v=2026-12-10v"></script>
+<script src="js/mesh.js?v=2026-12-10v"></script>
+<script src="js/zip.js?v=2026-12-10v"></script>
+<script src="js/threemf.js?v=2026-12-10v"></script>
+<script src="js/calib.js?v=2026-12-10v"></script>
+<script src="js/app.js?v=2026-12-10v"></script>
 </body>
 </html>

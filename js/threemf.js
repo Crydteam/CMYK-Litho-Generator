@@ -34,7 +34,8 @@
     const asm = parts.length + 2; // object ID of the assembly
     let head = '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n' +
-      '<metadata name="Application">LithoChroma</metadata>\n<resources>\n<basematerials id="1">\n';
+      // CL.VERSION: the version of the page that writes the file (set in js/app.js), so a file sent in says what made it
+      '<metadata name="Application">LithoChroma' + (CL.VERSION ? ' ' + esc(CL.VERSION) : '') + '</metadata>\n<resources>\n<basematerials id="1">\n';
     parts.forEach(function (p) {
       head += '<base name="' + esc(p.name) + '" displaycolor="' + esc(String(p.hex).toUpperCase()) + 'FF"/>\n';
     });

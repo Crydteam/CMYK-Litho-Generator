@@ -10,6 +10,7 @@ Format: `.jpg`, `.png` oder `.webp`. Längste Seite höchstens etwa 2000 Pixel, 
 | Name beginnt mit | Bedeutung |
 | --- | --- |
 | `portrait-light`, `portrait-dark`, `family`, `lake`, `sunset`, `kingfisher`, `city-night`, `macaws`, `pets` | Foto des Drucks dieses Testbilds (durchleuchtet) |
+| `reference` oder `referenz` | Druck des Referenzfotos (`img/reference/kingfisher-scene.jpg`); steht bei jedem Set oben neben dem Original |
 | `plate` | die ganze Testplatte |
 | `calibration` oder `kalibrierung` | Farbkarte auf dem Bildschirm, Screenshots der Auswertung |
 | alles andere | erscheint unter „Weitere Fotos" |

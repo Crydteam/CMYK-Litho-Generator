@@ -167,6 +167,25 @@ const built = CL.buildMeshes({ X, Y, res, F, sol: solK, h: P.h, base, tmax: P.tm
 const names = ['cyan', 'magenta', 'yellow', 'grey', 'black'];
 const meshes = { white: built.carrier };
 names.forEach((n, i) => { meshes[n] = built.bands[i]; });
+/** Is the mesh closed (every edge once in each direction, no degenerate triangle), and what is its volume? Says nothing by itself. */
+function closed(t) {
+  const edges = new Map(), ids = new Map(), id = function (i) { const k = Math.round(t[i] * 1e4) + ',' + Math.round(t[i + 1] * 1e4) + ',' + Math.round(t[i + 2] * 1e4); let n = ids.get(k); if (n === undefined) { n = ids.size; ids.set(k, n); } return n; };
+  let vol = 0, degenerate = 0;
+  for (let q = 0; q < t.length; q += 9) {
+    const k = [id(q), id(q + 3), id(q + 6)];
+    if (k[0] === k[1] || k[1] === k[2] || k[0] === k[2]) degenerate++;
+    for (let e = 0; e < 3; e++) {
+      const a = k[e], b = k[(e + 1) % 3];
+      if (a < b) { const key = a * 4294967296 + b; edges.set(key, (edges.get(key) || 0) + 1); } else { const key = b * 4294967296 + a; edges.set(key, (edges.get(key) || 0) - 1); }
+    }
+    vol += (t[q] * (t[q + 4] * t[q + 8] - t[q + 5] * t[q + 7])
+      - t[q + 1] * (t[q + 3] * t[q + 8] - t[q + 5] * t[q + 6])
+      + t[q + 2] * (t[q + 3] * t[q + 7] - t[q + 4] * t[q + 6])) / 6;
+  }
+  let open = 0;
+  edges.forEach(v => { if (v !== 0) open++; });
+  return { ok: open === 0 && degenerate === 0, vol: vol, open: open, degenerate: degenerate };
+}
 function check(name, t) {
   const edges = new Map();
   const key = i => t[i].toFixed(4) + ',' + t[i + 1].toFixed(4) + ',' + t[i + 2].toFixed(4);
@@ -200,7 +219,7 @@ names.forEach((n, f) => {
   ok(Math.abs(vols[n] - exp) < 1e-3 * Math.max(1, exp), n + ': volume ' + vols[n].toFixed(3) + ' mm³ (expected ' + exp.toFixed(3) + ')');
 });
 const zFlat = base + bandN.reduce((a, b) => a + b, 0) * P.h;
-ok(vols.white > 0 && vols.white < X * Y * res * res * (zFlat + P.tmax), 'white: volume positive and plausible (' + vols.white.toFixed(1) + ' mm³)');
+ok(vols.white > 0 && vols.white < X * Y * res * res * (zFlat + P.tmax), 'white: volume positive and below the bounding box (' + vols.white.toFixed(1) + ' mm³); the exact sum is checked further down');
 
 // Shared color zone: all filaments share 5 layers
 const PZ = Object.assign({}, PK, { zone: 5, bands: PK.bands.map(b => Object.assign({}, b, { n: 5 })), m: 4 });
@@ -222,17 +241,6 @@ for (let bj = 0; bj < solZ.by; bj++) for (let bi = 0; bi < solZ.bx; bi++) {
 }
 ok(Math.abs(volZ - expZ) < 1e-3 * expZ, 'Color zone: volume of the filaments ' + volZ.toFixed(2) + ' mm³ (expected ' + expZ.toFixed(2) + ')');
 const volWZ = check('Color zone carrier', builtZ.carrier);
-{
-  // Carrier + filaments = solid body below the relief
-  let solid = 0;
-  const zF = base + 5 * P.h;
-  for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) {
-    const ii = i - F, jj = j - F;
-    void ii; void jj;
-  }
-  ok(volWZ > 0 && volWZ + volZ < X * Y * res * res * (zF + P.tmax) + 1e-6, 'Color zone: total volume plausible (' + (volWZ + volZ).toFixed(1) + ' mm³)');
-  void solid;
-}
 ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutrally (factor ' + CL.neutralMin(PZ).toFixed(2) + ')');
 
 // Filament database: every field present and valid, IDs unique
@@ -591,7 +599,10 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutra
       ok(ef.ok && ef.lines.every(l => l.dev.every(x => x === null || Math.abs(x - 1) < 0.06)) && ef.skin.part > 0.85 && ef.skin.part < 1.15 && ef.blur.length === 2 && ef.blur.every(b => b.sigma !== null && b.sigma < 0.2),
         'Expert card photo: sharp rows that add up read as that (worst ' + (ef.ok ? (100 * Math.max(...ef.lines.map(l => Math.max(...l.dev.map(x => x === null ? 0 : Math.abs(x - 1)))))).toFixed(1) : '?') + ' % off, skin rows ' + (ef.ok ? Math.round(ef.skin.part * 100) : '?') + ' % of a perfect blend, blur ' + (ef.ok ? ef.blur.map(b => b.sigma === null ? '-' : b.sigma.toFixed(2)).join(' / ') : '?') + ' mm)');
     }
-    ok(CL.photoRead(shot, xd).ok === false || CL.cardFit(CL.photoRead(shot, xd).readings).ok !== undefined, 'Expert card photo: read as the color card it does not crash');
+    // the photo of the card with 30 fields, read as the old card with 10: an answer either way, never an exception
+    let asOld = null, threwOld = '';
+    try { asOld = CL.photoRead(shot, xd); if (asOld.ok) asOld = { ok: true, fit: CL.cardFit(asOld.readings, CL.PHOTO_FLOOR, asOld.caps) }; } catch (e) { threwOld = String(e && e.message || e); }
+    ok(!threwOld && asOld && typeof asOld.ok === 'boolean' && (!asOld.ok || typeof asOld.fit.ok === 'boolean'), 'Expert card photo: read as the old color card it gives an answer and does not throw' + (threwOld ? ' (' + threwOld + ')' : ''));
   }
   // thickness for a brightness also when the white lets one channel through completely
   ok(Math.abs(CL.carrierLum([0, 0.5, 0.9], CL.carrierDepth([0, 0.5, 0.9], 0.4)) - 0.4) < 1e-6 && CL.carrierDepth([0, 0, 0], 0.5) === 0 && isFinite(CL.carrierDepth([0, 0.5, 0.9], 0.01)), 'Color card: carrierDepth works for a measured white with a channel at zero');
@@ -719,8 +730,6 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutra
 
 const stl = CL.stl(meshes.cyan);
 ok(stl.length === 84 + meshes.cyan.length / 9 * 50, 'STL size is correct');
-const parts = CL.zipParts([{ name: 'a.stl', data: stl }]);
-ok(parts.length === 6, 'ZIP parts created');
 
 // 3MF: vertices merged, all triangles present, objects named
 // the model in pieces is the model in one string, and a zip packed from pieces unpacks to the same bytes
@@ -932,7 +941,571 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   const fs = require('fs'), mr = require(path.join(__dirname, '..', 'tools', 'make-results.js'));
   ok(fs.existsSync(mr.out) && fs.readFileSync(mr.out, 'utf8').replace(/\r\n/g, '\n') === mr.text(), 'Results: data/results.js matches img/results (else run: node tools/make-results.js)');
 }
+// Cell width in pixels: never narrower than asked for, also where the pixel cap makes the pixel larger
+{
+  let under = '', big = 0;
+  for (const cell of [0.2, 0.4, 0.6, 0.8]) for (let size = 20; size <= 400; size += 1) {
+    let res = 0.2;
+    if ((size / res) * (size / res) > 1.2e6) res = Math.sqrt(size * size / 1.2e6); // the page's pixel cap (geometry() in js/app.js)
+    const m = CL.cellPixels(cell, res);
+    if (m * res < cell - 1e-9 && !under) under = cell + ' mm on ' + size + ' mm: ' + (m * res).toFixed(3) + ' mm';
+    if (m * res > big) big = m * res;
+  }
+  ok(!under && [0.2, 0.4, 0.6, 0.8].map(c => CL.cellPixels(c, 0.2)).join() === '1,2,3,4' && CL.cellPixels(0.4, 0.3) === 2 && CL.cellPixels(0.6, 0.25) === 3 && CL.cellPixels(0.05, 0.2) === 1,
+    'Cell width: at least the nozzle on every plate from 20 to 400 mm' + (under ? ' (too narrow: ' + under + ')' : '') + ', the usual 1, 2, 3, 4 pixels at 0.2 mm');
+}
+
+// Gray gradient with a key filament (keyL): the key layers come one after another, no stack returns once it was left
+{
+  // fixed values (a dense measured set), so the check does not move when the filament list does
+  const FL = { white: { hex: '#ffffff', td: 4.9, abs: [0.43, 0.54, 0.84] }, cyan: { hex: '#00a3ff', td: 1.4, abs: [17.82, 7.75, 4.35] }, magenta: { hex: '#ff37af', td: 2.5, abs: [0.46, 21.39, 8.68] }, yellow: { hex: '#fff014', td: 4.3, abs: [0, 0, 15.61] }, black: { hex: '#000000', td: 0.6 } };
+  const N = 48, CW = 12, H = 8, d = new Float32Array(N * CW * H * 3);
+  for (let j = 0; j < H; j++) for (let i = 0; i < N * CW; i++) d.fill(CL.srgbToLin(1 - ((i / CW) | 0) / (N - 1)), (j * N * CW + i) * 3, (j * N * CW + i) * 3 + 3);
+  const img = { w: N * CW, h: H, data: d };
+  const run = function (kit, key, keyL) {
+    const f = r => Object.assign({}, FL[r]);
+    const w = f('white'), bands = ['cyan', 'magenta', 'yellow'].map(r => Object.assign({ n: 5 }, f(r)));
+    if (key) {
+      // as the page does it: the black's absorption from color and TD value, scaled to the measured white
+      const b = FL.black, L = CL.LUM, model = CL.absorb(CL.lightHex({ hex: w.hex }), w.td, 0.01, 5);
+      const s = (L[0] * w.abs[0] + L[1] * w.abs[1] + L[2] * w.abs[2]) / (L[0] * model[0] + L[1] * model[1] + L[2] * model[2]);
+      bands.push({ n: 5, key: true, hex: b.hex, td: b.td, abs: CL.absorb(b.hex, b.td, 0.01, 5).map(a => a * s) });
+    }
+    const p = Object.assign({ carrier: w, bands: bands, zone: 5, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.8, m: 2, cell: 0.4, scatter: 0.2, thin: 0.4 }, CL.tuningFor(kit));
+    if (keyL !== undefined) p.keyL = keyL;
+    return CL.solve(img, p);
+  };
+  const walk = function (sol) {
+    const seen = [], cj = (sol.by / 2) | 0;
+    let back = 0, prev = null;
+    for (let st = 0; st < N; st++) {
+      const c = cj * sol.bx + (((st + 0.5) * CW / sol.m) | 0), stack = sol.counts.map(cn => cn[c]).join('');
+      if (stack !== prev) { if (seen.indexOf(stack) >= 0) back++; seen.push(stack); prev = stack; }
+    }
+    return { back: back, changes: seen.length - 1 };
+  };
+  const kit = 'esun-pla-plus-cmyk', on = walk(run(kit, true)), off = walk(run(kit, true, 0));
+  ok(on.back === 0 && off.back > 0 && on.changes <= off.changes, 'Key filament: a gray gradient walks up the black layers one way (' + on.changes + ' changes, none back; without the rule ' + off.changes + ' changes, ' + off.back + ' back to an earlier stack)');
+  const a = run(kit, false), b = run(kit, false, 0);
+  ok(a.counts.every((c, i) => c.every((v, q) => v === b.counts[i][q])) && a.relief.every((v, q) => v === b.relief[q]) && a.sim.every((v, q) => v === b.sim[q]), 'Key filament: the rule changes nothing without gray or black');
+}
+
+// Expert card at 0.8 mm cells: the measuring window holds 4 of 6 rows of the three-quarter pattern
+{
+  const XF = CL.XCARD_FIELDS, st = CL.XCARD_STAGE, tq = XF.find(f => f.kind === 'lines' && f.frac === 0.75);
+  let same = true, counted = true;
+  for (const cell of [0.2, 0.4, 0.6, 0.8]) {
+    const c = CL.expertCard({ cell: cell }), s = c.sol;
+    XF.forEach(function (f, i) {
+      if (f.kind !== 'lines') return;
+      if (cell < 0.8 && CL.xcardShare(f, cell) !== f.frac) same = false;
+      // count on the card itself, along the middle of the window
+      const at = st.fields[i], x = at[0] - st.card[0] + at[2] / 2, y0 = at[1] - st.card[1], NN = 960;
+      let on = 0;
+      for (let j = 0; j < NN; j++) { const q = Math.floor((y0 + at[3] * (j + 0.5) / NN) / c.res / s.m) * s.bx + Math.floor(x / c.res / s.m); if ([0, 1, 2].every(k => s.counts[k][q] === f.on[k])) on++; }
+      if (Math.abs(on / NN - CL.xcardShare(f, cell)) > 0.002) counted = false;
+    });
+  }
+  ok(same && counted && Math.abs(CL.xcardShare(tq, 0.8) - 2 / 3) < 1e-5 && CL.expertCard({ cell: 0.6 }).cell === 0.6, 'Expert card: the share of rows in the measuring window is counted from the card (three quarters at 0.8 mm cells: ' + CL.xcardShare(tq, 0.8).toFixed(3) + ')');
+  // readings of a card with 0.8 mm cells whose rows add up: read as that only with the real share
+  const tr = { white: [0.6, 0.9, 1.4], cyan: [9, 2, 0.8], magenta: [1, 10, 3.5], yellow: [0.2, 1.2, 8] };
+  const ex = (n, thick) => CL.cardExpect({ n, white: thick - 0.1 * (n[0] + n[1] + n[2]) }, tr);
+  const made = XF.map(function (f) {
+    if (f.kind !== 'lines') return ex(f.n, f.thick);
+    const a = ex(f.on, f.thick), b = ex(f.n, f.thick), fr = CL.xcardShare(f, 0.8);
+    return a.map((x, ch) => fr * x + (1 - fr) * b[ch]);
+  });
+  const e8 = CL.expertFit(made, 0, null, null, { cell: 0.8 }), e4 = CL.expertFit(made, 0, null, null, { cell: 0.4 });
+  const l8 = e8.lines.find(l => l.id === tq.id), l4 = e4.lines.find(l => l.id === tq.id);
+  ok(e8.ok && e8.lines.every(l => l.dev.every(x => x === null || Math.abs(x - 1) < 1e-6)) && l4.dev.some(x => x !== null && Math.abs(x - 1) > 0.05), 'Expert card: a card with 0.8 mm cells reads as calculated (taken as 0.4 mm cells the three-quarter field would be ' + Math.round(100 * Math.max(...l4.dev.map(x => x === null ? 0 : Math.abs(x - 1)))) + ' % off)');
+  // light from elsewhere: a field brighter than the fit in all three channels
+  const clean = e8.glare, lit = made.map((r, i) => i === 3 || i === 4 || i === 9 || i === 10 ? r.map(x => x + 0.05) : r), eg = CL.expertFit(lit, 0, null, null, { cell: 0.8 });
+  const oneCh = made.map((r, i) => i === 3 ? [r[0] + 0.05, r[1], r[2]] : r), e1 = CL.expertFit(oneCh, 0, null, null, { cell: 0.8 });
+  ok(clean && clean.max < 1e-6 && clean.fields.length === 0 && eg.ok && eg.glare.fields.length > 0 && eg.glare.max > CL.XCARD_GLARE && e1.ok && e1.glare.fields.length === 0,
+    'Expert card: fields with light added in all three channels are noticed (' + (eg.ok ? (eg.glare.max * 100).toFixed(1) : '?') + ' % of white beyond the fit; a clean card ' + (clean ? (clean.max * 100).toFixed(2) : '?') + ' %, one channel alone is not taken for it)');
+}
+
+// STL download: the parts go into the zip deflated, in pieces, and come out as they went in
+{
+  const fz = require('zlib'), tris = new Float32Array(9 * 4000);
+  for (let i = 0; i < tris.length; i++) tris[i] = (i * 7919 % 1000) / 10;
+  const stl = CL.stl(tris), PIECE = 50000, pieces = [];
+  for (let o = 0; o < stl.length; o += PIECE) pieces.push(stl.subarray(o, Math.min(stl.length, o + PIECE)));
+  waits.push(CL.zipPack([{ name: '1_white.stl', chunks: pieces }, { name: 'info.txt', data: new TextEncoder().encode('x') }]).then(function (zp) {
+    const z = Buffer.concat(zp.map(p => Buffer.from(p.buffer, p.byteOffset, p.byteLength)));
+    const method = z.readUInt16LE(8), size = z.readUInt32LE(18), usize = z.readUInt32LE(22), st = 30 + z.readUInt16LE(26) + z.readUInt16LE(28), body = z.subarray(st, st + size);
+    const back = method === 8 ? fz.inflateRawSync(body) : body;
+    ok(usize === stl.length && back.length === stl.length && back.equals(Buffer.from(stl.buffer, stl.byteOffset, stl.byteLength)) && (method === 0 || size < usize * 0.8),
+      'STL zip: a part fed in pieces unpacks to the same bytes' + (method === 8 ? ', deflated to ' + Math.round(100 * size / usize) + ' %' : ' (stored: this node has no CompressionStream)'));
+  }).catch(function (e) { ok(false, 'STL zip: packing failed: ' + e.message); }));
+}
+// Start language: a stored choice wins, then ?lang= of the address, then the browser's language (German for
+// de*, English otherwise). In node (no document) the modules stay English whatever the machine's language is.
+{
+  const p = CL.pickLang;
+  ok(CL.LANG === 'en', 'Start language: English in node, whatever navigator.language says here (' + (typeof navigator !== 'undefined' && navigator.language) + ')');
+  ok(p(null, '', 'de-DE') === 'de' && p(null, '', 'de') === 'de' && p(null, '', 'DE-at') === 'de' && p(undefined, undefined, 'de_CH') === 'de', 'Start language: a German browser starts in German');
+  ok(p(null, '', 'en-US') === 'en' && p(null, '', 'fr-FR') === 'en' && p(null, '', 'del') === 'en' && p(null, '', '') === 'en' && p(null, '', undefined) === 'en', 'Start language: every other browser starts in English');
+  ok(p('en', '?lang=de', 'de-DE') === 'en' && p('de', '', 'en-US') === 'de' && p('xx', '', 'de') === 'de', 'Start language: the stored choice wins, an unknown stored value does not count');
+  ok(p(null, '?lang=en', 'de-DE') === 'en' && p(null, '?r=1&lang=de', 'en-US') === 'de' && p(null, '?lang=fr', 'en') === 'en' && p(null, '?slang=de', 'en') === 'en', 'Start language: ?lang=en|de in the address comes before the browser language');
+}
+
+// One rule for "does the optimization fit" and one place that reads the progress out: the page and the code
+// agree on the elements (the logic itself runs in the browser only)
+{
+  const fs = require('fs'), html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  const tag = function (id) { const m = new RegExp('<[a-z]+[^>]*\\bid="' + id + '"[^>]*>').exec(html); return m ? m[0] : ''; };
+  ok(tag('optLive').indexOf('role="status"') > 0 && tag('optMsg') && tag('optMsg').indexOf('role=') < 0 && tag('busy') && tag('busy').indexOf('role=') < 0 && tag('busyBar').indexOf('data-i18n-aria=') > 0,
+    'Progress: read out in one place (#optLive); the progress note and the line below "Goal" are not live regions, the bar has a name');
+  ok(tag('exportStale').indexOf('hidden') > 0 && tag('exportOpt') && html.indexOf('id="exportStale"') < html.indexOf('id="export3mf"'), 'Export: the note "not optimized yet" stands above the download button and is hidden at the start');
+  ok(!/\bclearOpt\b|\boptBtnSig\b|\bOPT_KEYS\b|\bOPT_OWN\b/.test(app) && (app.match(/function optCheck\(/g) || []).length === 1 && (app.match(/\boptCheck\(v, /g) || []).length === 2,
+    'Optimization: one rule decides whether it still fits (optCheck, called from compute only)');
+}
+
+// Loading a photo, formats and the settings file: the page and the code agree on the elements and the rules
+// (the behavior itself runs in the browser only)
+{
+  require(path.join('..', 'js', 'i18n.js'));
+  const fs = require('fs'), html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'), app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8'), T = CL.I18N_TABLE;
+  const tag = function (id) { const m = new RegExp('<[a-z]+[^>]*\\bid="' + id + '"[^>]*>').exec(html); return m ? m[0] : ''; }, at = function (id) { return html.indexOf('id="' + id + '"'); };
+  ok(tag('fileMsg').indexOf('role="alert"') > 0 && tag('fileMsg').indexOf('hidden') > 0 && at('fileMsg') > at('stage') && at('fileMsg') < at('empty'),
+    'Image file: a file that cannot be read is reported above the start page and the preview (#fileMsg, an alert, hidden at the start)');
+  const fileKeys = [];
+  for (const m of app.matchAll(/'(file\.err\.[a-z]+)'/g)) if (fileKeys.indexOf(m[1]) < 0) fileKeys.push(m[1]);
+  ok(fileKeys.length >= 4 && fileKeys.every(function (k) { return T[k]; }) && /JPG/.test(T['file.err.format'][0]) && /JPG/.test(T['file.err.format'][1]) && /JPG/.test(T['file.err.heic'][0]) && /JPG/.test(T['file.err.heic'][1]),
+    'Image file: every message for a file that cannot be read exists in both languages and names JPG as the way out (' + fileKeys.join(', ') + ')');
+  const setFile = (/function setFile\(f\) \{[\s\S]*?\n  \}/.exec(app) || [''])[0];
+  ok(setFile && !/f\.type\)\) return/.test(setFile) && /loadImage\(/.test(setFile) && /id !== loadSeq/.test(app),
+    'Image file: whatever the browser can decode is taken (the reported file type decides nothing), and the photo chosen last wins');
+  ok(tag('emptyExample') && at('emptyExample') > at('emptyPick') && at('emptyExample') < at('plateView') && /EXAMPLE_ID = '([a-z-]+)'/.test(app) && fs.existsSync(path.join(__dirname, '..', 'img', 'test', /EXAMPLE_ID = '([a-z-]+)'/.exec(app)[1] + '.jpg')),
+    'Start page: a button loads one of the bundled example photos');
+  ok(tag('shotBtn') && at('shotBtn') > at('debugRow') && /toBlob\(function \(b\) \{[\s\S]{0,200}download\(\[b\], name, 'image\/png'\)/.test(app), 'Preview: the view on show can be saved as a PNG');
+  ok(tag('skinMsg').indexOf('role="status"') > 0 && at('skinTest') < at('skinExport') && at('skinExport') < at('skinMsg') && at('skinMsg') < at('skinLvlCal') &&
+    /#exportX, #skinExport'/.test(app) && /runExport\('3mf', \{ msg: \$\('skinMsg'\), stem: 'lithochroma_portrait_test_card' \}\)/.test(app),
+    'Portrait test card: load, download, status line, then the level; the download reports next to its button and has its own file name');
+  ok(/if \(skinTest\) \{ plateKeep = \{ lock: [^}]+\}; apply\(\{ lock: true, width: 90 \}\); \}/.test(app), 'Portrait test card: the size set before is kept and comes back with the next photo (plateKeep)');
+  const fit = (/function fitToImage\(\) \{[\s\S]*?\n  \}/.exec(app) || [''])[0];
+  ok(fit.indexOf('syncFormat();') > 0 && fit.indexOf('syncFormat();') < fit.indexOf("$('format').value"), 'Format: fitting to the photo reads the format list only after bringing it up to date');
+  ok(/if \(wh\.length !== 2\) \{[\s\S]{0,700}apply\(\{ height: [\s\S]{0,120}compute\(\);\s+return;/.test(app), 'Format: "Free" sets the height from the photo and computes');
+  ok(/kind: 'settings', version: 1, model: MODEL,/.test(app) && /if \(source && \$\('lock'\)\.checked && cur\.width > 0 && cur\.height > 0\) \{\s+syncFormat\(\);/.test(app),
+    'Settings file: carries the model version; loading it keeps the ratio of the open photo unless the file sets a fixed format or has the aspect lock off');
+  ok(/g\.up \* g\.res > state\.v\.nozzle/.test(app) && T['warn.pixels'] && /g\.up = kept\.g\.up/.test(app) && /g\.up = got\.g\.up/.test(app), 'Image file: a warning says when one photo pixel prints wider than a line of the nozzle');
+  ok(!/id="crop|data-p="crop/.test(html), 'No crop control: the magnifier is the only way to look closer');
+}
+
+// Safety of what the user has stored: undo, the card library and the local server, deleting, versions in the files
+{
+  const fs = require('fs'), rd = function (f) { return fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); };
+  const app = rd('js/app.js'), html = rd('index.html'), serve = rd('tools/serve.js'), priv = rd('datenschutz.html'), T = CL.I18N_TABLE;
+  const at = function (id) { return html.indexOf('id="' + id + '"'); };
+  // undo: the four actions that replace values at one click leave an offer, in a status line next to them
+  const fn = function (start) { const i = app.indexOf(start); return i < 0 ? '' : app.slice(i, app.indexOf('\n  });', i)); };
+  const reset = fn("$('reset').addEventListener('click'"), clear = fn("$('cardClear').addEventListener('click'"), kit = fn("kitSel.addEventListener('input'");
+  const load = (/function settingsLoad\(text\) \{[\s\S]*?\n  \}/.exec(app) || [''])[0];
+  ok(/const before = settingsSnap\(\);\s+proKeptDrop\(\);[^\n]*apply\(DEFAULTS\)/.test(reset) && /undoOffer\('setMsg',[^\n]*settingsBack\(before\)/.test(reset),
+    'Undo: "Reset settings" keeps what was set and offers it back');
+  ok(/const before = settingsSnap\(\);\s+proKeptDrop\(\);/.test(load) && /undoOffer\('setMsg'/.test(load) && /cardChanged\(calOld, calNew\)/.test(load) && /settingsBack\(before\)/.test(load),
+    'Undo: a settings file offers back the settings, the measured values and the card reading it replaced');
+  ok(/cal\[cardSig\(v, r\)\] = a\.slice\(\)/.test(clear) && clear.indexOf('cardChanged({}') < clear.indexOf("undoOffer('cardUndo'") && /xLib\[key\] = rec; xSave\(\);/.test(clear) && /cardChanged\(cal, \[\]\)/.test(clear),
+    'Undo: "Remove calibration" offers back the measured values and the stored reading of the card');
+  ok(/const lost = ROLES\.some/.test(kit) && /if \(lost\) undoOffer\(/.test(kit) && /apply\(old\)/.test(kit), 'Undo: a filament set over values entered by hand offers them back');
+  ok(['kitMsg', 'calKitMsg', 'cardUndo', 'setMsg'].every(function (id) { return at(id) > 0 && /role="status"/.test(html.slice(at(id), html.indexOf('>', at(id)))); }) &&
+    at('kitMsg') > at('kit') && at('calKitMsg') > at('calKit') && at('cardUndo') > at('cardClear') && at('cardUndo') < at('cardOld') && ['undo', 'undo.done', 'reset.done', 'card.cleared', 'kit.applied'].every(function (k) { return T[k]; }),
+    'Undo: every offer has a status line next to its control and its texts in both languages');
+  ok(!/confirm\(/.test(reset + clear + kit + load), 'Undo: none of these actions asks first');
+  // card library and the local server
+  ok(/idle && !\(d && d\.file === true\) && !Object\.keys\(CL\.cardLibClean\(d && d\.filaments\)\)\.length && Object\.keys\(cardLib\)\.length/.test(app),
+    'Color card: an empty answer of the local server never empties the browser unless the server says its file exists');
+  ok(/file: fs\.existsSync\(calFile\)/.test(serve) && /json\(res, 200, \{ version: 1, file: true, filaments: lib \}\)/.test(serve) && /if \(e\.code === 'ENOENT'\) return \{\}; throw e;/.test(serve),
+    'Local server: says whether data/calibration.json exists, and a file that cannot be read is an error, not an empty library');
+  // back from the privacy page
+  ok(/addEventListener\('pageshow', function \(ev\) \{ if \(!\(ev && ev\.persisted\)\) load\(\);/.test(app), 'Settings: a page that comes back from the back-forward cache keeps its form (no load() over it)');
+  // deleting what is stored
+  const wipe = fn("$('wipe').addEventListener('click'");
+  ok(/if \(!window\.confirm\(t\('wipe\.ask'\)/.test(wipe) && /k\.indexOf\('lithochroma\.'\) === 0/.test(wipe) && /localStorage\.removeItem\(k\)/.test(wipe) && /wiped = true;/.test(wipe) && /location\.reload\(\)/.test(wipe) && !/undoOffer/.test(wipe),
+    'Delete saved data: asks, removes every lithochroma.* entry, loads the page anew, no undo');
+  const names = [];
+  for (const m of (app + rd('js/i18n.js') + priv + rd('impressum.html')).matchAll(/'(lithochroma\.[a-z0-9.]+)'/g)) if (names.indexOf(m[1]) < 0) names.push(m[1]);
+  ok(names.length >= 8 && /const PRO_KEPT = STORE \+ '\.pro';/.test(app) && !/sessionStorage|indexedDB|document\.cookie/.test(app), 'Delete saved data: everything the pages store is under lithochroma.* in localStorage (' + names.length + ' names)');
+  ok(/if \(!wiped\) try \{ localStorage\.setItem\(STORE,/.test(app) && /const cardStore = function \(\) \{\s+if \(wiped\) return;/.test(app) && /function xSave\(\) \{ if \(wiped\) return;/.test(app) && /function proKeptSave\(keep\) \{\s+if \(wiped\) return;/.test(app),
+    'Delete saved data: nothing is written back before the page loads anew');
+  ok(at('wipe') > at('reset') && priv.indexOf('“' + T.wipe[0] + '”') > 0 && priv.indexOf('„' + T.wipe[1] + '“') > 0 && !/delete it at any time with “Reset settings”/.test(priv) && !/löschen, mit „Einstellungen zurücksetzen“/.test(priv) &&
+    priv.indexOf('“' + T['reset.all'][0] + '” only') > 0 && priv.indexOf('„' + T['reset.all'][1] + '“ setzt nur') > 0,
+    'Privacy policy: names the button that deletes the stored data, in both languages, and says that "Reset settings" deletes nothing');
+  // which version wrote a file
+  ok(/CL\.VERSION = toolVersion\(\);/.test(app) && /tool: 'LithoChroma', toolVersion: CL\.VERSION,/.test(app) && /model: MODEL, toolVersion: CL\.VERSION,/.test(app), 'Version: the diagnosis file and the settings file name the version of the page (its cache stamp)');
+  const one = [{ name: 'a', hex: '#ffffff', tris: meshes.cyan }], had = CL.VERSION;
+  CL.VERSION = '2026-01-02a'; const withV = Array.from(CL.model3mfChunks(one))[0];
+  CL.VERSION = ''; const noV = Array.from(CL.model3mfChunks(one))[0];
+  CL.VERSION = had;
+  ok(withV.includes('<metadata name="Application">LithoChroma 2026-01-02a</metadata>') && noV.includes('<metadata name="Application">LithoChroma</metadata>'), 'Version: the 3MF names it in its Application entry');
+  // measured filaments as list entries
+  const src = rd('data/filaments.js'), es = CL.FILAMENTS.filter(function (e) { return e.kit === 'esun-pla-plus-cmyk'; });
+  ok(es.length === 4 && es.every(function (e) { return src.indexOf(CL.listEntry(e)) > 0; }), 'List entries: CL.listEntry writes a filament exactly as the list has it (the four eSUN lines)');
+  const back = CL.FILAMENTS.every(function (e) {
+    const o = (new Function('return [' + CL.listEntry(e) + '][0];'))();
+    return ['id', 'brand', 'name', 'role', 'td', 'note', 'kit'].every(function (k) { return o[k] === e[k]; }) && o.hex === String(e.hex).toLowerCase() && JSON.stringify(o.abs) === JSON.stringify(e.abs ? e.abs.map(function (x) { return Math.round(x * 100) / 100; }) : undefined);
+  });
+  const odd = (new Function('return [' + CL.listEntry({ id: 'x', brand: "O'Neil \\ Co", name: 'a\nb', role: 'cyan', hex: '#00A3FF', td: 4, abs: [20.3549, 0.004, 1.625] }) + '][0];'))();
+  ok(back && odd.brand === "O'Neil \\ Co" && odd.name === 'a b' && odd.hex === '#00a3ff' && JSON.stringify(odd.abs) === '[20.35,0,1.63]' && /td: 4\.0, abs: \[20\.35, 0, 1\.63\] \},$/.test(CL.listEntry({ id: 'x', brand: 'b', name: 'n', role: 'cyan', hex: '#00a3ff', td: 4, abs: [20.3549, 0.004, 1.625] })),
+    'List entries: every line reads back as the filament it was written from; abs has two decimals, quotes are escaped');
+  ok(at('cardCopy') > at('cardVals') && at('cardCopy') < at('cardClear') && at('cardCopyOut') > at('cardCopy') && /abs: own \|\| \(e && dbAbs\(e\)\)/.test(app) && /navigator\.clipboard\.writeText\(text\)\.then\(function \(\) \{ done\(true\); \}, byHand\)/.test(app) &&
+    T['card.copy'] && T['card.copy.done'] && T['card.copy.manual'] && /Copy as entries for the filament list/.test(rd('CONTRIBUTING.md')),
+    'List entries: the color card box copies its four filaments for data/filaments.js, shows the lines, and CONTRIBUTING.md says how');
+}
+
+// Layout: the preview keeps its height, the narrow layout keeps the Optimize row with the preview, lists show
+// their entries, the wheel leaves a scrolling page alone, focus comes back, and the page describes itself
+{
+  const fs = require('fs'), rd = function (f) { return fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); };
+  const app = rd('js/app.js'), html = rd('index.html'), css = rd('css/style.css'), T = CL.I18N_TABLE;
+  const rule = function (text, sel) { const m = text.match(new RegExp('(?:^|\\n)\\s*' + sel.replace(/[.*+?^${}()|[\]\\#]/g, '\\$&') + ' \\{([^}]*)\\}')); return m ? m[1] : ''; };
+  const cut = css.indexOf('@media (max-width: 800px) {'), wide = css.slice(0, cut), narrow = css.slice(cut, css.indexOf('@media (max-width: 800px) and (max-height: 699px)'));
+  ok(cut > 0 && /flex: 1 0 clamp\(\d+px, \d+vh, \d+px\)/.test(rule(wide, '#canvasWrap')) && /overflow-y: auto/.test(rule(wide, '#info')) && /flex: 0 1 auto/.test(rule(wide, '#info')) &&
+    /overflow-y: auto/.test(rule(wide, '#stage')) && /min-height: 0/.test(rule(wide, '#stage')),
+    'Layout: the preview has a height of its own in the wide layout, the facts below it shrink and scroll');
+  ok(/const facts = html; html = '';/.test(app) && /\$\('info'\)\.innerHTML = html \+ facts;/.test(app), 'Layout: warnings stand above the facts, so they are not what scrolls out of sight');
+  ok(/position: relative/.test(rule(wide, '#panel')) && /scroll-padding: 56px 0 170px/.test(rule(wide, '#panel')) && /scroll-padding-bottom: 170px/.test(rule(narrow, 'html')),
+    'Layout: the side panel holds its hidden status lines (no scrolling window) and keeps focused fields clear of the sticky Export box');
+  ok(/order: -3/.test(rule(narrow, '#optRow')) && /order: -2/.test(rule(narrow, '#plateView')) && /order: -1/.test(rule(narrow, '#swapHints')) && /overflow: visible/.test(rule(narrow, '#info')) &&
+    html.indexOf('id="views"') < html.indexOf('id="optRow"') && html.indexOf('id="optRow"') < html.indexOf('id="canvasWrap"') && html.indexOf('id="info"') < html.indexOf('id="swapHints"'),
+    'Narrow layout: Optimize row, test plate preview and swap hints stay with the preview, above the settings');
+  // lists beside a label: the ones with long entries take the free width
+  const rowOf = function (id) { const i = html.indexOf('<select id="' + id + '"'), j = html.lastIndexOf('<div class="', i); return html.slice(j, html.indexOf('>', j)); };
+  ok(['lamp', 'format', 'goal', 'plateN', 'skinLvlCal'].every(function (id) { return rowOf(id) === '<div class="row pick"'; }) && rowOf('skin_lvl') === '<div class="lab stacked"' && !/<select[^>]*class="span2"/.test(html) &&
+    /fit-content\(45%\) minmax\(0, 1fr\)/.test(rule(wide, '.row.pick')), 'Lists: lamp, format, goal, plate and skin level get the width their entries need');
+  ok(/function listTitles\(\)/.test(app) && /sel\.title = o \? o\.textContent : ''/.test(app), 'Lists: a filament list shows the full name of its selection as a tooltip');
+  // wheel: zooms only where it cannot scroll the page, or with Ctrl
+  const wh = app.slice(app.indexOf("cv.addEventListener('wheel'"), app.indexOf("{ passive: false }", app.indexOf("cv.addEventListener('wheel'")));
+  ok(wh.indexOf('if (!e.ctrlKey && !e.metaKey && pageScrolls())') > 0 && wh.indexOf('return;') > 0 && wh.indexOf('return;') < wh.indexOf('e.preventDefault()') && wh.indexOf("t('zoom.ctrl')") > 0 &&
+    /d\.scrollHeight > d\.clientHeight \+ 1 \|\| st\.scrollHeight > st\.clientHeight \+ 1/.test(app) && html.indexOf('id="zoomNote"') > html.indexOf('id="canvasWrap"'),
+    'Wheel: over the preview it scrolls the page where the page scrolls and magnifies only with Ctrl; a note says so');
+  ok(T['zoom.ctrl'] && /Ctrl/.test(T['zoom.ctrl'][0]) && /Strg/.test(T['zoom.ctrl'][1]) && /hold Ctrl/.test(T['h.image'][0]) && /Strg/.test(T['h.image'][1]) && /Ctrl/.test(T['canvas.aria'][0]) && /Strg/.test(T['canvas.aria'][1]) &&
+    html.indexOf('>' + T['h.image'][0] + '<') > 0 && html.indexOf('aria-label="' + T['canvas.aria'][0] + '"') > 0, 'Wheel: the explanation of the image section and the label of the preview name the Ctrl key, in both languages');
+  // keyboard
+  ok(/const from = document\.activeElement;\s+btns\.forEach\(function \(b\) \{ b\.disabled = true; \}\);/.test(app) && /focusBack\(from\);/.test(app) && /focusBack\(btn\);/.test(app) &&
+    /\$\('slicerDlg'\)\.addEventListener\('close', function \(\) \{ setTimeout\(go, 0\); \}, \{ once: true \}\)/.test(app), 'Keyboard: after an export the focus returns to the button that started it, also after the slicer window');
+  ok((app.match(/cardShow\(\); cardFocus\(\);/g) || []).length === 3 && /cw\.step === 2 \? \[cw\.photo \? 'cardAgain' : 'cardPick'\] : \[\]/.test(app), 'Keyboard: a step of the card dialog moves the focus to what comes next');
+  ok(!/role="tab(list)?"/.test(html) && !/aria-selected/.test(html + app + css) && /<div class="tabs" role="group" data-i18n-aria="tabs\.aria"/.test(html) && (html.match(/aria-pressed="(true|false)" data-tab=/g) || []).length === 3 &&
+    /b\.setAttribute\('aria-pressed', String\(b\.dataset\.tab === name\)\)/.test(app) && T['tabs.aria'], 'Keyboard: the three sections are plain toggle buttons, not half a tab pattern');
+  ok(/function keepPlace\(el, change\)/.test(app) && /keepPlace\(document\.querySelector\('\.tabs'\), function \(\) \{/.test(app), 'Narrow layout: switching the tab keeps the tab bar where it was pressed');
+  // the page describes itself, and loads nothing for it
+  const head = html.slice(0, html.indexOf('</head>')), meta = function (k) { const m = head.match(new RegExp('<meta (?:name|property)="' + k + '" content="([^"]*)"')); return m ? m[1] : ''; };
+  const icon = (head.match(/<link rel="icon" type="image\/svg\+xml" href="([^"]*)">/) || [])[1] || '';
+  ok(meta('description').length > 80 && meta('description').length < 320 && meta('og:description') === meta('description') && meta('og:title') && meta('og:type') === 'website' && meta('theme-color') === '#161514' &&
+    /^https:\/\/fragmon\.github\.io\/CMYK-Litho-Generator\/$/.test(meta('og:url')) && meta('og:image') === meta('og:url') + 'docs/lithochroma.jpg' && fs.existsSync(path.join(__dirname, '..', 'docs', 'lithochroma.jpg')) && rd('README.md').indexOf(meta('og:url')) > 0,
+    'Page head: description and share preview, with the picture that is in docs/');
+  ok(/^data:image\/svg\+xml,%3Csvg /.test(icon) && icon.indexOf('#') < 0 && /%3C\/svg%3E$/.test(icon) && ['impressum.html', 'datenschutz.html'].every(function (f) { return rd(f).indexOf('href="' + icon + '"') > 0; }) &&
+    !/<(?:link|script|img)[^>]+(?:href|src)="(?:https?:)?\/\//.test(html), 'Page head: the icon is part of the page (SVG data URL), the same on the legal pages; nothing is loaded from another host');
+}
+
+// Views group: the deviation map, tones without a step, slots of the printer, own photos on the plate, the
+// stand and the project file (what a node test can cover; the behavior itself runs in the browser)
+{
+  // deviation map: the same comparison as CL.rate, per pixel
+  const img = { w, h, data }, r12 = CL.rate(img, sol, 12), m12 = CL.rateMap(img, sol, 12), own = CL.rateMap(img, sol, 1);
+  let sum = 0;
+  m12.dist.forEach(function (x) { sum += x; });
+  ok(m12.dist.length === w * h && m12.dL.length === w * h && Math.abs(sum / (w * h) - r12) < 1e-6, 'Deviation map: its mean is the color error of CL.rate (' + (sum / (w * h)).toFixed(4) + ' / ' + r12.toFixed(4) + ')');
+  const mixP = Object.assign({}, P, { m: 2, cell: 0.4, thin: 0.4, zone: 4 }, CL.tuningFor('default')), solM = CL.solve(img, mixP), mm = CL.rateMap(img, solM, 12);
+  let sumM = 0;
+  mm.dist.forEach(function (x) { sumM += x; });
+  ok(Math.abs(sumM / (w * h) - CL.rate({ w, h, data }, solM, 12)) < 1e-6, 'Deviation map: also for a solution with the default tuning (mixed cells: ' + !!solM.mix + ')');
+  ok(own.dist.every(function (x) { return isFinite(x) && x >= 0; }) && own.dL.every(function (x, q) { return Math.abs(x) <= own.dist[q] + 1e-6; }), 'Deviation map: finite, and the lightness part is never more than the whole distance');
+  // a preview that is the toned photo itself deviates nowhere
+  const K = 1 / sol.contrast, same = new Float32Array(data.length), t3 = [0, 0, 0];
+  for (let q = 0; q < w * h; q++) { CL.tone(K, data[q * 3], data[q * 3 + 1], data[q * 3 + 2], t3, 0); same.set(t3, q * 3); }
+  const zero = CL.rateMap(img, Object.assign({}, sol, { sim: same }), 1);
+  ok(zero.dist.every(function (x) { return x < 1e-6; }) && CL.grayGap(zero) === 0, 'Deviation map: a preview equal to the photo at the print\'s brightness range gives zero everywhere');
+  ok(CL.grayGap({ dL: new Float32Array([0.2, -0.2, 0.05, 0]) }) === 0.5 && CL.grayGap({ dL: new Float32Array([0.2, -0.2, 0.05, 0]) }, 0.01) === 0.75 && CL.grayGap({ dL: new Float32Array(0) }) === 0,
+    'Tones without a step: the share of pixels more than the limit off in lightness, lighter or darker');
+  // a gray ramp on a set with strong colors has such tones; the number is a share
+  const W = 96, ramp = new Float32Array(W * 8 * 3);
+  for (let j = 0; j < 8; j++) for (let i = 0; i < W; i++) ramp.fill(CL.srgbToLin(i / (W - 1)), (j * W + i) * 3, (j * W + i) * 3 + 3);
+  const es = function (id) { return CL.FILAMENTS.find(function (e) { return e.id === 'esun-pla-plus-cmyk-' + id; }); };
+  const pe = Object.assign({ carrier: es('white'), bands: ['cyan', 'magenta', 'yellow'].map(function (n) { return Object.assign({ n: 5 }, es(n)); }), zone: 5, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.8, m: 2, cell: 0.4, thin: 0.4 }, CL.tuningFor('esun-pla-plus-cmyk'));
+  const rimg = { w: W, h: 8, data: ramp }, gap = CL.grayGap(CL.rateMap(rimg, CL.solve(rimg, pe), 1));
+  ok(gap >= 0 && gap <= 1, 'Tones without a step: a gray ramp with the eSUN set gives a share (' + Math.round(gap * 100) + ' % more than 0.1 off)');
+
+  // the stand: closed, right way round, printable as it lies
+  [[2.4, 100, 66.7, 2, 0.3], [5.6, 192, 145, 2, 0.3], [1.1, 20, 20, 0.8, 0], [3, 400, 400, 30, 1]].forEach(function (c) {
+    const st = CL.stand({ thick: c[0], width: c[1], height: c[2], frame: c[3], gap: c[4] }), t = st.tris, vol = check('Stand for ' + c[0] + ' mm', t);
+    let lo = Infinity, hi = -Infinity, over = 0, maxX = 0, maxY = 0;
+    for (let q = 0; q < t.length; q += 9) {
+      const nz = (t[q + 3] - t[q]) * (t[q + 7] - t[q + 1]) - (t[q + 4] - t[q + 1]) * (t[q + 6] - t[q]);
+      for (let k = 0; k < 9; k += 3) { lo = Math.min(lo, t[q + k + 2]); hi = Math.max(hi, t[q + k + 2]); maxX = Math.max(maxX, t[q + k]); maxY = Math.max(maxY, t[q + k + 1]); }
+      // a face that looks down must lie on the bed: anything else would be an overhang
+      if (nz < -1e-6 && Math.max(t[q + 2], t[q + 5], t[q + 8]) > 1e-6) over++;
+    }
+    ok(vol > 0 && Math.abs(vol - st.volume) < 1e-3 * st.volume && Math.abs(lo) < 1e-6 && Math.abs(hi - st.high) < 1e-4 && Math.abs(maxX - st.len) < 1e-4 && Math.abs(maxY - st.depth) < 1e-4,
+      'Stand for ' + c[0] + ' mm: ' + st.len + ' x ' + st.depth + ' x ' + st.high + ' mm, volume ' + Math.round(vol) + ' mm3, faces point outward');
+    ok(over === 0 && Math.abs(st.slot - (c[0] + c[4])) < 1e-6 && st.slotDepth >= 5 && st.slotDepth <= 12 && st.high - st.slotDepth >= 2 - 1e-6 && st.depth >= st.slot + 19,
+      'Stand for ' + c[0] + ' mm: no overhang, the slot is as wide as the print plus the play (' + st.slot + ' mm) and ' + st.slotDepth + ' mm deep');
+    const ix = CL.indexMesh(t);
+    ok(ix.split === 0 && ix.unresolved === 0 && ix.tri.length === t.length / 3, 'Stand for ' + c[0] + ' mm: indexes for the 3MF without split or dropped faces');
+  });
+
+  // the page and the code agree on the new elements
+  const fs = require('fs'), rd = function (f) { return fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); };
+  const app = rd('js/app.js'), html = rd('index.html'), T = CL.I18N_TABLE;
+  const tag = function (id) { const m = new RegExp('<[a-z]+[^>]*\\bid="' + id + '"[^>]*>').exec(html); return m ? m[0] : ''; }, at = function (id) { return html.indexOf('id="' + id + '"'); };
+  const fn = function (name) { return (new RegExp('function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}').exec(app) || [''])[0]; };
+  ok(/data-view="miss"[^>]*data-i18n="view\.miss"/.test(html) && tag('missNote').indexOf('hidden') > 0 && at('missNote') > at('splitRow') && at('missNote') < at('canvasWrap') &&
+    /\$\('missNote'\)\.hidden = view !== 'miss';/.test(app) && /calculat/.test(T['view.miss'][0]) && /berechn/.test(T['view.miss'][1]) && /not a measurement/.test(T['view.miss.note'][0]) && /keine Messung/.test(T['view.miss.note'][1]),
+    'Deviation view: one more view button, with a note that says it is calculated and what it leaves out');
+  ok(/id="gapFact" hidden/.test(app) && /if \(!\(gp\.base >= GAP_SHOW\)\) \{ el\.hidden = true; return; \}/.test(fn('gapShow')) && /if \(optRun \|\| later \|\| job\)/.test(fn('gapQueue')) && T['gap.v'] && T['gap.grey'] && T['gap.grey.no'],
+    'Tones without a step: the line in the facts shows only from the limit on and is worked out after the result, not during an optimization');
+  ok(/<select id="slots" autocomplete="off" data-p="slots"><option value="0"/.test(html) && html.lastIndexOf('pro-only', at('slots')) > html.lastIndexOf('<div', at('slots')) && /slots: 0, /.test(app) &&
+    /function slotsHave\(v\) \{ return v\.slots >= 4 \? Math\.round\(v\.slots\) : 0; \}/.test(app) && /if \(slotsM && slotsN > slotsM\)/.test(app) && T['warn.slots'] && T['key.slots.over'] && T['warn.flat.full'],
+    'Slots of the printer: a pro setting that starts as "not set"; with more filaments ticked than slots the page warns');
+  const need = new Function('v', (/function slotsNeed\(v\) \{ (return .*;) \}\r?\n/.exec(app) || ['', 'return 0;'])[1]);
+  ok(need({ white_on: true }) === 4 && need({ white_on: true, grey_on: true }) === 5 && need({ white_on: true, grey_on: true, black_on: true }) === 6 && need({}) === 4 && need({ black_on: true }) === 4,
+    'Slots of the printer: white, cyan, magenta and yellow need four, every further key filament one more');
+  ok(/<input type="file" id="plateFile"[^>]*accept="image\/\*"[^>]*multiple/.test(html) && at('plateAdd') > at('plateList') && at('plateAdd') < at('plateRun') && /const im = own \? own\.img : await plateImage\(imgs\[id\]\);/.test(app) &&
+    /const fw = anyOwn \? size : tw, fh = anyOwn \? size : th;/.test(app) && /\(anyOwn \? 'plate_' : 'testplate_'\)/.test(app) && T['plate.add'] && T['plate.own.note'],
+    'Plate: photos of the user\'s own can be added; a plate of test photos alone is laid out and named as before');
+  ok(at('slicerStand') > at('slicerBody') && tag('slicerStand').indexOf('hidden') > 0 && tag('standMsg').indexOf('role="status"') > 0 && /data-p="stand_gap"/.test(html) && /stand_gap: 0\.3,/.test(app) &&
+    /CL\.stand\(\{ thick: thick, width: g\.X \* g\.res, height: g\.Y \* g\.res, frame: frame, gap: state\.v\.stand_gap \}\)/.test(app) && /stem, !cal && !skinTest\);/.test(app),
+    'Stand: offered in the window after the export of the picture, built for its thickness, size and frame');
+  const pl = fn('projectLoad'), ps = fn('projectSave');
+  ok(pl && ps && tag('projSave') && at('projSave') < at('setLoad') && /kind: 'project', version: 1, model: MODEL, toolVersion: CL\.VERSION,/.test(ps) && !/calibration|expert|crop/.test(ps) &&
+    !/cardChanged|cardLib|cardPend|cardFlush|xLib|xSave|calibration/.test(pl) && /typeof x !== typeof cur\[k\]/.test(pl) && /x\.length > 200/.test(pl) && /!isFinite\(x\)/.test(pl) && /PROJ_URL\.test\(url\)/.test(pl) &&
+    /undoOffer\('setMsg'/.test(pl) && /settingsBack\(prev\.before\)/.test(pl) && !/confirm\(/.test(pl) && /\(\?!svg\)/.test(app),
+    'Project file: photo, settings and the result of the optimization; loading takes only known keys of the right type, never touches the color card values and can be undone');
+  ok(/if \(sigHash\(inputsOf\(v\)\.optSig\) === va\.for\) \{\s+adopted = optAdopt = true;/.test(pl) && /const fits = !optRun && optSig !== null && seenSig === optSig;/.test(ps) &&
+    /if \(f\.size > PROJ_MAX\)/.test(app) && /else if \(f\.size > 1e6\) \$\('setMsg'\)\.textContent = t\('set\.bad'\);/.test(app),
+    'Project file: the saved result is taken only when it was made for exactly what is set after loading; a settings file keeps its limit of 1 MB');
+}
+
+// ---------- Infrastructure: the solver as the page runs it, printable files, the local server, the page's policy ----------
+// Every filament set, solved with its own tuning block the way the page hands it over (js/app.js, solveParams):
+// with and without black, the parts closed and filling the solid exactly, and the result the known one.
+// Not asserted: that black never narrows the brightness range. With the rules as they are it does for dense
+// measured sets (the stack a black is printed with becomes the lightest key-only one, see darkY in js/solver.js);
+// the ranges are printed with every run, and the known results below hold the behavior still until a rule is chosen.
+{
+  const crypto = require('crypto');
+  // a small photo-like picture: a sky gradient, a skin-toned patch, saturated stripes, a dark corner, some noise
+  const W = 96, H = 64, d = new Float32Array(W * H * 3);
+  let sd = 11; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const q = (j * W + i) * 3, u = i / (W - 1), v = j / (H - 1);
+    let c = [0.25 + 0.5 * (1 - v), 0.45 + 0.4 * (1 - v), 0.9 - 0.2 * v];                              // sky
+    if (v > 0.55) c = [0.08 + 0.3 * u, 0.25 + 0.3 * u, 0.06 + 0.1 * u];                                // meadow
+    if ((u - 0.3) * (u - 0.3) + (v - 0.45) * (v - 0.45) < 0.03) c = [0.78, 0.5, 0.36];                  // skin
+    if (u > 0.7 && v > 0.2 && v < 0.5) c = [[0.9, 0.1, 0.1], [0.95, 0.8, 0.05], [0.05, 0.2, 0.8]][((v - 0.2) / 0.1) | 0] || c; // stripes
+    if (u > 0.8 && v > 0.8) c = [0.004, 0.004, 0.006];                                                  // deep shadow
+    for (let ch = 0; ch < 3; ch++) d[q + ch] = Math.max(0, Math.min(1, c[ch] * (0.95 + 0.1 * rn())));
+  }
+  const img = { w: W, h: H, data: d };
+  const absOf = e => Array.isArray(e.abs) && e.abs.length === 3 && e.abs.every(x => typeof x === 'number' && isFinite(x) && x >= 0 && x < 1000) ? e.abs.slice() : null;
+  // a filament as fil() in js/app.js makes it from a list entry
+  const filOf = function (e) { const f = { hex: e.hex, td: e.td, light: CL.lightHex({ hex: e.hex, light: e.light }) }; const a = absOf(e); if (a) f.abs = a; return f; };
+  const hashOf = function (sol) {
+    const hsh = crypto.createHash('sha256');
+    sol.counts.forEach(c => hsh.update(Buffer.from(Uint8Array.from(c))));
+    hsh.update(Buffer.from(Int32Array.from(sol.relief, x => Math.round(x * 1000)).buffer));
+    return hsh.digest('hex').slice(0, 12);
+  };
+  // Known results per set (layer counts and relief of the picture above: without black / with black). They guard
+  // speed-ups and clean-ups of the solver against silent changes. When a change of a rule or of a set's values is
+  // meant, run  node tests/run.js --gold  and enter the lines it prints. A set without a line here is only printed.
+  const GOLD = {
+    'generic': 'c2aaae6ab041/a73ba635579f',
+    'esun-pla-plus-cmyk': '951289d1f712/f40d61b33072',
+    'sunlu-pla-plus-cmyk': '10d77334d3d1/5a63dd4b23a6',
+    'snapmaker-snapspeed-pla-cmyk': '33bb8336ed9b/4452b94575ce',
+    'bavaria-pla-cmyk-lithophane': '86a7b2c78fe7/f7d7c3b3090d',
+    'bambu-pla-basic-cmyk': '8984e63465ff/be56b63c8b24',
+    'bambu-pla-palette': '5f929cac995e/8539e633e9bf',
+    'extrudr-pla-litho': '92b5a3d978f2/21dce053bc21',
+  };
+  const lum = (s, q) => CL.LUM[0] * s[q] + CL.LUM[1] * s[q + 1] + CL.LUM[2] * s[q + 2];
+  const res = 0.2, F = 10, X = W + 2 * F, Y = H + 2 * F, base = 0.2, tmin = 0.2, tmax = 1.8, zone = 5, m = 2;
+  const printed = [];
+  Object.keys(CL.FILAMENT_KITS).forEach(function (kit) {
+    const of = r => CL.FILAMENTS.find(e => e.kit === kit && e.role === r) || CL.FILAMENTS.find(e => e.kit === 'generic' && e.role === r);
+    const white = filOf(of('white')), cmy = ['cyan', 'magenta', 'yellow'].map(r => Object.assign({ n: zone }, filOf(of(r))));
+    // black next to a measured white keeps the ratio the TD values give, on the scale of the measurement (fil() in js/app.js)
+    const be = of('black'), black = Object.assign({ n: zone, key: true }, filOf(be));
+    if (white.abs) {
+      const L = CL.LUM, model = CL.absorb(white.light, white.td, 0.01, 5), s = (L[0] * white.abs[0] + L[1] * white.abs[1] + L[2] * white.abs[2]) / Math.max(1e-9, L[0] * model[0] + L[1] * model[1] + L[2] * model[2]);
+      black.abs = CL.absorb(black.light, black.td, 0.01, 5).map(a => a * s);
+    }
+    const tune = Object.assign(CL.tuningFor(kit), { skinScreen: false, skinScreenGain: 1, lamp: CL.lampTint(6500) }); // tuning() in js/app.js at skin level 0, daylight lamp
+    const params = bands => Object.assign({ carrier: white, bands: bands, zone: zone, tau: 0.01, k: 5, h: 0.1, tmin: tmin, tmax: tmax, m: m, cell: m * res, scatter: 0.2, thin: m * res }, tune);
+    const plain = CL.solve(img, params(cmy)), keyed = CL.solve(img, params(cmy.concat([black])));
+    let closedAll = true, worstVol = 0;
+    [plain, keyed].forEach(function (sol) {
+      const built = CL.buildMeshes({ X: X, Y: Y, res: res, F: F, sol: sol, h: 0.1, base: base, tmax: tmax });
+      const zFlat = base + sol.zoneLayers * 0.1;
+      let solid = (X * Y - W * H) * (zFlat + tmax), sum = 0;
+      for (let q = 0; q < W * H; q++) solid += zFlat + sol.relief[q];
+      solid *= res * res;
+      [built.carrier].concat(built.bands).forEach(function (t) { const r = closed(t); if (!r.ok) closedAll = false; sum += r.vol; });
+      worstVol = Math.max(worstVol, Math.abs(sum / solid - 1));
+    });
+    ok(closedAll && worstVol < 1e-3, 'Set ' + kit + ' with its tuning: every part closed, the parts fill the solid (off by ' + (worstVol * 100).toFixed(4) + ' %), with and without black');
+    let darkP = 1, darkK = 1;
+    for (let q = 0; q < W * H * 3; q += 3) { darkP = Math.min(darkP, lum(plain.sim, q)); darkK = Math.min(darkK, lum(keyed.sim, q)); }
+    console.log('    range 1 : ' + plain.contrast.toFixed(1) + ' without black, 1 : ' + keyed.contrast.toFixed(1) + ' with; darkest tone ' + darkP.toFixed(4) + ' -> ' + darkK.toFixed(4) + (keyed.contrast < plain.contrast * 0.98 ? '  (black narrows the range, see the note above)' : ''));
+    let over = 0;
+    for (let c = 0; c < keyed.bx * keyed.by; c++) { if (keyed.counts.reduce((a, n) => a + n[c], 0) > zone) over++; if (plain.counts.reduce((a, n) => a + n[c], 0) > zone) over++; }
+    ok(over === 0 && plain.contrast > 1 && keyed.contrast > 1 && isFinite(plain.contrast) && isFinite(keyed.contrast) && plain.sim.every(isFinite) && keyed.sim.every(isFinite),
+      'Set ' + kit + ' with its tuning: no cell has more layers than the color zone, range and preview are finite numbers');
+    const hsh = hashOf(plain) + '/' + hashOf(keyed);
+    printed.push("'" + kit + "': '" + hsh + "',");
+    if (GOLD[kit]) ok(GOLD[kit] === hsh, 'Set ' + kit + ' with its tuning: the result is the known one (' + hsh + ')' + (GOLD[kit] === hsh ? '' : ' - expected ' + GOLD[kit] + '; if the change is meant, enter the new value in GOLD in tests/run.js'));
+  });
+  if (process.argv.indexOf('--gold') >= 0) console.log('    ' + printed.join('\n    '));
+
+  // Size of the model: triangles per pixel and text per triangle stay within what a plate at the pixel limit can
+  // carry as a 3MF (a zip entry holds 4 GB, see CL.check3mf). Measured on noise at the 0.2 mm cell of a fine nozzle
+  // and on a colorful pattern at the usual 0.4 mm cell.
+  {
+    const of = r => CL.FILAMENTS.find(e => e.kit === 'generic' && e.role === r);
+    const measure = function (w2, h2, m2, fill) {
+      const d2 = new Float32Array(w2 * h2 * 3);
+      for (let j = 0; j < h2; j++) for (let i = 0; i < w2; i++) fill(d2, (j * w2 + i) * 3, i, j);
+      const p = Object.assign({ carrier: filOf(of('white')), bands: ['cyan', 'magenta', 'yellow'].map(r => Object.assign({ n: 5 }, filOf(of(r)))), zone: 5, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.8, m: m2, cell: m2 * 0.2, scatter: 0.2, thin: m2 * 0.2 }, CL.tuningFor('default'), { lamp: CL.lampTint(6500) });
+      const sol = CL.solve({ w: w2, h: h2, data: d2 }, p), built = CL.buildMeshes({ X: w2 + 20, Y: h2 + 20, res: 0.2, F: 10, sol: sol, h: 0.1, base: 0.2, tmax: 1.8 });
+      const partsN = [{ name: 'White', hex: '#ffffff', tris: built.carrier }].concat(built.bands.map((t, i) => ({ name: 'C' + i, hex: '#000000', tris: t })));
+      let tris = 0, chars = 0;
+      partsN.forEach(x => { tris += x.tris.length / 9; });
+      for (const piece of CL.model3mfChunks(partsN)) chars += piece.length;
+      return { perPx: tris / ((w2 + 20) * (h2 + 20)), perTri: chars / tris };
+    };
+    const noise = measure(200, 150, 1, function (d2, q) { d2[q] = rn(); d2[q + 1] = rn(); d2[q + 2] = rn(); });
+    const tiles = measure(200, 150, 2, function (d2, q, i, j) { const k = ((i >> 3) * 7 + (j >> 3) * 13) % 11; d2[q] = (k % 3) / 2 * (0.6 + 0.4 * rn()); d2[q + 1] = ((k >> 1) % 3) / 2 * (0.6 + 0.4 * rn()); d2[q + 2] = (k % 4) / 3 * (0.6 + 0.4 * rn()); });
+    const perPx = Math.max(noise.perPx, tiles.perPx), perTri = Math.max(noise.perTri, tiles.perTri), cap = 1.2e6; // cap: the page's pixel limit (geometry() in js/app.js)
+    let fits = true; try { CL.check3mf(Math.round(perPx * cap)); } catch (e) { fits = false; }
+    ok(perPx < 12 && perTri < 70 && fits && perPx * cap * 75 < 0xffffffff, 'Model size: ' + noise.perPx.toFixed(1) + ' (noise) and ' + tiles.perPx.toFixed(1) + ' (pattern) triangles per pixel, ' + perTri.toFixed(0) + ' characters per triangle: a plate at the pixel limit stays writable (' + (perPx * cap / 1e6).toFixed(1) + ' million triangles, about ' + (perPx * cap * 75 / 1e6).toFixed(0) + ' MB of text before packing)');
+  }
+}
+
+// The carrier is the solid minus the colors: parts that left out the cavity (and would overlap in the slicer) fail here
+{
+  const solidOf = function (sol, tmaxV) {
+    const zF = base + sol.zoneLayers * P.h;
+    let s = (X * Y - w * h) * (zF + tmaxV);
+    for (let q = 0; q < w * h; q++) s += zF + sol.relief[q];
+    return s * res * res;
+  };
+  const sumK = Object.keys(vols).reduce((a, n) => a + vols[n], 0), solidK = solidOf(solK, P.tmax);
+  ok(solK.zoneLayers === bandN.reduce((a, b) => a + b, 0) && Math.abs(sumK / solidK - 1) < 1e-3, 'Carrier + filaments = the solid body exactly (' + sumK.toFixed(2) + ' of ' + solidK.toFixed(2) + ' mm³)');
+  const solidZ = solidOf(solZ, P.tmax);
+  ok(Math.abs((volWZ + volZ) / solidZ - 1) < 1e-3, 'Color zone: carrier + filaments = the solid body exactly (' + (volWZ + volZ).toFixed(2) + ' of ' + solidZ.toFixed(2) + ' mm³)');
+  // the check itself can fail: a carrier that is the whole solid (no cavity for the colors) is off by the colors' volume
+  ok(Math.abs((solidZ + volZ) / solidZ - 1) > 1e-3, 'Color zone: a carrier without the cavity for the colors would be noticed (' + (volZ / solidZ * 100).toFixed(1) + ' % too much)');
+}
+
+// ZIP: what zipParts writes reads back entry by entry (names, sizes, CRC, bytes), for stored files
+{
+  const fz = require('zlib');
+  const crc32 = fz.crc32 || function (buf) { let c, crc = ~0; for (let n = 0; n < buf.length; n++) { c = (crc ^ buf[n]) & 0xff; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crc = (crc >>> 8) ^ c; } return ~crc >>> 0; };
+  const files = [{ name: '1_cyan.stl', data: stl }, { name: 'Ordner/über.txt', data: new TextEncoder().encode('grüße') }, { name: 'empty.bin', data: new Uint8Array(0) }];
+  const z = Buffer.concat(CL.zipParts(files).map(p => Buffer.from(p.buffer, p.byteOffset, p.byteLength)));
+  const eo = z.length - 22, n = z.readUInt16LE(eo + 10), cdSize = z.readUInt32LE(eo + 12), cd = z.readUInt32LE(eo + 16);
+  let o = cd, good = z.readUInt32LE(eo) === 0x06054b50 && n === files.length && cd + cdSize === eo && z.readUInt16LE(eo + 8) === n;
+  for (let i = 0; i < n && good; i++) {
+    const want = Buffer.from(files[i].data), nameLen = z.readUInt16LE(o + 28), name = z.subarray(o + 46, o + 46 + nameLen).toString('utf8'), at = z.readUInt32LE(o + 42);
+    const method = z.readUInt16LE(o + 10), crc = z.readUInt32LE(o + 16), size = z.readUInt32LE(o + 20), usize = z.readUInt32LE(o + 24);
+    const st = at + 30 + z.readUInt16LE(at + 26) + z.readUInt16LE(at + 28), body = z.subarray(st, st + size), back = method === 8 ? fz.inflateRawSync(body) : body;
+    good = z.readUInt32LE(o) === 0x02014b50 && z.readUInt32LE(at) === 0x04034b50 && name === files[i].name && z.subarray(at + 30, at + 30 + z.readUInt16LE(at + 26)).toString('utf8') === name &&
+      (z.readUInt16LE(o + 8) & 0x800) === 0x800 && usize === want.length && crc === crc32(want) && z.readUInt32LE(at + 14) === crc && z.readUInt32LE(at + 18) === size && back.equals(want);
+    o += 46 + nameLen + z.readUInt16LE(o + 30) + z.readUInt16LE(o + 32);
+  }
+  ok(good && o === eo, 'ZIP: ' + n + ' files read back from the directory with name (UTF-8), sizes, checksum and the same bytes');
+}
+
+// Filament list: the measured values, the light color and the shop links are of the form the page relies on
+{
+  const bad = [];
+  CL.FILAMENTS.forEach(function (e) {
+    if (e.abs !== undefined && !(Array.isArray(e.abs) && e.abs.length === 3 && e.abs.every(x => typeof x === 'number' && isFinite(x) && x >= 0 && x < 1000))) bad.push(e.id + ': abs is not three numbers from 0 to below 1000');
+    if (e.light !== undefined && !/^#[0-9a-f]{6}$/i.test(e.light)) bad.push(e.id + ': light is not #rrggbb');
+    if (e.abs && !e.kit) bad.push(e.id + ': measured values without a set');
+  });
+  Object.keys(CL.FILAMENT_LINKS || {}).forEach(function (k) {
+    if (!(k in CL.FILAMENT_KITS)) bad.push('link for unknown set ' + k);
+    if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(String(CL.FILAMENT_LINKS[k]))) bad.push('link of ' + k + ' is not a plain https address');
+  });
+  Object.keys(CL.FILAMENT_KITS).forEach(function (k) { if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(k)) bad.push('set key ' + k + ' invalid'); });
+  bad.forEach(b => console.log('    ' + b));
+  ok(bad.length === 0, 'Filament database: measured values, light colors, set keys and shop links are well-formed');
+}
+
+// The page's policy, the workflow and the archive rule: files a browser or GitHub reads, checked as text
+{
+  const fs = require('fs'), rd = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const html = rd('index.html'), csp = (/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html) || [])[1] || '';
+  const dir = {}; csp.split(';').forEach(function (x) { const p = x.trim().split(/\s+/); if (p[0]) dir[p[0]] = p.slice(1).join(' '); });
+  ok(dir['default-src'] === "'none'" && dir['script-src'] === "'self'" && dir['connect-src'] === "'self'" && dir['worker-src'] === 'blob:' && dir['img-src'] === "'self' blob: data:" && dir['style-src'] === "'self' 'unsafe-inline'" &&
+    dir['base-uri'] === "'none'" && dir['form-action'] === "'none'" && !/https?:|\*|unsafe-eval/.test(csp) && html.indexOf('Content-Security-Policy') < html.indexOf('<script') && html.indexOf('Content-Security-Policy') < html.indexOf('<link'),
+    'Policy: index.html allows scripts, styles and requests from its own folder only, pictures also from memory, workers from its own code; no other host, no eval');
+  const body = html.slice(html.indexOf('<body'));
+  const js = ['app', 'calib', 'color', 'i18n', 'mesh', 'solver', 'threemf', 'zip'].map(f => rd('js/' + f + '.js')).join('\n');
+  ok(!/<script(?![^>]*\ssrc=)[^>]*>/.test(html) && !/\son[a-z]+="/.test(body) && !/\sstyle="/.test(body) && !/<(?:script|link|img|iframe)[^>]*(?:src|href)="(?:https?:)?\/\//.test(html),
+    'Policy: index.html has no inline script, no inline handler, no style attribute and loads nothing from another host');
+  ok(!/\beval\s*\(|new Function\s*\(|importScripts\s*\(|document\.write\s*\(/.test(js) && !/fetch\(\s*['"](?:https?:)?\/\//.test(js) && (js.match(/\bfetch\(/g) || []).length === 1 && /fetch\('api\/calibration'/.test(js),
+    'Policy: the scripts use no eval and make one kind of request, to the local server\'s api/calibration');
+  ok(['impressum.html', 'datenschutz.html'].every(function (f) { const s = rd(f), c = (/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(s) || [])[1] || ''; return /default-src 'none'/.test(c) && !/https?:|\*|unsafe-eval|connect-src/.test(c) && !/<(?:script|link|img|iframe)[^>]*(?:src|href)="(?:https?:)?\/\//.test(s); }),
+    'Policy: the legal pages load and send nothing either');
+  const wf = rd('.github/workflows/test.yml'), rel = rd('.github/workflows/release.yml'), ga = fs.existsSync(path.join(__dirname, '..', '.gitattributes')) ? rd('.gitattributes') : '';
+  ok(/pull_request/.test(wf) && /\bpush\b/.test(wf) && /node tests\/run\.js/.test(wf) && /node --check/.test(wf) && /contents: read/.test(wf) && /tags: \['v\*'\]/.test(rel),
+    'Workflow: the tests run on every push and pull request, with read-only rights; the release workflow is still there');
+  ok(/^docs\/filaments\/files\/\*\.3mf\s+export-ignore\s*$/m.test(ga), 'Archive: sample 3MF files are left out of "Download ZIP" (.gitattributes)');
+}
+
+// The local server (tools/serve.js), started here on a free port with a calibration file in the temp folder:
+// it answers only as localhost, serves no dot folders, and names picture types
+{
+  const fs = require('fs'), os = require('os'), http = require('http'), net = require('net'), cp = require('child_process');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lithochroma-test-')), cal = path.join(tmp, 'calibration.json');
+  const freePort = () => new Promise(function (done, fail) { const s = net.createServer(); s.on('error', fail); s.listen(0, '127.0.0.1', function () { const p = s.address().port; s.close(function () { done(p); }); }); });
+  waits.push(freePort().then(function (port) {
+    const child = cp.spawn(process.execPath, [path.join(__dirname, '..', 'tools', 'serve.js')], { env: Object.assign({}, process.env, { PORT: String(port), LITHOCHROMA_CAL: cal }), stdio: ['ignore', 'pipe', 'pipe'] });
+    const up = new Promise(function (done, fail) { child.stdout.on('data', function (c) { if (/running/.test(String(c))) done(); }); child.on('error', function (e) { fail(new Error('server could not be started: ' + e.message)); }); child.on('exit', function () { fail(new Error('server stopped')); }); setTimeout(function () { fail(new Error('server did not start')); }, 15000).unref(); });
+    const get = function (p, o) {
+      o = o || {};
+      return new Promise(function (done) {
+        const headers = Object.assign({ Host: o.host || 'localhost:' + port }, o.headers || {});
+        const rq = http.request({ host: '127.0.0.1', port: port, path: p, method: o.method || 'GET', headers: headers, setHost: false, agent: false }, function (rs) { let b = ''; rs.on('data', function (c) { b += c; }); rs.on('end', function () { done({ code: rs.statusCode, type: rs.headers['content-type'] || '', sniff: rs.headers['x-content-type-options'] || '', body: b }); }); });
+        rq.on('error', function (e) { done({ code: 0, type: '', sniff: '', body: '', error: String(e && e.message || e) }); });
+        if (o.body) rq.write(o.body);
+        rq.end();
+      });
+    };
+    return up.then(async function () {
+      const home = await get('/'), viaIp = await get('/index.html', { host: '127.0.0.1:' + port }), v6 = await get('/', { host: '[::1]:' + port });
+      ok(home.code === 200 && /text\/html/.test(home.type) && home.sniff === 'nosniff' && /Content-Security-Policy/.test(home.body) && viaIp.code === 200 && v6.code === 200, 'Local server: serves the page as localhost, 127.0.0.1 and [::1], with "nosniff"' + (home.error ? ' (' + home.error + ')' : ''));
+      const evil = await get('/', { host: 'evil.example:' + port }), evilApi = await get('/api/calibration', { host: 'evil.example:' + port }), noHost = await get('/js/app.js', { host: 'localhost.evil.example' });
+      ok(evil.code === 403 && evilApi.code === 403 && noHost.code === 403 && evil.body.indexOf('<html') < 0, 'Local server: a request under another host name gets 403, for files and for the calibration');
+      const dots = await Promise.all(['/.git/HEAD', '/.git/config', '/.github/workflows/release.yml', '/.gitignore', '/js/%2e%2e/.git/HEAD', '/docs/.hidden', '/%2e%2e/%2e%2e/x', '/..%5c..%5cx', '/js/..%2f..%2fx'].map(p => get(p)));
+      ok(dots.every(r => r.code === 403), 'Local server: nothing whose name starts with a dot is served (.git, .github, ..), codes ' + dots.map(r => r.code).join(' '));
+      const jpg = await get('/docs/lithochroma.jpg'), js = await get('/js/app.js?v=1'), none = await get('/nothing-here.txt'), post = await get('/index.html', { method: 'POST', body: 'x' });
+      ok(/^image\/jpeg/.test(jpg.type) && jpg.code === 200 && /^text\/javascript/.test(js.type) && none.code === 404 && post.code === 405, 'Local server: pictures and scripts are named by type, a missing file is 404, only GET for files');
+      const api = await get('/api/calibration'), lib = api.code === 200 ? JSON.parse(api.body) : {};
+      const foreign = await get('/api/calibration', { method: 'POST', headers: { Origin: 'http://evil.example', 'Content-Type': 'application/json' }, body: '{"set":{"cyan|#00a3ff|1.4":[1,2,3]}}' });
+      const plainText = await get('/api/calibration', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{"set":{"cyan|#00a3ff|1.4":[1,2,3]}}' });
+      ok(lib.version === 1 && lib.file === false && Object.keys(lib.filaments).length === 0 && foreign.code === 403 && plainText.code === 415 && !fs.existsSync(cal), 'Local server: the calibration reads as empty without a file; a write from another page or not as JSON is refused and writes nothing');
+      const own = await get('/api/calibration', { method: 'POST', headers: { Origin: 'http://localhost:' + port, 'Content-Type': 'application/json' }, body: '{"set":{"cyan|#00a3ff|1.4":[1,2,3],"bad":[1]}}' });
+      const saved = fs.existsSync(cal) ? JSON.parse(fs.readFileSync(cal, 'utf8')) : {};
+      ok(own.code === 200 && saved.version === 1 && Object.keys(saved.filaments).join() === 'cyan|#00a3ff|1.4' && JSON.parse(own.body).file === true, 'Local server: a write from its own page lands in the calibration file (here: one in the temp folder), malformed entries left out');
+    }).catch(function (e) { ok(false, 'Local server: ' + e.message); }).then(function () { child.kill(); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* the temp folder is cleaned by the system then */ } });
+  }));
+}
+
+// The page itself (js/app.js in a DOM stand-in) is checked by tests/app.js. The stand-in sets globals of its own
+// (document, window, timers) and loads the scripts anew, so it runs here as the very last step, after everything
+// above is through, and nothing may come after it.
 Promise.all(waits).then(function () {
+  console.log('\nThe page (tests/app.js):');
+  return require(path.join(__dirname, 'app.js'))().then(function (r) {
+    fails += r.fails;
+    ok(r.count >= 80, 'Page: the scenarios of tests/app.js ran through, ' + r.count + ' checks');
+  }, function (e) { ok(false, 'Page: tests/app.js stopped: ' + (e && e.stack || e)); });
+}).then(function () {
   console.log(fails ? '\n' + fails + ' test(s) failed' : '\nAll tests passed');
   process.exit(fails ? 1 : 0);
 });

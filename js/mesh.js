@@ -316,6 +316,73 @@
     return { pos: pos, tri: tri, split: split, unresolved: best.open.length };
   };
 
+  /** Triangles of a simple polygon given counterclockwise ([[x, y], ...]), as indices (ear clipping). */
+  function earClip(P) {
+    const idx = P.map(function (_, i) { return i; }), out = [];
+    const cross = function (a, b, c) { return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); };
+    let guard = 0;
+    while (idx.length > 3 && guard++ < 10000) {
+      const n = idx.length;
+      let cut = -1;
+      for (let i = 0; i < n && cut < 0; i++) {
+        const a = P[idx[(i + n - 1) % n]], b = P[idx[i]], c = P[idx[(i + 1) % n]];
+        if (cross(a, b, c) <= 1e-9) continue; // a reflex corner is no ear
+        let free = true;
+        for (let k = 0; k < n && free; k++) {
+          const p = P[idx[k]];
+          if (p === a || p === b || p === c) continue;
+          if (cross(a, b, p) >= -1e-9 && cross(b, c, p) >= -1e-9 && cross(c, a, p) >= -1e-9) free = false;
+        }
+        if (free) cut = i;
+      }
+      if (cut < 0) break;
+      out.push(idx[(cut + n - 1) % n], idx[cut], idx[(cut + 1) % n]);
+      idx.splice(cut, 1);
+    }
+    if (idx.length === 3) out.push(idx[0], idx[1], idx[2]);
+    return out;
+  }
+
+  /**
+   * A stand for the finished print: a foot with a slot along its whole length that the print is put into
+   * upright. Printed as it lies: the slot opens upward and its mouth widens a little, the outer sides slope
+   * down to a low edge, so nothing overhangs and no supports are needed.
+   * o: { thick: total thickness of the print, width, height: its size, frame: width of its frame,
+   *      gap: play in the slot, both sides together } (all mm)
+   * The slot is 3 mm deeper than the frame is wide (5 to 12 mm): only the frame has the full thickness, so it
+   * is the frame the slot holds, at the bottom and at both ends; what is deeper than the frame hides picture.
+   * Returns { tris: Float32Array (9 values per triangle, mm), len, depth, high, slot, slotDepth, volume }.
+   */
+  CL.stand = function (o) {
+    const r2 = function (x) { return Math.round(x * 100) / 100; }, lim = function (x, a, b) { return Math.max(a, Math.min(b, x)); };
+    const num = function (x, d) { x = parseFloat(x); return isFinite(x) ? x : d; };
+    const slot = r2(lim(num(o.thick, 2), 0.6, 20) + lim(num(o.gap, 0.3), 0, 2));
+    const slotDepth = r2(lim(num(o.frame, 2) + 3, 5, 12));
+    const FLOOR = 2, CH = 0.6, WALL = 4, EDGE = 3; // under the slot, chamfer at its mouth, flat top beside it, height of the outer edge
+    const high = FLOOR + slotDepth;
+    const len = r2(lim(num(o.width, 100) * 0.6, 30, 150));
+    const depth = r2(Math.max(lim(num(o.height, 70) * 0.4, 30, 90), slot + 2 * (CH + WALL) + 10));
+    const y1 = r2((depth - slot) / 2), y2 = r2(y1 + slot);
+    // cross-section in y (depth) and z (height), counterclockwise
+    const P = [[0, 0], [depth, 0], [depth, EDGE], [y2 + CH + WALL, high], [y2 + CH, high], [y2, high - CH], [y2, FLOOR],
+      [y1, FLOOR], [y1, high - CH], [y1 - CH, high], [y1 - CH - WALL, high], [0, EDGE]];
+    const cap = earClip(P), tris = new Float32Array((cap.length / 3 * 2 + P.length * 2) * 9);
+    let n = 0, area = 0;
+    const put = function (x, p) { tris[n++] = x; tris[n++] = p[0]; tris[n++] = p[1]; };
+    for (let i = 0; i < cap.length; i += 3) {
+      const a = P[cap[i]], b = P[cap[i + 1]], c = P[cap[i + 2]];
+      put(len, a); put(len, b); put(len, c); // the end at x = len faces +x
+      put(0, a); put(0, c); put(0, b);       // the end at x = 0 faces -x
+    }
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length];
+      put(0, a); put(0, b); put(len, b);
+      put(0, a); put(len, b); put(len, a);
+      area += (a[0] * b[1] - b[0] * a[1]) / 2;
+    }
+    return { tris: tris, len: len, depth: depth, high: r2(high), slot: slot, slotDepth: slotDepth, volume: area * len };
+  };
+
   /** Binary STL from a Float32Array (9 values per triangle). */
   CL.stl = function (tris) {
     const n = tris.length / 9, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf);

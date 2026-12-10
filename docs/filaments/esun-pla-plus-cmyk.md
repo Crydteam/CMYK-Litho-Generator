@@ -61,6 +61,18 @@ show as a color cast.
 | Narrow ridges | `narrow`, `rise: 0.6` | A ridge narrower than the line width rises at most one layer above its surroundings, a wider one at most 0.6 mm. Added after the slicer warned about floating regions: the sliced file had dots of under 1 mm² per layer with nothing below them. An export with the rule slices in Creality Print without the warning. |
 | Skin stays pale, not red | `overC: 20`, `overK: 1.3`, `over0: 0.03`, `overL: 0.35` | A light, pale tint such as skin keeps the bare white instead of a stack that is far more colorful than the tint. Added on 2026-12-06 after a family portrait came out with red faces. Calculated only; the confirming print had no skin in it. |
 
+### What the code uses today
+
+The table above is the state of the print. The block `esun-pla-plus-cmyk` in `data/filaments.js` has
+moved on since 2026-12-07; none of these changes has been printed:
+
+| Switch | At the print | Today | Why |
+| --- | --- | --- | --- |
+| `overK`, `over0` | 1.3, 0.03 | 1, 0 | The milder values left solid red patches in faces and fur. |
+| `overL` | 0.35 | 0.45 | With 0.35 the dark background of a picture turned teal with this set. |
+| `narrowX` | not there | 1.5 | A relief ridge must be 1.5 nozzle widths wide to rise more than one layer. |
+| `keyL` | not there | 0.5 | Only with gray or black ticked: a gray gradient walks up the key layers one way. |
+
 ## Confirmed print
 
 - 150 × 150 mm, 0.4 mm nozzle, pixel 0.2 mm, color cell 0.4 mm
@@ -73,7 +85,8 @@ and slices without warnings; it has not been printed yet. The rule only changes 
 ## Test file
 
 [files/esun-pla-plus-cmyk_test_150x150mm.3mf](files/esun-pla-plus-cmyk_test_150x150mm.3mf) (25 MB) is a
-finished export for this set, so you can check your own eSUN spools without setting anything up in
+finished export for this set (the file is in the repository on GitHub; "Download ZIP" leaves it out
+to keep the download small), so you can check your own eSUN spools without setting anything up in
 the tool. The picture shows filament spools, a color card with a gray wedge and a caliper, which
 covers black, grays, saturated colors and fine lines.
 

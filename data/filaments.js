@@ -57,6 +57,9 @@
       overC: 20, overK: 1, over0: 0, overL: 0.35,
       // relief ridges must be 1.5 nozzle widths wide to rise more than one layer (floating regions in the slicer)
       narrowX: 1.5,
+      // only with gray or black ticked: a gray takes the key stack that fits its lightness, so a gray gradient
+      // walks up the key layers one way instead of jumping between them (calculated on gray ramps, not printed)
+      keyL: 0.5,
     }),
     'esun-pla-plus-cmyk': Object.freeze({
       follow: true, followBlur: 0, followL: 0.25, followKnee: 0.7, followFix: Infinity, followHue: true,
@@ -69,6 +72,8 @@
       // picture turned teal with this set.
       overC: 20, overK: 1, over0: 0, overL: 0.45,
       narrowX: 1.5,
+      // as 'default' (only acts with gray or black ticked; calculated, not printed)
+      keyL: 0.5,
     }),
   };
   /** Tuning of a set as a fresh object; an unknown or empty set gets 'default'. */
@@ -94,10 +99,14 @@
 
     // eSUN PLA+ CMYK. TD values provided by the project owner. The colors are the slicer colors
     // from his print profile, not measured.
-    { id: 'esun-pla-plus-cmyk-white', brand: 'eSUN', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 4.9, abs: [0.43, 0.54, 0.84], note: 'PLA+; abs from a color card, 0.1 mm layers, raw photo on a screen', kit: 'esun-pla-plus-cmyk' },
-    { id: 'esun-pla-plus-cmyk-cyan', brand: 'eSUN', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3ff', td: 1.4, abs: [17.82, 7.75, 4.35], note: 'PLA+; abs from a color card', kit: 'esun-pla-plus-cmyk' },
-    { id: 'esun-pla-plus-cmyk-magenta', brand: 'eSUN', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#ff37af', td: 2.5, abs: [0.46, 21.39, 8.68], note: 'PLA+; abs from a color card', kit: 'esun-pla-plus-cmyk' },
-    { id: 'esun-pla-plus-cmyk-yellow', brand: 'eSUN', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff014', td: 4.3, abs: [0, 0, 15.61], note: 'PLA+; abs from a color card (blue: at least this much, the fields were black there)', kit: 'esun-pla-plus-cmyk' },
+    // abs since 2026-12-10: from the project owner's color card with 30 fields (0.1 mm layers, 0.4 mm nozzle),
+    // four raw photos on a screen, fitted together (they agree within 4 points). The colors are so dense that every field with two or three layers was too dark
+    // to measure; yellow in blue is a lower bound. Before: white 0.43/0.54/0.84, cyan 17.82/7.75/4.35,
+    // magenta 0.46/21.39/8.68, yellow 0/0/15.61 (old card, read with the tone-curve error). Not printed.
+    { id: 'esun-pla-plus-cmyk-white', brand: 'eSUN', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 4.9, abs: [0.47, 0.49, 0.78], note: 'PLA+; abs from a color card, 0.1 mm layers, raw photo on a screen', kit: 'esun-pla-plus-cmyk' },
+    { id: 'esun-pla-plus-cmyk-cyan', brand: 'eSUN', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3ff', td: 1.4, abs: [20.35, 8.03, 1.62], note: 'PLA+; abs from a color card', kit: 'esun-pla-plus-cmyk' },
+    { id: 'esun-pla-plus-cmyk-magenta', brand: 'eSUN', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#ff37af', td: 2.5, abs: [2.07, 26.26, 7.4], note: 'PLA+; abs from a color card', kit: 'esun-pla-plus-cmyk' },
+    { id: 'esun-pla-plus-cmyk-yellow', brand: 'eSUN', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff014', td: 4.3, abs: [0.31, 0.37, 26.11], note: 'PLA+; abs from a color card (blue: at least this much, the fields were black there)', kit: 'esun-pla-plus-cmyk' },
 
     // SUNLU CMYK Lithophane PLA+ (amazon.de/dp/B0F439NBX4). TD values provided by the project owner.
     // The color codes were provided by the project owner as well; they are not measured on a print.
