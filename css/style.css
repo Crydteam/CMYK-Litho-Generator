@@ -378,6 +378,16 @@ body.tab-res #results { display: block; flex: 1; overflow-y: auto; padding: 20px
 #results figure .duo img { aspect-ratio: 1; object-fit: cover; }
 #results figcaption { margin-top: 5px; font-size: 12px; color: var(--dim); }
 #results .resnone { color: var(--dim); font-size: 13px; margin: 8px 0 0; }
+#helpOut { margin-top: 8px; font-size: 13px; }
+#helpOut .helpkit { margin: 0 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+#helpOut .helpkit.first { border-color: var(--accent); }
+#helpOut .helpkit small { display: block; color: var(--dim); margin-bottom: 2px; }
+#helpOut .helpkit b { display: block; margin-bottom: 4px; }
+#helpOut ul { margin: 0 0 6px; padding: 0; list-style: none; line-height: 1.4; }
+#helpOut li { position: relative; padding-left: 18px; }
+#helpOut li::before { position: absolute; left: 0; font-weight: 700; }
+#helpOut li.good::before { content: "✓"; color: #8fcf8f; }
+#helpOut li.bad::before { content: "✕"; color: var(--warn); }
 #resNav button { display: block; width: 100%; text-align: left; margin: 4px 0; }
 #resNav small { color: var(--dim); }
 /* Narrow: the cards scroll with the page and use the width of a phone */
