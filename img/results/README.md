@@ -15,6 +15,9 @@ Format: `.jpg`, `.png` oder `.webp`. Längste Seite höchstens etwa 2000 Pixel, 
 | `calibration` oder `kalibrierung` | Farbkarte auf dem Bildschirm, Screenshots der Auswertung |
 | alles andere | erscheint unter „Weitere Fotos" |
 
+Referenzdruck unter mehreren Lampen: die Farbtemperatur in den Namen schreiben, zum Beispiel `reference-2900k.jpg`,
+`reference-4100k.jpg`, `reference-7100k.jpg`. Die Seite zeigt dann Knöpfe zum Umschalten; die Wahl gilt für alle Sets.
+
 Mehrere Fotos derselben Art bekommen eine Endung: `plate-1.jpg`, `plate-2.jpg`, `calibration-1.png`.
 
 ## Nach dem Ablegen / after adding photos

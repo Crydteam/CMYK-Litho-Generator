@@ -303,7 +303,7 @@
     loadImage(URL.createObjectURL(f), { name: f.name || '', revoke: true, blob: f, fail: heic ? 'file.err.heic' : 'file.err.format' });
   }
   // The example on the start page: one of the bundled test photos, taken in like a photo of the user's own.
-  const EXAMPLE_ID = 'kingfisher', EXAMPLE_URL = 'img/reference/kingfisher-scene.jpg';
+  const EXAMPLE_ID = 'kingfisher-scene', EXAMPLE_URL = 'img/reference/kingfisher-scene.jpg';
   function loadExample() {
     const btn = $('emptyExample'), done = function () { btn.disabled = false; };
     const go = function (url) { loadImage(url, { name: 'kingfisher-scene.jpg', fail: 'file.err.example', done: done }); };
@@ -2695,6 +2695,9 @@
   // The list of photos (data/results.js, written by tools/make-results.js) is loaded when the tab is first opened.
   const RES_IDS = ['portrait-light', 'portrait-dark', 'family', 'lake', 'sunset', 'kingfisher', 'city-night', 'macaws', 'pets'];
   let resLoad = null;
+  let resLamp = 0; // color temperature (K) chosen for the print photos; one choice for all sets
+  /** The lamp a print photo was taken with, from its name (reference-4100k.jpg -> 4100), 0 if it names none. */
+  function resKelvin(file) { const m = /(\d{4,5})\s*k(?![a-z0-9])/i.exec(file); return m ? +m[1] : 0; }
   function resList() {
     if (CL.RESULTS) return Promise.resolve(CL.RESULTS);
     return resLoad || (resLoad = new Promise(function (ok, fail) {
@@ -2736,12 +2739,22 @@
     const REF = 'img/reference/kingfisher-scene.jpg';
     const pair = function (k, list) {
       const orig = '<figure><a href="' + REF + '" target="_blank" rel="noopener"><img src="' + REF + '" alt="" loading="lazy"></a><figcaption>' + esc(t('view.orig')) + '</figcaption></figure>';
-      const print = function (p) {
-        if (!p) return '<figure><div class="refnone">' + esc(t('res.ref.none')) + '</div><figcaption>' + esc(t('res.print')) + '</figcaption></figure>';
-        const u = esc(url(k, p.file));
-        return '<figure><a href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" alt="' + esc(t('res.print')) + '" loading="lazy"></a><figcaption>' + esc(t('res.print')) + '</figcaption></figure>';
-      };
-      return '<h3>' + esc(t('res.ref')) + '</h3>' + (list.length ? list : [null]).map(function (p) { return '<div class="refpair">' + orig + print(p) + '</div>'; }).join('');
+      // several print photos of one set (one per lamp) share the place: buttons switch between them
+      const opts = list.map(function (p) { return { file: p.file, k: resKelvin(p.file) }; }).sort(function (x, y) { return (x.k || 1e9) - (y.k || 1e9) || (x.file < y.file ? -1 : 1); });
+      let nr = 0, cur = opts[0];
+      opts.forEach(function (o) {
+        o.label = o.k ? o.k + ' K' : t('res.shot', { n: ++nr });
+        if (o.k && (!cur.k || Math.abs(o.k - (resLamp || 4000)) < Math.abs(cur.k - (resLamp || 4000)))) cur = o;
+      });
+      let print = '<figure><div class="refnone">' + esc(t('res.ref.none')) + '</div><figcaption>' + esc(t('res.print')) + '</figcaption></figure>';
+      if (cur) {
+        const u = esc(url(k, cur.file));
+        const lamps = opts.length > 1 ? '<div class="lamps" role="group" aria-label="' + esc(t('res.lamp')) + '"><span>' + esc(t('res.lamp')) + '</span>' + opts.map(function (o) {
+          return '<button type="button" data-file="' + esc(url(k, o.file)) + '" data-k="' + o.k + '" aria-pressed="' + (o === cur) + '">' + esc(o.label) + '</button>';
+        }).join('') + '</div>' : '';
+        print = '<figure><a href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" alt="' + esc(t('res.print')) + '" loading="lazy"></a><figcaption>' + esc(t('res.print')) + '</figcaption>' + lamps + '</figure>';
+      }
+      return '<h3>' + esc(t('res.ref')) + '</h3><div class="refpair">' + orig + print + '</div>' + (cur ? '<p class="resnone refnote">' + esc(t('res.ref.note')) + '</p>' : '');
     };
     $('results').innerHTML = kits.map(function (k) {
       const s = resSort(lib[k] || []), n = (lib[k] || []).length;
@@ -2770,6 +2783,18 @@
   function resShow() {
     resList().then(resDraw, function () { $('results').innerHTML = '<p class="resnone">' + esc(t('res.fail')) + '</p>'; $('resNav').textContent = ''; });
   }
+  // a lamp button swaps the print photo; a color temperature applies to every set that has a photo with it
+  $('results').addEventListener('click', function (ev) {
+    const b = ev.target.closest('.lamps button');
+    if (!b) return;
+    const pick = function (btn) {
+      const fig = btn.closest('figure');
+      fig.querySelector('img').setAttribute('src', btn.dataset.file); fig.querySelector('a').setAttribute('href', btn.dataset.file);
+      fig.querySelectorAll('.lamps button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === btn)); });
+    };
+    pick(b);
+    if (+b.dataset.k) { resLamp = +b.dataset.k; $('results').querySelectorAll('.lamps button').forEach(function (x) { if (x !== b && x.dataset.k === b.dataset.k) pick(x); }); }
+  });
   $('resNav').addEventListener('click', function (ev) {
     const b = ev.target.closest('button[data-kit]'), el = b && document.getElementById('res_' + b.dataset.kit);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });

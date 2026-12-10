@@ -1092,8 +1092,9 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   const setFile = (/function setFile\(f\) \{[\s\S]*?\n  \}/.exec(app) || [''])[0];
   ok(setFile && !/f\.type\)\) return/.test(setFile) && /loadImage\(/.test(setFile) && /id !== loadSeq/.test(app),
     'Image file: whatever the browser can decode is taken (the reported file type decides nothing), and the photo chosen last wins');
-  ok(tag('emptyExample') && at('emptyExample') > at('emptyPick') && at('emptyExample') < at('plateView') && /EXAMPLE_ID = '([a-z-]+)'/.test(app) && fs.existsSync(path.join(__dirname, '..', 'img', 'test', /EXAMPLE_ID = '([a-z-]+)'/.exec(app)[1] + '.jpg')),
-    'Start page: a button loads one of the bundled example photos');
+  ok(tag('emptyExample') && at('emptyExample') > at('emptyPick') && at('emptyExample') < at('plateView') && /EXAMPLE_ID = '([a-z-]+)'/.test(app) && fs.existsSync(path.join(__dirname, '..', 'img', 'reference', /EXAMPLE_ID = '([a-z-]+)'/.exec(app)[1] + '.jpg')) &&
+    fs.readFileSync(path.join(__dirname, '..', 'data', 'testimages.js'), 'utf8').indexOf("'" + /EXAMPLE_ID = '([a-z-]+)'/.exec(app)[1] + "': 'data:image/jpeg;base64," + fs.readFileSync(path.join(__dirname, '..', 'img', 'reference', /EXAMPLE_ID = '([a-z-]+)'/.exec(app)[1] + '.jpg')).toString('base64')) > 0,
+    'Start page: a button loads the reference photo, and the bundled copy for a page opened from disk is the same picture');
   ok(tag('shotBtn') && at('shotBtn') > at('debugRow') && /toBlob\(function \(b\) \{[\s\S]{0,200}download\(\[b\], name, 'image\/png'\)/.test(app), 'Preview: the view on show can be saved as a PNG');
   ok(tag('skinMsg').indexOf('role="status"') > 0 && at('skinTest') < at('skinExport') && at('skinExport') < at('skinMsg') && at('skinMsg') < at('skinLvlCal') &&
     /#exportX, #skinExport'/.test(app) && /runExport\('3mf', \{ msg: \$\('skinMsg'\), stem: 'lithochroma_portrait_test_card' \}\)/.test(app),
@@ -1329,7 +1330,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
     'generic': 'c2aaae6ab041/a73ba635579f',
     'esun-pla-plus-cmyk': '951289d1f712/f40d61b33072',
     'sunlu-pla-plus-cmyk': '10d77334d3d1/5a63dd4b23a6',
-    'snapmaker-snapspeed-pla-cmyk': '33bb8336ed9b/4452b94575ce',
+    'snapmaker-snapspeed-pla-cmyk': '394e1a712d10/59c801a9b71f',
     'bavaria-pla-cmyk-lithophane': '86a7b2c78fe7/f7d7c3b3090d',
     'bambu-pla-basic-cmyk': '8984e63465ff/be56b63c8b24',
     'bambu-pla-palette': '5f929cac995e/8539e633e9bf',
