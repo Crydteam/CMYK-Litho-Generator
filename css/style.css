@@ -275,9 +275,45 @@ dialog dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhe
 #cardPairs figure { margin: 0; font-size: 11px; color: var(--dim); text-align: center; }
 #cardPairs .pair { display: flex; height: 34px; border: 1px solid var(--line); margin-bottom: 3px; }
 #cardPairs .pair span { flex: 1; }
-@media (max-width: 480px) { #cardPairs { grid-template-columns: repeat(2, 1fr); } }
+#cardPairs.x { grid-template-columns: repeat(6, 1fr); }
+@media (max-width: 480px) { #cardPairs, #cardPairs.x { grid-template-columns: repeat(2, 1fr); } }
+/* expert card: the figures */
+#cardX h3, #xVals h3 { font-size: 12px; margin: 12px 0 4px; color: var(--text); }
+.xtab { border-collapse: collapse; font-size: 12px; margin: 0 0 6px; }
+.xtab th, .xtab td { padding: 2px 10px 2px 0; text-align: right; border-bottom: 1px solid var(--line); font-weight: normal; white-space: nowrap; }
+.xtab thead th, .xtab thead td { color: var(--dim); }
+.xtab tbody th { text-align: left; }
 .cal { display: grid; gap: 2px; }
 .cal > span { color: var(--text); }
 .cal small { color: var(--dim); font-size: 11.5px; }
 #cardVals .chip { margin-left: 0; }
 #cardVals { margin: 4px 0 8px; }
+/* The card dialog serves the color card (30 fields) and the old one with 10 numbered fields */
+#cardDlg.xcard .old-only, #cardDlg:not(.xcard) .x-only { display: none; }
+details.xmore { margin-top: 8px; }
+details.xmore > summary { cursor: pointer; }
+/* Results tab: photos of test prints per filament set, in place of the preview */
+body.tab-res #panel > section:not(.restab), body.tab-res .modebar, body.tab-res .panelfoot, body:not(.tab-res) #panel > section.restab { display: none; }
+#results { display: none; }
+body.tab-res #stage > :not(#results) { display: none !important; }
+body.tab-res #results { display: block; flex: 1; overflow-y: auto; padding: 20px 24px 40px; }
+#results article { max-width: 1100px; margin: 0 auto 36px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+#results h2 { margin: 0 0 6px; font-size: 20px; }
+#results h3 { margin: 22px 0 8px; font-size: 14px; color: var(--dim); font-weight: 600; }
+#results .resfil { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--dim); font-size: 13px; }
+#results .resfil i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; border: 1px solid var(--line); vertical-align: -1px; }
+#results .resgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+#results .resgrid.wide { grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); }
+#results figure { margin: 0; }
+#results figure a { display: block; }
+#results figure img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--field); }
+#results figure .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#results figure .duo img { aspect-ratio: 1; object-fit: cover; }
+#results figcaption { margin-top: 5px; font-size: 12px; color: var(--dim); }
+#results .resnone { color: var(--dim); font-size: 13px; }
+#resNav button { display: block; width: 100%; text-align: left; margin: 4px 0; }
+#resNav small { color: var(--dim); }
+#results table.xtab { border-collapse: collapse; font-size: 13px; }
+#results table.xtab th, #results table.xtab td { padding: 3px 14px 3px 0; text-align: right; font-weight: normal; }
+#results table.xtab th { text-align: left; color: var(--dim); }
+#results table.xtab + p { margin: 8px 0 0; max-width: 640px; }

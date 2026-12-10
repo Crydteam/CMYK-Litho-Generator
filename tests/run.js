@@ -5,6 +5,7 @@ const path = require('path');
 require(path.join('..', 'data', 'filaments.js'));
 const CL = globalThis.CL;
 let fails = 0;
+const waits = []; // checks that finish later; the run ends only after them
 function ok(cond, msg) { console.log((cond ? '  ok   ' : '  FAIL ') + msg); if (!cond) fails++; }
 
 const fil = {
@@ -502,6 +503,96 @@ ok(CL.neutralMin(PZ) < 1 && CL.neutralMin(PZ) > 0, 'Color zone can darken neutra
   ok(CL.cardKey('cyan', ' #00A3FF', '1.40') === 'cyan|#00a3ff|1.4' && CL.cardKey('white', '#ffffff', 4.9) !== CL.cardKey('white', '#ffffff', 5), 'Color card: one entry per role, color and TD value');
   const lib = CL.cardLibClean({ 'cyan|#00a3ff|1.4': [22.123456, 6, 1], 'grey|#808080|2': [1, 1, 1], 'cyan|#00a3ff|x': [1, 1, 1], 'magenta|#ff37af|2.5': [1, NaN, 1], 'yellow|#fff014|4.3': [1, 2], '__proto__': [1, 2, 3] });
   ok(Object.keys(lib).join() === 'cyan|#00a3ff|1.4' && lib['cyan|#00a3ff|1.4'][0] === 22.1235 && Object.keys(CL.cardLibClean(null)).length === 0 && Object.keys(CL.cardLibClean('x')).length === 0, 'Color card: a stored library keeps only well-formed entries');
+  // ---------- expert card ----------
+  {
+    const xc = CL.expertCard({ cell: 0.4 }), xs = xc.sol, XF = CL.XCARD_FIELDS, zt = xc.base + xs.zoneLayers * xc.h, xst = CL.XCARD_STAGE;
+    ok(xc.X * xc.res === 72 && xc.Y * xc.res === 72 && XF.length === 30 && xc.cell === 0.4 && XF.filter(f => f.kind === 'single').length === 9 && XF.filter(f => f.kind === 'mix').length === 6 && XF.filter(f => f.kind === 'white').length === 6 && XF.filter(f => f.kind === 'lines').length === 9,
+      'Expert card: 72 x 72 mm, 30 fields: 9 single, 6 stacked, 6 white, 9 with rows');
+    let good = true, share = true, flatOk = true;
+    XF.forEach((f, i) => {
+      const x0 = (i % 6) * 60, y0 = ((i / 6) | 0) * 60;
+      let on = 0, rows = 0;
+      for (let j = 6; j < 54; j += 2) {
+        const q = ((y0 + j) / xs.m) * xs.bx + (x0 + 30) / xs.m, isOn = f.kind === 'lines' && [0, 1, 2].every(c => xs.counts[c][q] === f.on[c]) && f.on.join() !== f.n.join();
+        const n = isOn ? f.on : f.n;
+        let at = 0;
+        f.order.forEach(c => { if (xs.counts[c][q] !== n[c] || xs.lo[c][q] !== at || xs.hi[c][q] !== at + n[c]) good = false; at += n[c]; });
+        rows++; if (isOn) on++;
+      }
+      if (f.kind === 'lines' && Math.abs(on / rows - f.frac) > 1e-9) share = false;
+      if (f.kind !== 'lines' && on) share = false;
+      for (let j = 8; j < 52; j += 4) for (let k = 8; k < 52; k += 4) if (Math.abs(zt + xs.relief[(y0 + j) * xs.w + x0 + k] - f.thick) > 1e-6) flatOk = false;
+    });
+    ok(good, 'Expert card: every cell has the listed layers, stacked in the listed order');
+    ok(share, 'Expert card: fields with rows have a quarter, half or three quarters of their rows colored');
+    ok(flatOk, 'Expert card: every measuring area is flat at the listed thickness');
+    ok(xs.lo[2][((120 + 30) / xs.m) * xs.bx + 30 / xs.m] === 0 && xs.lo[1][((120 + 30) / xs.m) * xs.bx + 30 / xs.m] === 1 && XF[12].label === 'Y+M', 'Expert card: the stack upside down has yellow at the bottom');
+    let onGrip = 0;
+    for (let q = 150 * xs.bx; q < xs.bx * xs.by; q++) onGrip += xs.counts[0][q] + xs.counts[1][q] + xs.counts[2][q];
+    ok(onGrip === 0 && xst.fields.length === 30 && xst.fields.every(a => a[0] >= xst.card[0] && a[0] + a[2] <= xst.card[0] + xst.card[2] && a[1] >= xst.card[1] && a[1] + a[3] <= xst.card[1] + xst.card[3]) && xst.dots.every(d => d[0] + xst.dotR < xst.white[0] || d[0] - xst.dotR > xst.white[0] + xst.white[2]),
+      'Expert card: no color on the grip, every measuring area on the card, the dots beside the white');
+    const xm = CL.buildMeshes({ X: xc.X, Y: xc.Y, res: xc.res, F: 0, sol: xs, h: xc.h, base: xc.base, tmax: 0 });
+    let xv = check('Expert card white', xm.carrier);
+    xm.bands.forEach((b, c) => { xv += check('Expert card color ' + c, b); });
+    ok(Math.abs(xv - xc.volume) < 0.01 * xc.volume, 'Expert card: parts fill the card (' + (xv / 1000).toFixed(2) + ' cm³)');
+    const c2 = CL.expertCard({ cell: 0.2 }), c7 = CL.expertCard({ cell: 1.4 });
+    ok(c2.sol.m === 1 && c2.cell === 0.2 && c7.sol.m === 2 && c7.cell === 0.4, 'Expert card: cells as wide as the nozzle, 0.4 mm where the fields cannot be cut into that width');
+
+    // reading it: made-up readings from known filaments
+    const tr = { white: [0.6, 0.9, 1.4], cyan: [9, 2, 0.8], magenta: [1, 10, 3.5], yellow: [0.2, 1.2, 8] };
+    const ex = (n, thick, t) => CL.cardExpect({ n, white: thick - 0.1 * (n[0] + n[1] + n[2]) }, t || tr);
+    const made = (blend, t2) => XF.map(f => {
+      if (f.kind !== 'lines') return ex(f.n, f.thick, f.kind === 'single' && f.n[0] + f.n[1] + f.n[2] > 1 ? t2 : null).map(x => x * 0.8);
+      const a = ex(f.on, f.thick), b = ex(f.n, f.thick);
+      return a.map((x, ch) => 0.8 * (blend === 'log' ? Math.pow(x, f.frac) * Math.pow(b[ch], 1 - f.frac) : f.frac * x + (1 - f.frac) * b[ch]));
+    });
+    const e1 = CL.expertFit(made(), 0, null, null, { cell: 0.4 });
+    ok(e1.ok && Object.keys(tr).every(k => tr[k].every((a, ch) => Math.abs(e1.abs[k][ch] - a) < 1e-6)) && e1.k.every(x => Math.abs(x - 0.8) < 1e-9), 'Expert card: the absorptions come back from the plain fields, and what all fields lose');
+    ok(e1.layers.every((l, f) => l.every(x => Math.abs(x - Math.exp(-0.1 * [tr.cyan, tr.magenta, tr.yellow][f][f])) < 1e-6)) && e1.mixes.every(m => m.dev.every(x => Math.abs(x - 1) < 1e-6)) && e1.order.length === 2 && e1.order.every(m => m.dev.every(x => Math.abs(x - 1) < 1e-6)) && e1.white.every(m => m.dev.every(x => Math.abs(x - 1) < 1e-6)),
+      'Expert card: a print that follows the model reads as that: layers alike, stacks and white as calculated');
+    ok(e1.lines.length === 9 && e1.lines.every(l => l.dev.every(x => Math.abs(x - 1) < 1e-6) && l.thin < 0.99) && Math.abs(e1.skin.part - 1) < 1e-6 && Math.abs(e1.skin.gain - 1) < 1e-6, 'Expert card: rows whose light adds up read as calculated, skin rows as a perfect blend');
+    const e2 = CL.expertFit(made('log'), 0, null, null, { cell: 0.4 });
+    ok(e2.ok && e2.lines.every(l => l.dev.some(x => x < 0.97) && l.dev.every(x => x < 1 + 1e-9)) && e2.skin.part > 1.1, 'Expert card: rows that act like one thinned color read darker than calculated, and as more color than a blend of light');
+    // second and third layer weaker than the first: seen as layers that let more through
+    const weak = { white: tr.white, cyan: tr.cyan.map(a => a * 0.8), magenta: tr.magenta.map(a => a * 0.8), yellow: tr.yellow.map(a => a * 0.8) };
+    const e3 = CL.expertFit(made('', weak), 0, null, null, { cell: 0.4 });
+    ok(e3.ok && e3.layers.every(l => l[1] > l[0] + 0.01), 'Expert card: layers that do not multiply show as a different share per layer');
+    ok(CL.expertFit(null).ok === false && CL.expertFit(made().slice(1)).ok === false && CL.expertFit(XF.map(() => [0.5, 0.5, 0.5])).ok === false, 'Expert card: missing or meaningless readings are refused');
+
+    // from a photo: the stage with the card on it, rows drawn as rows
+    const inB = (a, x, y) => x >= a[0] && x < a[0] + a[2] && y >= a[1] && y < a[1] + a[3];
+    const sceneX = (x, y) => {
+      if (inB(xst.card, x, y)) {
+        const fx = x - xst.card[0], fy = y - xst.card[1], i = Math.min(5, (fx / 12) | 0) + 6 * Math.min(4, (fy / 12) | 0), u = fx % 12, v = fy % 12, f = XF[i];
+        if (u >= 1.2 && u < 10.8 && v >= 1.2 && v < 10.8) return ex(f.kind === 'lines' && CL.xcardRow(f.frac, Math.floor((v - 1.2) / 0.4)) ? f.on : f.n, f.thick);
+        return ex([0, 0, 0], 1);
+      }
+      if (inB(xst.white, x, y)) return [1, 1, 1];
+      for (const d of xst.dots) if ((x - d[0]) ** 2 + (y - d[1]) ** 2 < xst.dotR ** 2) return [1, 0, 1];
+      for (const g of xst.grays) if (inB(g.at, x, y)) return [g.lv, g.lv, g.lv];
+      for (const c of xst.colors) if (inB(c.at, x, y)) return c.rgb.map(v => v * c.lv);
+      return [0, 0, 0];
+    };
+    const PW = 1400, PH = 1250, quad = [[40, 30], [1360, 30], [1360, 1200], [40, 1200]], back = CL.homography(quad, [[0, 0], [xst.w, 0], [xst.w, xst.h], [0, xst.h]]), data = new Uint8ClampedArray(PW * PH * 4);
+    for (let py = 0; py < PH; py++) for (let px = 0; px < PW; px++) {
+      const p = CL.project(back, px + 0.5, py + 0.5), c = p[0] >= 0 && p[0] < xst.w && p[1] >= 0 && p[1] < xst.h ? sceneX(p[0], p[1]) : [0.02, 0.02, 0.02], q = (py * PW + px) * 4;
+      for (let ch = 0; ch < 3; ch++) data[q + ch] = Math.round(255 * Math.pow(Math.min(1, Math.max(0, c[ch] * 0.9 + 0.004)), 1 / 2.2));
+      data[q + 3] = 255;
+    }
+    const shot = { data, width: PW, height: PH }, xd = CL.photoDots(shot), xr = xd ? CL.photoRead(shot, xd, xst) : { ok: false };
+    ok(xr.ok && xr.readings.length === 30 && xr.stats && xr.stats.length === 30 && xr.stats.every(Boolean), 'Expert card photo: found and read, with the rows of every field');
+    if (xr.ok && xr.stats) {
+      let w = 0;
+      XF.forEach((f, i) => { if (f.kind === 'lines') return; ex(f.n, f.thick).forEach((x, ch) => { if (x > 0.03) w = Math.max(w, Math.abs(xr.readings[i][ch] - x) / x); }); });
+      ok(w < 0.08, 'Expert card photo: the plain fields are read right (worst ' + (w * 100).toFixed(1) + ' % off)');
+      const ef = CL.expertFit(xr.readings, CL.PHOTO_FLOOR, xr.caps, xr.stats, { cell: 0.4 });
+      const plainMod = Math.max(...XF.map((f, i) => f.kind === 'lines' ? 0 : xr.stats[i].mod[1])), half = XF.findIndex(f => f.kind === 'lines' && f.frac === 0.5 && f.thick === 1 && f.on.join() === '0,1,1' && !f.n[2]);
+      ok(ef.ok && xr.stats[half].mod[1] > 0.3 && plainMod < 0.05 && ef.lines.every(l => l.mod > 0.05), 'Expert card photo: rows are seen as rows, plain fields as plain (' + xr.stats[half].mod[1].toFixed(2) + ' against ' + plainMod.toFixed(3) + ')');
+      ok(ef.ok && ef.lines.every(l => l.dev.every(x => x === null || Math.abs(x - 1) < 0.06)) && ef.skin.part > 0.85 && ef.skin.part < 1.15 && ef.blur.length === 2 && ef.blur.every(b => b.sigma !== null && b.sigma < 0.2),
+        'Expert card photo: sharp rows that add up read as that (worst ' + (ef.ok ? (100 * Math.max(...ef.lines.map(l => Math.max(...l.dev.map(x => x === null ? 0 : Math.abs(x - 1)))))).toFixed(1) : '?') + ' % off, skin rows ' + (ef.ok ? Math.round(ef.skin.part * 100) : '?') + ' % of a perfect blend, blur ' + (ef.ok ? ef.blur.map(b => b.sigma === null ? '-' : b.sigma.toFixed(2)).join(' / ') : '?') + ' mm)');
+    }
+    ok(CL.photoRead(shot, xd).ok === false || CL.cardFit(CL.photoRead(shot, xd).readings).ok !== undefined, 'Expert card photo: read as the color card it does not crash');
+  }
   // thickness for a brightness also when the white lets one channel through completely
   ok(Math.abs(CL.carrierLum([0, 0.5, 0.9], CL.carrierDepth([0, 0.5, 0.9], 0.4)) - 0.4) < 1e-6 && CL.carrierDepth([0, 0, 0], 0.5) === 0 && isFinite(CL.carrierDepth([0, 0.5, 0.9], 0.01)), 'Color card: carrierDepth works for a measured white with a channel at zero');
   const dark = CL.cardFit(seen(0.7).map(t => t.map(x => x * 1e-6)));
@@ -632,6 +723,28 @@ const parts = CL.zipParts([{ name: 'a.stl', data: stl }]);
 ok(parts.length === 6, 'ZIP parts created');
 
 // 3MF: vertices merged, all triangles present, objects named
+// the model in pieces is the model in one string, and a zip packed from pieces unpacks to the same bytes
+{
+  const two = [{ name: 'Weiß <1>', hex: '#ffffff', tris: meshes.white }, { name: 'Cyan', hex: '#0086d6', tris: meshes.cyan }];
+  const whole = CL.model3mf(two), pieces = Array.from(CL.model3mfChunks(two));
+  ok(pieces.length > 3 && pieces.join('') === whole && pieces.every(p => p.length < 2e6), '3MF: the model comes in pieces that join to the same text');
+  let threw = false; try { CL.check3mf(7e7); } catch (e) { threw = !!e.tooBig; }
+  ok(threw, '3MF: a model past the zip limit is refused with the "too big" mark');
+  const fs = require('fs'), fz = require('zlib'), src = fs.readFileSync(path.join(__dirname, '..', 'js', 'i18n.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  waits.push(CL.zipPack([{ name: 'a.txt', data: new TextEncoder().encode('hello') }, { name: 'm.model', chunks: CL.model3mfChunks(two) }]).then(function (zp) {
+    const z = Buffer.concat(zp.map(p => Buffer.from(p.buffer, p.byteOffset, p.byteLength)));
+    // walk the central directory: sizes, method and CRC of the second file, then inflate it
+    const eo = z.length - 22, cd = z.readUInt32LE(eo + 16), n = z.readUInt16LE(eo + 10);
+    let o = cd, last = null;
+    for (let i = 0; i < n; i++) { last = { method: z.readUInt16LE(o + 10), crc: z.readUInt32LE(o + 16), size: z.readUInt32LE(o + 20), usize: z.readUInt32LE(o + 24), at: z.readUInt32LE(o + 42) }; o += 46 + z.readUInt16LE(o + 28) + z.readUInt16LE(o + 30) + z.readUInt16LE(o + 32); }
+    const st = last.at + 30 + z.readUInt16LE(last.at + 26) + z.readUInt16LE(last.at + 28), body = z.subarray(st, st + last.size);
+    const text = (last.method === 8 ? fz.inflateRawSync(body) : body).toString('utf8');
+    ok(n === 2 && text === whole && last.usize === Buffer.byteLength(whole) && last.crc === (fz.crc32 ? fz.crc32(Buffer.from(whole)) : last.crc), '3MF: the packed model unpacks to the same text, with the right size and checksum');
+  }).catch(function (e) { ok(false, '3MF: packing from pieces failed: ' + e.message); }));
+  const keys = (src.match(/^\s*'[^']+': \[/gm) || []).map(k => k.trim()), ids = (html.match(/\sid="[^"]+"/g) || []);
+  ok(keys.length > 300 && new Set(keys).size === keys.length, 'Texts: no key is defined twice (' + keys.filter((k, i) => keys.indexOf(k) !== i).join(' ') + ')');
+  ok(new Set(ids).size === ids.length, 'Page: no id occurs twice (' + ids.filter((k, i) => ids.indexOf(k) !== i).join(' ') + ')');
+}
 const xml = CL.model3mf([{ name: 'Weiß <1>', hex: '#ffffff', tris: meshes.white }, { name: 'Cyan', hex: '#0086d6', tris: meshes.cyan }]);
 const nTri = (xml.match(/<triangle /g) || []).length, nVert = (xml.match(/<vertex /g) || []).length;
 ok(nTri === (meshes.white.length + meshes.cyan.length) / 9, '3MF: ' + nTri + ' triangles');
@@ -814,5 +927,12 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   ok(refs.length === 10 && stamps.size === 1 && !stamps.has(undefined), 'Cache stamp: ' + refs.length + ' files with one stamp (' + [...stamps].join(', ') + ')');
 }
 
-console.log(fails ? '\n' + fails + ' test(s) failed' : '\nAll tests passed');
-process.exit(fails ? 1 : 0);
+// the list of result photos is what the folders hold
+{
+  const fs = require('fs'), mr = require(path.join(__dirname, '..', 'tools', 'make-results.js'));
+  ok(fs.existsSync(mr.out) && fs.readFileSync(mr.out, 'utf8').replace(/\r\n/g, '\n') === mr.text(), 'Results: data/results.js matches img/results (else run: node tools/make-results.js)');
+}
+Promise.all(waits).then(function () {
+  console.log(fails ? '\n' + fails + ' test(s) failed' : '\nAll tests passed');
+  process.exit(fails ? 1 : 0);
+});

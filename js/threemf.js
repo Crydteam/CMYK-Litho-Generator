@@ -10,37 +10,62 @@
   }
   function num(v) { return String(Math.round(v * 1e4) / 1e4); }
 
-  /** parts: [{ name, hex, tris: Float32Array (9 values per triangle, mm) }] → XML text */
-  CL.model3mf = function (parts, title) {
+  // The model text takes 64 bytes per triangle on a small plate and 70 and more on a full one (the vertex
+  // numbers get longer). A zip holds at most 4 GB per file (see CL.zipParts), so past this many triangles
+  // the model cannot be written, and that is known before any of it is built.
+  const MAX_TRIS = Math.floor(0xffffffff / 70);
+  /** Throws (as CL.tooBig) when a model of that many triangles cannot be written as a 3MF. */
+  CL.check3mf = function (tris) {
+    if (tris > MAX_TRIS) throw CL.tooBig('3MF model of ' + tris + ' triangles');
+  };
+
+  /**
+   * The model as XML text in pieces, to be read with for-of.
+   * parts: [{ name, hex, tris: Float32Array (9 values per triangle, mm) }]
+   *
+   * A plate of 220 × 220 mm is 480 MB of text, and a string holds 512 MB at most in Chrome. So the text is
+   * never joined: a piece is at most 4096 lines (about 0.3 MB), and the mesh of a part is indexed when its
+   * turn comes and dropped after it.
+   */
+  CL.model3mfChunks = function* (parts, title) {
+    let all = 0;
+    parts.forEach(function (p) { all += p.tris.length / 9; });
+    CL.check3mf(all);
     const asm = parts.length + 2; // object ID of the assembly
-    const out = ['<?xml version="1.0" encoding="UTF-8"?>\n',
-      '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n',
-      '<metadata name="Application">LithoChroma</metadata>\n<resources>\n<basematerials id="1">\n'];
+    let head = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n' +
+      '<metadata name="Application">LithoChroma</metadata>\n<resources>\n<basematerials id="1">\n';
     parts.forEach(function (p) {
-      out.push('<base name="' + esc(p.name) + '" displaycolor="' + esc(String(p.hex).toUpperCase()) + 'FF"/>\n');
+      head += '<base name="' + esc(p.name) + '" displaycolor="' + esc(String(p.hex).toUpperCase()) + 'FF"/>\n';
     });
-    out.push('</basematerials>\n');
-    parts.forEach(function (p, pi) {
+    yield head + '</basematerials>\n';
+    for (let pi = 0; pi < parts.length; pi++) {
+      const p = parts[pi];
       // Indexed and free of edges with more than two faces (see CL.indexMesh)
-      const mesh = CL.indexMesh(p.tris), pos = mesh.pos, tri = mesh.tri, vs = [], ts = [];
-      let chunk = [];
+      const mesh = CL.indexMesh(p.tris), pos = mesh.pos, tri = mesh.tri;
+      yield '<object id="' + (pi + 2) + '" type="model" name="' + esc(p.name) + '" pid="1" pindex="' + pi + '">\n<mesh>\n<vertices>\n';
+      // sep: the line break between two pieces belongs to the later one
+      let chunk = [], sep = '';
       for (let i = 0; i < pos.length; i += 3) {
         chunk.push('<vertex x="' + num(pos[i]) + '" y="' + num(pos[i + 1]) + '" z="' + num(pos[i + 2]) + '"/>');
-        if (chunk.length >= 4096) { vs.push(chunk.join('\n')); chunk = []; }
+        if (chunk.length >= 4096) { yield sep + chunk.join('\n'); sep = '\n'; chunk = []; }
       }
-      let tc = [];
+      yield sep + chunk.join('\n') + '\n</vertices>\n<triangles>\n';
+      chunk = []; sep = '';
       for (let i = 0; i < tri.length; i += 3) {
-        tc.push('<triangle v1="' + tri[i] + '" v2="' + tri[i + 1] + '" v3="' + tri[i + 2] + '"/>');
-        if (tc.length >= 4096) { ts.push(tc.join('\n')); tc = []; }
+        chunk.push('<triangle v1="' + tri[i] + '" v2="' + tri[i + 1] + '" v3="' + tri[i + 2] + '"/>');
+        if (chunk.length >= 4096) { yield sep + chunk.join('\n'); sep = '\n'; chunk = []; }
       }
-      vs.push(chunk.join('\n')); ts.push(tc.join('\n'));
-      out.push('<object id="' + (pi + 2) + '" type="model" name="' + esc(p.name) + '" pid="1" pindex="' + pi + '">\n<mesh>\n<vertices>\n',
-        vs.join('\n'), '\n</vertices>\n<triangles>\n', ts.join('\n'), '\n</triangles>\n</mesh>\n</object>\n');
-    });
-    out.push('<object id="' + asm + '" type="model" name="' + esc(title || 'LithoChroma') + '">\n<components>\n');
-    parts.forEach(function (p, pi) { out.push('<component objectid="' + (pi + 2) + '"/>\n'); });
-    out.push('</components>\n</object>\n</resources>\n<build>\n<item objectid="' + asm + '"/>\n</build>\n</model>\n');
-    return out.join('');
+      yield sep + chunk.join('\n') + '\n</triangles>\n</mesh>\n</object>\n';
+    }
+    let tail = '<object id="' + asm + '" type="model" name="' + esc(title || 'LithoChroma') + '">\n<components>\n';
+    parts.forEach(function (p, pi) { tail += '<component objectid="' + (pi + 2) + '"/>\n'; });
+    yield tail + '</components>\n</object>\n</resources>\n<build>\n<item objectid="' + asm + '"/>\n</build>\n</model>\n';
+  };
+
+  /** The same model as one string. Only for small models (tests, tools); an export uses the pieces. */
+  CL.model3mf = function (parts, title) {
+    return Array.from(CL.model3mfChunks(parts, title)).join('');
   };
 
   /** Part assignment for OrcaSlicer / Bambu Studio: part i → filament slot i+1 */
@@ -77,13 +102,16 @@
     return out.join('');
   };
 
-  /** Files of a 3MF package (gets packed as a ZIP). */
+  /**
+   * Files of a 3MF package (gets packed as a ZIP). The model is either the text in one string or the
+   * pieces of CL.model3mfChunks; the pieces stay pieces (`chunks`) for CL.zipPack.
+   */
   CL.files3mf = function (modelXml, configXml, rangesXml) {
     const enc = new TextEncoder();
     return [
       { name: '[Content_Types].xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="application/xml"/><Default Extension="xml" ContentType="application/xml"/></Types>') },
       { name: '_rels/.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>') },
-      { name: '3D/3dmodel.model', data: enc.encode(modelXml) },
+      typeof modelXml === 'string' ? { name: '3D/3dmodel.model', data: enc.encode(modelXml) } : { name: '3D/3dmodel.model', chunks: modelXml },
     ].concat(configXml ? [{ name: 'Metadata/model_settings.config', data: enc.encode(configXml) }] : [])
       .concat(rangesXml ? [{ name: 'Metadata/layer_config_ranges.xml', data: enc.encode(rangesXml) }] : []);
   };
