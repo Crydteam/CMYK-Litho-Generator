@@ -3,10 +3,10 @@
   'use strict';
   const CL = (root.CL = root.CL || {});
   CL.RESULTS = {
-    'esun-pla-plus-cmyk': ["calibration-card-2026-12-10.jpg","reference.jpg"],
+    'esun-pla-plus-cmyk': ["calibration-card-2026-12-10.jpg","reference-2900k.jpg","reference-4100k.jpg","reference-7100k.jpg"],
     'sunlu-pla-plus-cmyk': [],
-    'snapmaker-snapspeed-pla-cmyk': [],
-    'bavaria-pla-cmyk-lithophane': ["calibration-card-2026-12-10.jpg","reference.jpg"],
+    'snapmaker-snapspeed-pla-cmyk': ["calibration-card-2026-12-10.jpg"],
+    'bavaria-pla-cmyk-lithophane': ["calibration-card-2026-12-10.jpg","reference-2900k.jpg","reference-4100k.jpg","reference-7100k.jpg"],
     'bambu-pla-basic-cmyk': [],
     'bambu-pla-palette': [],
     'extrudr-pla-litho': [],
