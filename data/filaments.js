@@ -119,13 +119,14 @@
 
     // Bavaria Filaments PLA CMYK Lithophane (bavaria-filaments.com/en/products/pla-cmyk-lithophane).
     // TD values and colors provided by the project owner. The colors match the tool's standard CMY tones.
-    // abs: from the project owner's full calibration card (0.1 mm layers, 0.4 mm nozzle), two raw photos of it
-    // on a screen (2026-12-10), read together. The two photos agree within 2 points of light let through.
+    // abs: from the project owner's full calibration card (0.1 mm layers, 0.4 mm nozzle), three raw photos of it
+    // on a screen (2026-12-10), read together. The photos agree within 2 points of light let through, except
+    // yellow in blue (22 to 28 %).
     // Not confirmed by a print.
-    { id: 'bavaria-pla-cmyk-lithophane-white', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane White', role: 'white', hex: '#ffffff', td: 7.2, abs: [0.39, 0.41, 0.62], note: 'PLA; abs from the full calibration card, two raw photos on a screen', kit: 'bavaria-pla-cmyk-lithophane' },
-    { id: 'bavaria-pla-cmyk-lithophane-cyan', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Cyan', role: 'cyan', hex: '#0086d6', td: 2.5, abs: [10.94, 3.69, 0.86], note: 'PLA; abs from the full calibration card', kit: 'bavaria-pla-cmyk-lithophane' },
-    { id: 'bavaria-pla-cmyk-lithophane-magenta', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Magenta', role: 'magenta', hex: '#ec008c', td: 4.2, abs: [0.47, 10.78, 3.27], note: 'PLA; abs from the full calibration card', kit: 'bavaria-pla-cmyk-lithophane' },
-    { id: 'bavaria-pla-cmyk-lithophane-yellow', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Yellow', role: 'yellow', hex: '#f4ee2a', td: 6.2, abs: [0.35, 0.06, 13.14], note: 'PLA; abs from the full calibration card (blue: from one and two layers, three were too dark to read)', kit: 'bavaria-pla-cmyk-lithophane' },
+    { id: 'bavaria-pla-cmyk-lithophane-white', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane White', role: 'white', hex: '#ffffff', td: 7.2, abs: [0.39, 0.41, 0.64], note: 'PLA; abs from the full calibration card, two raw photos on a screen', kit: 'bavaria-pla-cmyk-lithophane' },
+    { id: 'bavaria-pla-cmyk-lithophane-cyan', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Cyan', role: 'cyan', hex: '#0086d6', td: 2.5, abs: [10.71, 3.66, 0.88], note: 'PLA; abs from the full calibration card', kit: 'bavaria-pla-cmyk-lithophane' },
+    { id: 'bavaria-pla-cmyk-lithophane-magenta', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Magenta', role: 'magenta', hex: '#ec008c', td: 4.2, abs: [0.47, 10.88, 3.24], note: 'PLA; abs from the full calibration card', kit: 'bavaria-pla-cmyk-lithophane' },
+    { id: 'bavaria-pla-cmyk-lithophane-yellow', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Yellow', role: 'yellow', hex: '#f4ee2a', td: 6.2, abs: [0.33, 0.08, 13.75], note: 'PLA; abs from the full calibration card (blue: from one and two layers, three were too dark to read)', kit: 'bavaria-pla-cmyk-lithophane' },
 
     // Bambu Lab PLA Basic, the four filaments of the CMYK lithophane set. TD values provided by the project owner.
     // The colors are the hex codes from Bambu Lab's description of the set.

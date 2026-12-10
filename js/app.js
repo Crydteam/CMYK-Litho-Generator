@@ -2244,14 +2244,22 @@
     $('results').innerHTML = kits.map(function (k) {
       const s = resSort(lib[k] || []), n = (lib[k] || []).length;
       const fils = CL.FILAMENTS.filter(function (f) { return f.kit === k; });
-      const line = fils.map(function (f) { return '<span><i style="background:' + esc(f.hex) + '"></i>' + esc(f.name) + ' · TD ' + esc(dec(f.td)) + (f.abs ? ' · ' + esc(t('res.measured')) : '') + '</span>'; }).join('');
-      // the measured values in short: how much red, green and blue light each filament lets through
-      const pc = function (a, d) { const p = Math.exp(-a * d) * 100; return (p < 10 ? dec(Math.round(p * 10) / 10) : String(Math.round(p))) + ' %'; };
-      const meas = fils.filter(function (f) { return f.abs; }), noteKey = 'res.note.' + k;
-      const vals = meas.length ? '<h3>' + esc(t('x.r.abs')) + '</h3><table class="xtab"><thead><tr><th></th>' + ['x.c.r', 'x.c.g', 'x.c.b'].map(function (c) { return '<td>' + esc(t(c)) + '</td>'; }).join('') + '</tr></thead><tbody>' +
-        meas.map(function (f) { return '<tr><th>' + esc(label(f.role)) + '</th>' + f.abs.map(function (a) { return '<td>' + pc(a, f.role === 'white' ? 1 : 0.1) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' +
-        (t(noteKey) !== noteKey ? '<p class="resnone">' + esc(t(noteKey)) + '</p>' : '') : '';
-      return '<article id="res_' + esc(k) + '"><h2>' + esc(CL.FILAMENT_KITS[k]) + '</h2><div class="resfil">' + line + '</div>' + vals +
+      const has = function (key) { return t(key) !== key; };
+      const pc = function (ab, d) { const p = Math.exp(-ab * d) * 100; return (p < 10 ? dec(Math.round(p * 10) / 10) : String(Math.round(p))) + ' %'; };
+      // one row per filament: color, name, TD, and what it lets through if that was measured
+      const meas = fils.some(function (f) { return f.abs; });
+      const rows = fils.map(function (f) {
+        return '<tr><th><i style="background:' + esc(f.hex) + '"></i>' + esc(f.name) + '</th><td>' + esc(dec(f.td)) + '</td>' +
+          (meas ? (f.abs ? f.abs.map(function (ab) { return '<td>' + pc(ab, f.role === 'white' ? 1 : 0.1) + '</td>'; }).join('') : '<td>–</td><td>–</td><td>–</td>') : '') + '</tr>';
+      }).join('');
+      const table = '<table class="restab"><thead><tr><th>' + esc(t('head.fil')) + '</th><td>TD</td>' + (meas ? ['x.c.r', 'x.c.g', 'x.c.b'].map(function (c) { return '<td>' + esc(t(c)) + '</td>'; }).join('') : '') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
+        (meas ? '<p class="resnone">' + esc(t('res.through')) + '</p>' : '');
+      const list = function (key, cls, head) {
+        return has(key) ? '<div class="resuse ' + cls + '"><h3>' + esc(t(head)) + '</h3><ul>' + t(key).split('|').map(function (x) { return '<li>' + esc(x.trim()) + '</li>'; }).join('') + '</ul></div>' : '';
+      };
+      const use = list('res.good.' + k, 'good', 'res.good') + list('res.bad.' + k, 'bad', 'res.bad');
+      return '<article id="res_' + esc(k) + '"><header><h2>' + esc(CL.FILAMENT_KITS[k]) + '</h2>' + (has('res.status.' + k) ? '<p class="resstatus">' + esc(t('res.status.' + k)) + '</p>' : '') + '</header>' +
+        '<div class="rescols"><div>' + (use || '<p class="resnone">' + esc(t('res.nouse')) + '</p>') + '</div><div>' + table + '</div></div>' +
         (n ? block(k, t('res.photos'), s.photos, false, function (p) { return t('plate.img.' + p.id); }) + block(k, t('res.plate'), s.plate, true, plain) +
           block(k, t('res.cal'), s.cal, true, plain) + block(k, t('res.more'), s.more, false, plain) : '<p class="resnone">' + esc(t('res.none')) + '</p>') + '</article>';
     }).join('');
