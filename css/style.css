@@ -22,11 +22,18 @@ h1 a.by[href]:hover, h1 a.by[href]:focus-visible { color: var(--text); text-deco
 .lang button[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--accent); }
 main { flex: 1; display: flex; min-height: 0; }
 
-#panel { width: 372px; flex: none; overflow-y: auto; scrollbar-color: #4b4843 transparent; background: var(--panel); border-right: 1px solid var(--line); }
+/* position: relative keeps the screen-reader-only lines (.sr) inside the scrolling panel; without it they sat at
+   their place in the long panel but belonged to the window, which made the whole window scroll.
+   scroll-padding: a field reached with Tab is scrolled clear of the sticky mode bar and the sticky Export box. */
+#panel { position: relative; width: 372px; flex: none; overflow-y: auto; scroll-padding: 56px 0 170px; scrollbar-color: #4b4843 transparent; background: var(--panel); border-right: 1px solid var(--line); }
 section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
 h2 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
 .hidden { display: none; }
+/* read out by screen readers, not shown */
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .row .span2 { grid-column: 2 / 4; }
+/* A list beside its label takes all the width the label leaves, so its longest entry can be read when closed */
+.row.pick { grid-template-columns: fit-content(45%) minmax(0, 1fr); }
 .lab { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .lab.stacked { margin: 8px 0 4px; }
 .checkrow { display: flex; align-items: center; gap: 6px; }
@@ -45,9 +52,19 @@ h2 .q, h3 .q { margin-left: 2px; }
 #exportBox { position: sticky; bottom: 0; z-index: 1; background: var(--panel); border-bottom: none; box-shadow: 0 -1px 0 var(--line); }
 #exportBox h2 { margin-bottom: 8px; }
 #exportMsg:empty { display: none; }
+#exportStale { color: var(--warn); }
+#exportStale[hidden] { display: none; }
+/* a change is being computed in the background: the preview still shows the print from before */
+#view { transition: opacity .15s; }
+body.solving #view { opacity: .55; transition: opacity .2s .3s; }
 .panelfoot { padding: 8px 16px 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .panelfoot .hint { flex-basis: 100%; margin: 0; }
 .panelfoot .hint:empty { display: none; }
+/* status lines that only hold an offer to undo */
+#kitMsg:empty, #calKitMsg:empty, #cardUndo:empty { display: none; }
+/* the measured filaments as lines for data/filaments.js: to read and to copy */
+textarea.copyout { display: block; width: 100%; margin: 4px 0 8px; padding: 6px 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; font: 11px/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
+textarea.copyout[hidden] { display: none; }
 /* Suggestions from the optimization: one row per goal with key figures and a button */
 .alt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 12px; }
 .alt strong { display: block; color: var(--text); font-weight: 600; }
@@ -90,7 +107,7 @@ body.plate-view #views, body.plate-view #optRow, body.plate-view #splitRow, body
 #calFils i { width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--line); }
 .tabs { display: flex; border-bottom: 1px solid var(--line); }
 .tabs button { flex: 1; background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 10px; color: var(--dim); }
-.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs button[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
 body.tab-cal #panel > section:not(.caltab), body.tab-cal .modebar, body.tab-cal .panelfoot, body:not(.tab-cal) #panel > section.caltab { display: none; }
 .modebar { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13px; font-weight: 600; }
 .modebar span { color: var(--dim); }
@@ -138,9 +155,17 @@ button.primary { width: 100%; background: var(--accent); color: var(--on-accent)
 button.link { background: none; border: none; color: var(--dim); padding: 4px 0; text-decoration: underline; font-size: 12px; }
 button.wide { width: 100%; margin-top: 8px; }
 
-#stage { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--stage); }
+/* The stage scrolls only as a last resort, in a window too low for the preview and the rows around it */
+#stage { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; background: var(--stage); }
 /* No image yet: the preview area says how to start and what happens next */
 #empty { display: none; }
+/* A file that could not be read: said above the start page or the preview, where the user is looking */
+#fileMsg { margin: 14px 18px 0; padding: 9px 12px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); font-size: 13.5px; max-width: 720px; }
+#fileMsg[hidden] { display: none; }
+body.noimage #fileMsg { margin: 18px max(24px, calc((100% - 472px) / 2)) 0; }
+#fileName.warn { color: var(--warn); }
+#emptyExample { margin-left: 8px; padding: 10px 18px; }
+body.plate-view #fileMsg { display: none; }
 body.noimage #views, body.noimage #canvasWrap, body.noimage #info { display: none; }
 body.noimage #empty { display: block; flex: 1; min-height: 0; overflow-y: auto; align-self: stretch; padding: clamp(24px, 9vh, 96px) max(24px, calc((100% - 472px) / 2)) 32px; } /* full width, text column centered by the padding: the scrollbar sits at the window edge, not beside the text */
 #empty h2 { font-size: 22px; margin: 0 0 8px; }
@@ -165,7 +190,8 @@ body.noimage #optRow { display: none; }
 #views button:hover { color: var(--text); border-bottom-color: var(--line); }
 #views button.on { color: var(--text); border-bottom-color: var(--accent); }
 #views .chip { margin: 0 6px 0 0; }
-#canvasWrap { flex: 1; min-height: 0; position: relative; background: var(--stage); margin: 6px 4px; overflow: hidden; }
+/* The preview keeps a height of its own (the flex-basis) and takes what is left over; the facts below give way and scroll */
+#canvasWrap { flex: 1 0 clamp(220px, 45vh, 480px); min-height: 0; position: relative; background: var(--stage); margin: 6px 4px; overflow: hidden; }
 #view { position: absolute; left: 16px; top: 16px; width: calc(100% - 32px); height: calc(100% - 32px); object-fit: contain; cursor: grab; touch-action: none; }
 #view.dragging { cursor: grabbing; }
 #view.online { cursor: ew-resize; }
@@ -173,14 +199,24 @@ body.noimage #optRow { display: none; }
 #splitRow[hidden] { display: none; }
 #splitRow input { flex: 1; max-width: 420px; }
 body.noimage #splitRow { display: none; }
+#missNote { flex: none; margin: 0; padding: 6px 18px 0; }
+#missNote[hidden], body.noimage #missNote, body.plate-view #missNote { display: none; }
+#missNote .chip { margin: 0 4px 0 2px; }
+#keyHint.warn { color: var(--warn); }
+#standMsg:empty { display: none; }
 /* Progress note while the optimization runs: over the preview, where one looks, without blocking anything */
 #busy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center;
   min-width: 240px; max-width: calc(100% - 28px); padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
 #busy[hidden] { display: none; }
 #busy progress { grid-column: 1 / 3; width: 100%; height: 6px; accent-color: var(--accent); }
-#info { padding: 0 18px 14px; display: flex; flex-wrap: wrap; gap: 8px 26px; color: var(--dim); font-size: 12.5px; }
+/* Said for a moment when the wheel was turned over the preview without Ctrl where the wheel scrolls the page */
+#zoomNote { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; margin: 0; max-width: calc(100% - 28px); padding: 7px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; text-align: center; pointer-events: none; }
+#zoomNote[hidden] { display: none; }
+#info { flex: 0 1 auto; min-height: 64px; overflow-y: auto; scrollbar-color: #4b4843 transparent; padding: 0 18px 14px; display: flex; flex-wrap: wrap; gap: 8px 26px; color: var(--dim); font-size: 12.5px; }
 #info b { color: var(--text); font-weight: 600; }
-#swapHints { padding: 0 18px 14px; color: var(--dim); font-size: 12.5px; }
+#swapHints { flex: none; padding: 0 18px 14px; color: var(--dim); font-size: 12.5px; }
+#debugRow { flex: none; margin: 0; padding: 0 18px 10px; }
+#views, #optRow, #splitRow { flex: none; }
 #swapHints b { color: var(--text); font-weight: 600; }
 #swapHints ul { margin: 4px 0 6px; padding-left: 18px; display: grid; gap: 4px; }
 #info .fact { display: grid; gap: 1px; }
@@ -207,25 +243,36 @@ body.noimage #splitRow { display: none; }
   header { gap: 6px 14px; }
   .privacy { order: 3; flex-basis: 100%; margin: 0; }
   .privacy + .lang { margin-left: auto; }
+  /* the page is what scrolls here: fields reached with Tab stay clear of the sticky Export box */
+  html { scroll-padding-bottom: 170px; }
   #panel { width: 100%; overflow: visible; border-right: none; }
   .modebar { position: static; }
   #stage { display: contents; }
+  #fileMsg, body.noimage #fileMsg { order: -4; margin: 12px 18px; }
   body.noimage #empty { order: -3; flex: none; overflow: visible; max-width: none; padding: 24px 18px; background: var(--stage); border-bottom: 1px solid var(--line); }
   #views { order: -3; flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; height: 54px; padding: 8px 18px 10px; background: var(--stage); }
   #views button { flex: none; }
+  /* the Optimize button stays with the preview it brings up to date, not below all the settings */
+  #optRow { order: -3; flex-wrap: wrap; gap: 6px 12px; padding: 0 18px 8px; background: var(--stage); }
   #splitRow { order: -2; flex: none; padding-bottom: 6px; background: var(--stage); }
+  #missNote { order: -2; padding-bottom: 6px; background: var(--stage); }
+  #plateView { order: -2; flex: none; overflow: visible; background: var(--stage); border-bottom: 1px solid var(--line); }
+  #plateView canvas { max-height: 80vh; }
   /* Gradient at the right edge shows that the bar continues */
   #views::after { content: ""; flex: none; position: sticky; right: -18px; width: 36px; margin-left: -8px; align-self: stretch; background: linear-gradient(to right, transparent, var(--stage)); pointer-events: none; }
   #view { left: 8px; top: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
   /* The preview scrolls away with the page: fixed in place it left only a strip for the settings on a phone */
   #canvasWrap { order: -2; flex: none; height: clamp(200px, 50vh, 520px); margin: 0; border-radius: 0; }
-  #info { order: -1; flex: none; padding-top: 10px; background: var(--stage); border-bottom: 1px solid var(--line); }
+  #info { order: -1; flex: none; min-height: 0; overflow: visible; padding-top: 10px; background: var(--stage); border-bottom: 1px solid var(--line); }
+  #swapHints { order: -1; padding-top: 10px; background: var(--stage); border-bottom: 1px solid var(--line); }
+  #debugRow { padding: 10px 16px 14px; }
   /* from 16 px up, iOS does not zoom into the field when it is tapped */
   input[type=number], input[type=text], select { font-size: 16px; }
 }
 /* Low, narrow windows: the preview already sits at the top, the height is not enough for both */
 @media (max-width: 800px) and (max-height: 699px) {
   #exportBox { position: static; }
+  html { scroll-padding-bottom: 0; }
 }
 @media (max-width: 800px) and (max-height: 480px) {
   #canvasWrap { height: 70vh; }
@@ -320,9 +367,20 @@ body.tab-res #results { display: block; flex: 1; overflow-y: auto; padding: 20px
 #results figure { margin: 0; }
 #results figure a { display: block; }
 #results figure img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--field); }
+#results .refpair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+#results .refpair img, #results .refnone { width: 100%; aspect-ratio: 1; object-fit: contain; background: #000; border-radius: 6px; display: block; }
+#results .refnone { display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; box-sizing: border-box; background: none; border: 1px dashed var(--dim); color: var(--dim); font-size: 13px; }
 #results figure .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 #results figure .duo img { aspect-ratio: 1; object-fit: cover; }
 #results figcaption { margin-top: 5px; font-size: 12px; color: var(--dim); }
 #results .resnone { color: var(--dim); font-size: 13px; margin: 8px 0 0; }
 #resNav button { display: block; width: 100%; text-align: left; margin: 4px 0; }
 #resNav small { color: var(--dim); }
+/* Narrow: the cards scroll with the page and use the width of a phone */
+@media (max-width: 800px) {
+  body.tab-res #results { flex: none; overflow: visible; padding: 14px 10px 28px; }
+  #results article { padding: 14px 14px 16px; }
+  /* a table of figures wider than a phone scrolls by itself instead of widening the page */
+  #results .rescols > div { min-width: 0; overflow-x: auto; }
+  #results .resgrid.wide { grid-template-columns: 1fr; }
+}

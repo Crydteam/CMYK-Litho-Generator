@@ -16,6 +16,14 @@ the set uses and whether a print has confirmed it.
 The column "Use it for" comes from the measured light transmission and the calculation. Only the eSUN
 row rests on a print.
 
+## Where a set shows up in the tool
+
+- In the list "Filament set" on the first tab and on the "Calibration" tab.
+- On the "Filament sets" tab: what the set suits (texts `res.good.<set>` and `res.bad.<set>` in
+  `js/i18n.js`), its values, and the photos of test prints in `img/results/<set>/`
+  (see [img/results/README.md](../../img/results/README.md); run `node tools/make-results.js` after
+  adding photos).
+
 ## How a set is stored
 
 - **Filament values** (color, TD, absorption per mm): `CL.FILAMENTS` in `data/filaments.js`.
@@ -28,6 +36,9 @@ row rests on a print.
    under the id of the set and change values only there.
 2. A new solver rule gets a switch, and every block names it: the test "Tuning block" in
    `tests/run.js` fails when a block misses a switch that `default` has.
-3. Run `node tests/run.js`.
+3. Run `node tests/run.js`. The check "Set ... with its tuning: the result is the known one" fails when
+   the change alters the result of the test picture for that set. That is expected for a tuning
+   change: run `node tests/run.js --gold` and enter the printed line for the set in `GOLD` in
+   `tests/run.js`. The same run prints, per set, the brightness range without and with black.
 4. No set is frozen any more (eSUN was until 2026-12-07). When a tuning changes, the page of the set
    says so, and a print made before the change no longer confirms the current values.

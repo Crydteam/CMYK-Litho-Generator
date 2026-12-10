@@ -317,6 +317,19 @@
   CL.cardKey = function (role, hex, td) {
     return role + '|' + String(hex).trim().toLowerCase() + '|' + (Math.round(parseFloat(td) * 1e4) / 1e4);
   };
+  /**
+   * A filament as a line for the list in data/filaments.js, in the format the list is written in.
+   * f: { id, brand, name, role, hex, td, abs: [r, g, b] or nothing, note, kit }; abs is rounded to two decimals.
+   */
+  CL.listEntry = function (f) {
+    const q = function (s) { return "'" + String(s).replace(/[\r\n]+/g, ' ').replace(/[\\']/g, '\\$&') + "'"; };
+    const td = Number(f.td), n2 = function (x) { return String(Math.round(x * 100) / 100); };
+    let s = '{ id: ' + q(f.id) + ', brand: ' + q(f.brand) + ', name: ' + q(f.name) + ', role: ' + q(f.role) + ', hex: ' + q(String(f.hex).toLowerCase()) + ', td: ' + (Number.isInteger(td) ? td.toFixed(1) : String(td));
+    if (Array.isArray(f.abs) && f.abs.length === 3) s += ', abs: [' + f.abs.map(n2).join(', ') + ']';
+    if (f.note) s += ', note: ' + q(f.note);
+    if (f.kit) s += ', kit: ' + q(f.kit);
+    return s + ' },';
+  };
   /** Keeps the well-formed entries of a stored library { key: [r,g,b] }; anything else is dropped. */
   CL.cardLibClean = function (lib) {
     const out = {};
@@ -778,14 +791,34 @@
   /** Whether cell row `cj` of a lines field gets the stack `on`: every fourth row, every second, or three of four. */
   CL.xcardRow = function (frac, cj) { return frac <= 0.25 ? (cj & 3) === 0 : frac <= 0.5 ? (cj & 1) === 0 : (cj & 3) !== 3; };
 
+  /** Pixels (of 0.2 mm) per cell of the card for a cell width in mm; a width the fields cannot be cut into gets the common one. */
+  const xcardM = function (cell) {
+    const P = Math.round(CL.XCARD_PITCH / 0.2), M = Math.max(1, Math.round((cell || 0.4) / 0.2));
+    return P % M ? 2 : M;
+  };
+  /**
+   * Share of a lines field's measuring window (the middle 4.8 mm, see CL.XCARD_STAGE) that lies on rows with
+   * the stack `on`, for a card printed with cells of `cell` mm. The window holds whole periods of the patterns
+   * up to 0.6 mm cells, so the share is fd.frac there. At 0.8 mm it holds one and a half periods of four
+   * cells, and the three-of-four pattern has 4 of its 6 rows inside: 0.667, not 0.75.
+   */
+  CL.xcardShare = function (fd, cell) {
+    const mm = xcardM(cell) * 0.2, M = xcardM(cell), c0 = Math.ceil(6 / M), c1 = Math.floor(54 / M), a = 3.6, b = 8.4;
+    let on = 0;
+    for (let cj = c0; cj < c1; cj++) {
+      const lo = Math.max(a, cj * mm), hi = Math.min(b, (cj + 1) * mm);
+      if (hi > lo && CL.xcardRow(fd.frac, cj - c0)) on += hi - lo;
+    }
+    return Math.round(on / (b - a) * 1e6) / 1e6;
+  };
+
   /**
    * o: { cell: width of a color cell in mm = nozzle width (default 0.4) }
    * Returns the same as CL.colorCard, plus cell.
    */
   CL.expertCard = function (o) {
     const res = 0.2, P = Math.round(CL.XCARD_PITCH / res), EMBOSS = 0.4, GRIP = 60; // field 60 px, grip 12 mm
-    let M = Math.max(1, Math.round(((o && o.cell) || 0.4) / res));
-    if (P % M) M = 2; // a cell width the fields cannot be cut into: the common one
+    const M = xcardM(o && o.cell);
     const cols = CL.XCARD_COLS, F = CL.XCARD_FIELDS, rows = Math.ceil(F.length / cols), X = cols * P, Y = rows * P + GRIP, bx = X / M, by = Y / M, Lz = CL.CARD_ZONE;
     const zoneTop = CL.CARD_BASE + Lz * CL.CARD_H, flat = CL.CARD_THICK - zoneTop;
     const relief = new Float32Array(X * Y).fill(flat);
@@ -814,7 +847,7 @@
     for (let q = 0; q < relief.length; q++) volume += (zoneTop + relief[q]) * res * res;
     return {
       sol: { w: X, h: Y, bx: bx, by: by, m: M, counts: counts, lo: lo, hi: hi, zoneLayers: Lz, relief: relief },
-      X: X, Y: Y, F: 0, res: res, h: CL.CARD_H, base: CL.CARD_BASE, fields: F, cols: cols, rows: rows, grip: GRIP * res, cell: M * res,
+      X: X, Y: Y, F: 0, res: res, h: CL.CARD_H, base: CL.CARD_BASE, fields: F, cols: cols, rows: rows, grip: GRIP * res, cell: Math.round(M * res * 100) / 100,
       volume: volume, maxHeight: 3 + EMBOSS,
     };
   };
@@ -860,7 +893,21 @@
    *   skin: { eff: [{ id, frac, eff, ideal }], part, gain } how far rows on white move the color from white toward
    *     the full stack (eff), against what a perfect blend of light would (ideal); part = eff / ideal over the
    *     fields, gain = 1 / part: the factor on the rows that would make up for it
+   * Rows count with the share of the measuring window they really fill at this cell width (CL.xcardShare).
+   *   glare: { max, fields: [id] } light that the fit cannot explain: per plain field the smallest of its three
+   *     channels' reading minus what the fit expects (as a share of the screen's white), max = the largest of
+   *     them, fields = those above CL.XCARD_GLARE. A filament takes light away, in one channel more than in
+   *     another; a field that is brighter than the fit in all three channels got light from elsewhere: a
+   *     reflection on the card, or a flaw in the print. Which field shows it says little about where the
+   *     reflection lies, because the fit bends toward it.
    */
+  // Light in all three channels beyond the fit, as a share of the screen's white, from which on a field counts
+  // as lit from elsewhere. Three raw photos of one real card stayed at 0.45 to 0.6 %; made-up photos without a
+  // reflection (noise, room light, shading, a tone curve) below 0.2 %; made-up reflections that put the main
+  // absorptions off by more than 10 % were above it in 23 of 33 cases (the deviation alone caught 2 of them).
+  // It cannot tell a reflection from stacks that hold back less than their single layers say: second and third
+  // layers 10 to 20 % weaker than the first give 1.5 to 3 % as well. The page says both.
+  CL.XCARD_GLARE = 0.015;
   CL.expertFit = function (readings, floor, caps, stats, o) {
     const F = CL.XCARD_FIELDS, T_MIN = floor > 0 ? floor : CL.CARD_T_MIN, Hh = CL.CARD_H, cell = (o && o.cell) || 0.4;
     const bad = function (why) { return { ok: false, why: why }; };
@@ -878,6 +925,15 @@
       return kn ? Math.exp(ks / kn) : 1;
     });
     const dev = function (i) { const e = expect(F[i].n, F[i].thick); return [0, 1, 2].map(function (ch) { return seen(i, ch) && k[ch] * e[ch] > T_MIN ? readings[i][ch] / (k[ch] * e[ch]) : null; }); };
+    const glare = { max: 0, fields: [] };
+    idx(function (f) { return f.kind !== 'lines'; }).forEach(function (i) {
+      const e = expect(F[i].n, F[i].thick);
+      let g = Infinity;
+      for (let ch = 0; ch < 3; ch++) if (!(caps && caps[i] && caps[i][ch] > 0)) g = Math.min(g, readings[i][ch] - k[ch] * e[ch]);
+      if (g === Infinity) return;
+      if (g > glare.max) glare.max = g;
+      if (g > CL.XCARD_GLARE) glare.fields.push(F[i].id);
+    });
     const single = idx(function (f) { return f.kind === 'single'; });
     const layers = [0, 1, 2].map(function (f) {
       return single.filter(function (i) { return F[i].n[f] > 0; }).map(function (i) {
@@ -910,15 +966,15 @@
     });
     const lineIdx = idx(function (f) { return f.kind === 'lines'; }), blur = [];
     const lines = lineIdx.map(function (i) {
-      const fd = F[i], m = stats && stats[i] ? stats[i].mean : readings[i];
+      const fd = F[i], m = stats && stats[i] ? stats[i].mean : readings[i], fr = CL.xcardShare(fd, cell);
       let best = 0, bestD = 0;
       const dv = [0, 1, 2].map(function (ch) {
-        const on = ref(fd.on, fd.thick, ch), off = ref(fd.n, fd.thick, ch), lin = fd.frac * on + (1 - fd.frac) * off;
+        const on = ref(fd.on, fd.thick, ch), off = ref(fd.n, fd.thick, ch), lin = fr * on + (1 - fr) * off;
         if (off - on > bestD) { bestD = off - on; best = ch; }
         return lin > T_MIN && m[ch] > T_MIN ? m[ch] / lin : null;
       });
       const on = ref(fd.on, fd.thick, best), off = ref(fd.n, fd.thick, best), m0 = on + off > 0 ? (off - on) / (off + on) : 0;
-      const thin = Math.pow(on, fd.frac) * Math.pow(off, 1 - fd.frac) / Math.max(1e-9, fd.frac * on + (1 - fd.frac) * off);
+      const thin = Math.pow(on, fr) * Math.pow(off, 1 - fr) / Math.max(1e-9, fr * on + (1 - fr) * off);
       const mod = stats && stats[i] ? Math.max(0, stats[i].mod[best] - noise[best]) : null;
       if (fd.frac === 0.5 && fd.on[1] && fd.on[2] && !fd.n[2] && mod !== null) {
         // rows every second cell: a wave of 2 cells; what a blur of width sigma leaves of it (first harmonic, read as above)
@@ -939,11 +995,12 @@
       const fd = F[i];
       if (fd.thick !== 1 || fd.n[0] + fd.n[1] + fd.n[2] || fd.on.join() !== '0,1,1') return;
       const proj = function (c) { return vv > 1e-8 ? ((c[1] - w[1]) * vx + (c[2] - w[2]) * vy) / vv : 0; };
-      const e = proj(lab(stats && stats[i] ? stats[i].mean : readings[i])), ideal = proj(lab(readings[sI].map(function (x, ch) { return fd.frac * x + (1 - fd.frac) * readings[wI][ch]; })));
+      const fr = CL.xcardShare(fd, cell);
+      const e = proj(lab(stats && stats[i] ? stats[i].mean : readings[i])), ideal = proj(lab(readings[sI].map(function (x, ch) { return fr * x + (1 - fr) * readings[wI][ch]; })));
       eff.push({ id: fd.id, frac: fd.frac, eff: e, ideal: ideal });
       if (e > 0.02 && ideal > 0.02) { gs += Math.log(ideal / e); gn++; }
     });
-    return { ok: true, why: '', abs: abs, rms: fit.rms, spare: fit.spare, k: k, layers: layers, mixes: mixes, order: order, white: white, lines: lines, blur: blur,
+    return { ok: true, why: '', abs: abs, rms: fit.rms, spare: fit.spare, k: k, layers: layers, mixes: mixes, order: order, white: white, lines: lines, blur: blur, glare: glare,
       skin: { eff: eff, part: gn ? Math.exp(-gs / gn) : null, gain: gn ? Math.exp(gs / gn) : null } };
   };
 

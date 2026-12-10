@@ -244,12 +244,19 @@
     return { aW: aW, nb: nb, nc: nc, digits: digits, cand: cand, candY: candY, candKey: candKey, hasKey: isKey.indexOf(true) >= 0, neutralMin: neutralMin, darkY: darkY < 1 ? darkY : neutralMin, zone: zone };
   }
 
+  /**
+   * Edge of a color cell in pixels for a cell of `cell` mm on pixels of `res` mm: the whole number of pixels
+   * that is at least as wide as the cell. Never rounded down: on a large plate the pixel grows (the page caps
+   * the pixel count), and a cell narrower than the nozzle cannot be printed as designed.
+   */
+  CL.cellPixels = function (cell, res) { return Math.max(1, Math.ceil(cell / res - 1e-6)); };
+
   /** How much the color zone alone can darken neutrally (1 = not at all). */
   CL.neutralMin = function (p) { return candidates(p).neutralMin; };
 
   /**
    * img: { w, h, data: Float32Array(w*h*3) }  linear RGB 0..1
-   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL, hair, calm, calmMm, calmN, islandArea, narrow, grayC, grayG, screenGain, hairDL, overC, overK, over0, overL, skinScreen, skinScreenDL, skinScreenL }
+   * p:   { carrier:{hex,td,light}, bands:[{hex,td,n,light}], zone, tau, k, h, tmin, tmax, m, soft, mix, scatter, cell, island, chromaKeep, adapt, grayMix, thin, rise, follow, followL, followKnee, followBlur, followHue, followFix, followGray, grayTo, screen, screenDL, hair, calm, calmMm, calmN, islandArea, narrow, grayC, grayG, screenGain, hairDL, overC, overK, over0, overL, skinScreen, skinScreenDL, skinScreenL, keyL }
    *      (the tuning switches come per filament set from CL.SOLVER_TUNING in data/filaments.js)
    *      light = color of the light a filament lets through, if it differs from its own color (white),
    *      h = layer height, tmin/tmax = relief thickness above the color zone (mm),
@@ -395,7 +402,12 @@
       // reddish stack with the right one. A color cast in a gray reads as a fault, a lightness step does not.
       // Not for dark targets (below GRAY_DARK): everything dark has little color, and there the lightness is
       // what counts, a black must come out black.
-      const hue = eFix !== undefined && follow && p.followHue !== false, gf = p.followGray === false ? 1 : Math.max(0.1, Math.min(1, tC * tC / (GRAY_TO * GRAY_TO)), Math.min(1, (GRAY_DARK - tL) / 0.05)), wL = eFix !== undefined && follow ? FOLLOW_L * gf : 1;
+      // With a key filament (p.keyL, off without it or without a key): gray or black layers are neutral stacks of
+      // every lightness, so for a gray the lightness counts after all, with the weight keyL, at the relief the
+      // image gives the cell. Without that, hue differences far below what an eye sees decided between "two
+      // layers of black" and "four", and a smooth gray gradient jumped back and forth between them, with a step
+      // in the relief each time.
+      const hue = eFix !== undefined && follow && p.followHue !== false, gf = p.followGray === false ? 1 : Math.max(0.1, Math.min(1, tC * tC / (GRAY_TO * GRAY_TO)), Math.min(1, (GRAY_DARK - tL) / 0.05)), wL = eFix !== undefined && follow ? (KEY_L > 0 ? Math.max(FOLLOW_L * gf, KEY_L * (1 - gf) / 0.9) : FOLLOW_L * gf) : 1;
       // and it needs nothing denser than the dark stack that stands for black (the tone range ends there)
       const grayT = eFix !== undefined && follow && gf < 1, grayY = C.darkY * 0.999;
       // What the relief cannot darken counts in full: the relief evens out the lightness of every pixel, but a
@@ -442,15 +454,22 @@
         }
         lim = min + 1e-10;
       }
+      // With a given relief the carrier above dims every combination alike: its three factors are worked out once
+      const fixed = eFix !== undefined;
+      let x0 = 1, x1 = 1, x2 = 1;
+      if (fixed) { let e = eFix; if (!(e > 0)) e = 0; else if (e > E) e = E; x0 = Math.exp(-aW[0] * e); x1 = Math.exp(-aW[1] * e); x2 = Math.exp(-aW[2] * e); }
       for (let k = 0; k < nc; k++) {
-        if (eFix === undefined && pre[k] > lim) continue;
+        if (!fixed && pre[k] > lim) continue;
         if (grayT && candY[k] < grayY) continue;
-        // Choose the relief thickness so that the brightness is right (or take the given one)
-        let e = eFix !== undefined ? eFix : eOf(Math.log(candY[k] / Yt));
-        if (!(e > 0)) e = 0; else if (e > E) e = E;
-        const r = cand[k * 3] * Math.exp(-aW[0] * e);
-        const g = cand[k * 3 + 1] * Math.exp(-aW[1] * e);
-        const bl = cand[k * 3 + 2] * Math.exp(-aW[2] * e);
+        if (!fixed) {
+          // Choose the relief thickness so that the brightness is right
+          let e = eOf(Math.log(candY[k] / Yt));
+          if (!(e > 0)) e = 0; else if (e > E) e = E;
+          x0 = Math.exp(-aW[0] * e); x1 = Math.exp(-aW[1] * e); x2 = Math.exp(-aW[2] * e);
+        }
+        const r = cand[k * 3] * x0;
+        const g = cand[k * 3 + 1] * x1;
+        const bl = cand[k * 3 + 2] * x2;
         l = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl);
         m = cb(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl);
         s = cb(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
@@ -470,7 +489,7 @@
     // such equal matches is arbitrary and jumps from cell to cell. KEYPREF prefers the combination that
     // darkens least with key filaments: the relief does the work, key layers only add what it cannot reach.
     // The weight is far below a visible color difference, so it only decides between equal matches.
-    const KEYPREF = 0.002, candKey = C.candKey, hasKey = C.hasKey;
+    const KEYPREF = 0.002, candKey = C.candKey, hasKey = C.hasKey, KEY_L = hasKey && p.keyL > 0 ? p.keyL : 0;
     const OVER_C = p.overC > 0 ? p.overC : 0, OVER_K = p.overK > 0 ? p.overK : 1, OVER_0 = p.over0 >= 0 ? p.over0 : 0.02, OVER_L = p.overL > 0 ? p.overL : 0.6;
     const CHROMA_KEEP = p.chromaKeep >= 0 ? p.chromaKeep : 2, KEEP_FROM = 0.03, GRAY_TO = p.grayTo > 0 ? p.grayTo : 0.06, GRAY_DARK = Math.cbrt(C.darkY) + 0.05, REACH_C = p.reachC > 0 ? p.reachC : 0.08, GRAY_C = p.grayC >= 0 ? p.grayC : 3, GRAY_G = p.grayG >= 0 ? p.grayG : 0.15; // a little lighter than the dark stack without relief
     for (let k = 0; k < nc; k++) {
@@ -533,6 +552,20 @@
       const L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, hs = refL > 0 && L > 1e-6 ? refL / L : 1;
       labK[0] = L; labK[1] = hs * (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s); labK[2] = hs * (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s);
     };
+    // The stacks next to a stack (by layers that differ, summed over the filaments: from..to), in rising order.
+    // Found once per stack that is asked for, not once per cell: the line screen asks for every cell.
+    const nextTo = function (cache, a, from, to, sameKey) {
+      let l = cache[a];
+      if (l) return l;
+      const list = [];
+      for (let k = 0; k < nc; k++) {
+        if (sameKey && candKey[k] !== candKey[a]) continue;
+        let step = 0; for (let n = 0; n < nb; n++) step += Math.abs(digits[k * nb + n] - digits[a * nb + n]);
+        if (step >= from && step <= to) list.push(k);
+      }
+      return (cache[a] = Int32Array.from(list));
+    };
+    const near1 = SCREEN ? new Array(nc) : null, near2 = FAR ? new Array(nc) : null;
     const scatterOn = p.scatter > 0 && p.cell > 0, MIX_FULL = 1;
     const mix = p.mix === true && bx * by > 1 && (scatterOn || p.scatter === undefined);
     const errC = mix ? new Float32Array(bx * by * 3) : null;
@@ -550,9 +583,9 @@
         const dA = tA - a1, dB = tB - b1, d1 = dA * dA + dB * dB;
         if (d1 < SCREEN_MIN * SCREEN_MIN) continue;
         let k2 = -1, f2 = 0, res2 = d1 * SCREEN_GAIN;
-        for (let k = 0; k < nc; k++) {
-          let step = 0; for (let n = 0; n < nb; n++) step += Math.abs(digits[k * nb + n] - digits[k1 * nb + n]);
-          if (step !== 1) continue; // only the next stack: one layer of one filament more or less
+        const n1 = nextTo(near1, k1, 1, 1, false); // only the next stack: one layer of one filament more or less
+        for (let qi = 0; qi < n1.length; qi++) {
+          const k = n1[qi];
           labAt(cand[k * 3], cand[k * 3 + 1], cand[k * 3 + 2], eC, tL);
           if (Math.abs(labK[0] - L1) > SCREEN_DL) continue;
           const vx = labK[1] - a1, vy = labK[2] - b1, vv = vx * vx + vy * vy;
@@ -576,10 +609,9 @@
             if (kB < 0 || (!t && kB === k1) || (t && k2 >= 0)) continue;
             labAt(cand[kB * 3], cand[kB * 3 + 1], cand[kB * 3 + 2], eC, tL);
             const LB = labK[0], aB = labK[1], bB = labK[2], dAB = tA - aB, dBB = tB - bB;
-            for (let k = 0; k < nc; k++) {
-              if (candKey[k] !== candKey[kB]) continue;
-              let step = 0; for (let n = 0; n < nb; n++) step += Math.abs(digits[k * nb + n] - digits[kB * nb + n]);
-              if (step < 1 || step > 2) continue;
+            const n2 = nextTo(near2, kB, 1, 2, true);
+            for (let qi = 0; qi < n2.length; qi++) {
+              const k = n2[qi];
               labAt(cand[k * 3], cand[k * 3 + 1], cand[k * 3 + 2], eC, tL);
               const dLp = labK[0] - LB;
               if (Math.abs(dLp) > FAR_DL) continue;
@@ -720,7 +752,7 @@
             for (let k = 0; k < nc; k++) {
               if (bad[k]) continue;
               const dL = candLab[k * 3] - candLab[me * 3], dA = candLab[k * 3 + 1] - candLab[me * 3 + 1], dB = candLab[k * 3 + 2] - candLab[me * 3 + 2];
-              const d = wL * dL * dL + dA * dA + dB * dB;
+              const d = dL * dL + dA * dA + dB * dB;
               if (d < bd) { bd = d; best = k; }
             }
             to[me] = best;
@@ -986,6 +1018,49 @@
       sum += Math.sqrt(dL * dL + dA * dA + dB * dB);
     }
     return sum / n;
+  };
+
+  /**
+   * The comparison of CL.rate per pixel instead of as one mean: dist = Oklab distance between the target and
+   * the preview, dL = Oklab lightness of the preview minus that of the target (Float32Array(w*h) each). The
+   * target is the same (the image toned to 1 : ref, or to the print's own range if that is less; ref 1 = always
+   * the print's own range), and so is the averaging over about a cell when the solution mixes. The mean of
+   * dist is CL.rate. For the deviation view and CL.grayGap.
+   */
+  CL.rateMap = function (img, sol, ref) {
+    const n = img.w * img.h, cb = Math.cbrt, tone3 = [0, 0, 0], dist = new Float32Array(n), dLs = new Float32Array(n);
+    const K = Math.min(1 / sol.contrast, 1 / (ref || 12));
+    let data = img.data, sim = sol.sim;
+    if (sol.mix && sol.m > 0) {
+      const r = sol.m;
+      if (!img.blur || img.blur.r !== r) img.blur = { r: r, data: boxBlur(img.data, img.w, img.h, r) };
+      data = img.blur.data; sim = boxBlur(sol.sim, img.w, img.h, r);
+    }
+    for (let q = 0; q < n; q++) {
+      const o = q * 3;
+      CL.tone(K, data[o], data[o + 1], data[o + 2], tone3, 0);
+      const tr = tone3[0], tg = tone3[1], tb = tone3[2];
+      const sr = sim[o] > 0 ? sim[o] : 0, sg = sim[o + 1] > 0 ? sim[o + 1] : 0, sb = sim[o + 2] > 0 ? sim[o + 2] : 0;
+      const l = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb) - cb(0.4122214708 * sr + 0.5363325363 * sg + 0.0514459929 * sb);
+      const m = cb(0.2119034982 * tr + 0.6806995451 * tg + 0.1073969566 * tb) - cb(0.2119034982 * sr + 0.6806995451 * sg + 0.1073969566 * sb);
+      const s = cb(0.0883024619 * tr + 0.2817188376 * tg + 0.6299787005 * tb) - cb(0.0883024619 * sr + 0.2817188376 * sg + 0.6299787005 * sb);
+      const dL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+      const dA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+      const dB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+      dist[q] = Math.sqrt(dL * dL + dA * dA + dB * dB); dLs[q] = -dL;
+    }
+    return { w: img.w, h: img.h, dist: dist, dL: dLs };
+  };
+  /**
+   * Share of the picture (0..1) whose lightness in the preview is more than lim (Oklab, default 0.1) off the
+   * target: tones for which the filaments have no step, such as the grays between the bare carrier and the
+   * first dark stack of a set with strong colors. map: what CL.rateMap returned.
+   */
+  CL.grayGap = function (map, lim) {
+    const d = map.dL, L = lim > 0 ? lim : 0.1;
+    let off = 0;
+    for (let q = 0; q < d.length; q++) if (d[q] > L || d[q] < -L) off++;
+    return d.length ? off / d.length : 0;
   };
 
   /**
