@@ -22,8 +22,9 @@
   };
 
   const T = {
-    'support': ['Support on Patreon', 'Auf Patreon unterstützen'],
-    'support.title': ['LithoChroma is free. On Patreon you can support the work on it.', 'LithoChroma ist kostenlos. Auf Patreon kannst du die Arbeit daran unterstützen.'],
+    'support': ['Support:', 'Unterstützen:'],
+    'support.dlg': ['LithoChroma is free. If it helped you, you can support the work on it:', 'LithoChroma ist kostenlos. Wenn es dir geholfen hat, kannst du die Arbeit daran unterstützen:'],
+    'support.title': ['LithoChroma is free. Here you can support the work on it.', 'LithoChroma ist kostenlos. Hier kannst du die Arbeit daran unterstützen.'],
     'title': ['LithoChroma – CMYK lithophane generator', 'LithoChroma – CMYK-Lithophan-Generator'],
     'by': ['by CrydTeam', 'von CrydTeam'],
     'legal.privacy': ['Privacy policy', 'Datenschutzerklärung'],

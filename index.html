@@ -20,13 +20,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- The icon is part of the page (an SVG as data URL): no extra file, no request -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161514'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%23ffdca8'/%3E%3Ccircle cx='16' cy='12.5' r='5.5' fill='%2300a3ff' fill-opacity='.8'/%3E%3Ccircle cx='12' cy='19' r='5.5' fill='%23ec008c' fill-opacity='.8'/%3E%3Ccircle cx='20' cy='19' r='5.5' fill='%23f4d000' fill-opacity='.8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=2026-12-11t">
+<link rel="stylesheet" href="css/style.css?v=2026-12-11u">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
 <header>
   <h1>LithoChroma <a class="by" data-i18n="by" data-i18n-href="by.url" target="_blank" rel="noopener">by CrydTeam</a></h1>
-  <a class="support" href="https://www.patreon.com/cw/crydteamprint" target="_blank" rel="noopener" data-i18n="support" data-i18n-title="support.title" title="LithoChroma is free. On Patreon you can support the work on it.">Support on Patreon</a>
+  <span class="support" data-i18n-title="support.title" title="LithoChroma is free. Here you can support the work on it."><span data-i18n="support">Support:</span> <a href="https://www.patreon.com/cw/crydteamprint" target="_blank" rel="noopener">Patreon</a></span>
   <p class="privacy"><span data-i18n="privacy">Privacy: your photo stays in your browser and is never uploaded.</span> <a href="datenschutz.html?lang=en" data-i18n="legal.privacy" data-i18n-href="legal.privacy.url">Privacy policy</a> · <a href="impressum.html?lang=en" data-i18n="legal.imprint" data-i18n-href="legal.imprint.url">Legal notice</a></p>
   <div class="lang" role="group" data-i18n-aria="lang.aria" aria-label="Language">
     <button type="button" data-lang="en" lang="en" title="English" aria-pressed="true">EN</button>
@@ -299,6 +299,7 @@
   <h2 id="slicerTitle" data-i18n="dlg.title">Slicer settings</h2>
   <div id="slicerBody"></div>
   <p id="standMsg" class="hint" role="status"></p>
+  <p class="dlgsupport"><span data-i18n="support.dlg">LithoChroma is free. If it helped you, you can support the work on it:</span> <a href="https://www.patreon.com/cw/crydteamprint" target="_blank" rel="noopener">Patreon</a></p>
   <div class="dlgbtns">
     <button type="button" id="slicerStand" data-i18n="stand.btn" hidden>Download a stand (3MF)</button>
     <button type="button" id="slicerSave" data-i18n="dlg.save">Save as text file</button>
@@ -353,14 +354,14 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=2026-12-11t"></script>
-<script src="js/i18n.js?v=2026-12-11t"></script>
-<script src="js/color.js?v=2026-12-11t"></script>
-<script src="js/solver.js?v=2026-12-11t"></script>
-<script src="js/mesh.js?v=2026-12-11t"></script>
-<script src="js/zip.js?v=2026-12-11t"></script>
-<script src="js/threemf.js?v=2026-12-11t"></script>
-<script src="js/calib.js?v=2026-12-11t"></script>
-<script src="js/app.js?v=2026-12-11t"></script>
+<script src="data/filaments.js?v=2026-12-11u"></script>
+<script src="js/i18n.js?v=2026-12-11u"></script>
+<script src="js/color.js?v=2026-12-11u"></script>
+<script src="js/solver.js?v=2026-12-11u"></script>
+<script src="js/mesh.js?v=2026-12-11u"></script>
+<script src="js/zip.js?v=2026-12-11u"></script>
+<script src="js/threemf.js?v=2026-12-11u"></script>
+<script src="js/calib.js?v=2026-12-11u"></script>
+<script src="js/app.js?v=2026-12-11u"></script>
 </body>
 </html>
