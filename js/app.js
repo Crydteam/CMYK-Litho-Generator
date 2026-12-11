@@ -2734,6 +2734,23 @@
       return list.length ? '<h3>' + esc(head) + '</h3><div class="resgrid' + (wide ? ' wide' : '') + '">' + list.map(function (p) { return fig(k, p, cap(p)); }).join('') + '</div>' : '';
     };
     const plain = function (p) { return p.file.replace(/\.[a-z]+$/i, ''); };
+    // A plate photo whose name lists its test pictures (plate-macaws-lake-family-pets.jpg, row by row) is
+    // shown next to those originals, laid out the same way.
+    const plateIds = function (file) {
+      const n = file.toLowerCase().replace(/\.[a-z]+$/, ''), hits = [];
+      RES_IDS.forEach(function (id) { const at = n.search(new RegExp('(^|[-_ ])' + id + '($|[-_ ])')); if (at >= 0) hits.push({ id: id, at: at }); });
+      return hits.sort(function (a, b) { return a.at - b.at; }).map(function (h) { return h.id; });
+    };
+    const plates = function (k, list) {
+      const withIds = list.map(function (p) { return { p: p, ids: plateIds(p.file) }; });
+      const pairs = withIds.filter(function (x) { return x.ids.length > 1; }), rest = withIds.filter(function (x) { return x.ids.length <= 1; }).map(function (x) { return x.p; });
+      const html = pairs.map(function (x) {
+        const u = esc(url(k, x.p.file)), cols = Math.ceil(Math.sqrt(x.ids.length));
+        return '<div class="refpair"><figure><div class="plateorig n' + cols + '">' + x.ids.map(function (id) { return '<img src="img/test/' + id + '.jpg" alt="' + esc(t('plate.img.' + id)) + '" loading="lazy">'; }).join('') + '</div><figcaption>' + esc(t('view.orig')) + '</figcaption></figure>' +
+          '<figure><a href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" alt="' + esc(t('res.print')) + '" loading="lazy"></a><figcaption>' + esc(t('res.print')) + '</figcaption></figure></div>';
+      }).join('');
+      return (pairs.length ? '<h3>' + esc(t('res.plate')) + '</h3>' + html : '') + (rest.length ? (pairs.length ? '<div class="resgrid wide">' + rest.map(function (p) { return fig(k, p, plain(p)); }).join('') + '</div>' : block(k, t('res.plate'), rest, true, plain)) : '');
+    };
     // Every set opens with the reference photo: the original on the left, the print of this set on the right
     // (or an empty place for it), so a set can always be judged against the same picture.
     const REF = 'img/reference/kingfisher-scene.jpg';
@@ -2775,7 +2792,7 @@
       const use = list('res.good.' + k, 'good', 'res.good') + list('res.bad.' + k, 'bad', 'res.bad');
       return '<article id="res_' + esc(k) + '"><header><h2>' + esc(CL.FILAMENT_KITS[k]) + '</h2>' + '</header>' +
         '<div class="rescols"><div>' + (use || '<p class="resnone">' + esc(t('res.nouse')) + '</p>') + '</div><div>' + table + '</div></div>' +
-        pair(k, s.ref) + block(k, t('res.photos'), s.photos, false, function (p) { return t('plate.img.' + p.id); }) + block(k, t('res.plate'), s.plate, true, plain) +
+        pair(k, s.ref) + block(k, t('res.photos'), s.photos, false, function (p) { return t('plate.img.' + p.id); }) + plates(k, s.plate) +
           block(k, t('res.cal'), s.cal, true, plain) + block(k, t('res.more'), s.more, false, plain) + '</article>';
     }).join('');
     $('resNav').innerHTML = kits.map(function (k) { return '<button type="button" data-kit="' + esc(k) + '">' + esc(CL.FILAMENT_KITS[k]) + ' <small>· ' + esc(t('res.count', { n: (lib[k] || []).length })) + '</small></button>'; }).join('');
