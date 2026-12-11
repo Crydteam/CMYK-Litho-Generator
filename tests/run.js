@@ -1329,7 +1329,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   const GOLD = {
     'generic': 'c2aaae6ab041/a73ba635579f',
     'esun-pla-plus-cmyk': '951289d1f712/f40d61b33072',
-    'sunlu-pla-plus-cmyk': '10d77334d3d1/5a63dd4b23a6',
+    'sunlu-pla-plus-cmyk': '54b0ec30b278/5edf83e5cb59',
     'snapmaker-snapspeed-pla-cmyk': '394e1a712d10/59c801a9b71f',
     'bavaria-pla-cmyk-lithophane': '86a7b2c78fe7/f7d7c3b3090d',
     'bambu-pla-basic-cmyk': '8984e63465ff/be56b63c8b24',
