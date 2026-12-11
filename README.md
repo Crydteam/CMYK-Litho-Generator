@@ -9,6 +9,7 @@ your image never leaves your computer.
 
 [![YouTube: CrydTeam Printing (English)](https://img.shields.io/badge/YouTube-CrydTeam%20Printing%20(English)-red?logo=youtube&logoColor=white)](https://www.youtube.com/@crydteamprinting)
 [![YouTube: CrydTeam 3D-Druck (Deutsch)](https://img.shields.io/badge/YouTube-CrydTeam%203D--Druck%20(Deutsch)-red?logo=youtube&logoColor=white)](https://www.youtube.com/@Crydteam3D-Druck)
+[![Support on Patreon](https://img.shields.io/badge/Patreon-Support%20the%20project-f96854?logo=patreon&logoColor=white)](https://www.patreon.com/cw/crydteamprint)
 
 <table>
 <tr>
