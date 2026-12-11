@@ -1232,6 +1232,14 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   const K = 1 / sol.contrast, same = new Float32Array(data.length), t3 = [0, 0, 0];
   for (let q = 0; q < w * h; q++) { CL.tone(K, data[q * 3], data[q * 3 + 1], data[q * 3 + 2], t3, 0); same.set(t3, q * 3); }
   const zero = CL.rateMap(img, Object.assign({}, sol, { sim: same }), 1);
+  {
+    const g = new Float32Array(4 * 3).fill(0.2), green = new Float32Array(4 * 3), red = new Float32Array([0.5, 0.02, 0.02, 0.5, 0.02, 0.02, 0.5, 0.02, 0.02, 0.5, 0.02, 0.02]);
+    for (let q = 0; q < 4; q++) { green[q * 3] = 0.05; green[q * 3 + 1] = 0.3; green[q * 3 + 2] = 0.05; }
+    const im = { w: 4, h: 1, data: g }, same = { sim: g.slice(), contrast: 1e6 }, off = { sim: green, contrast: 1e6 };
+    ok(CL.neutralMiss(im, same, 12) === 0 && CL.neutralMiss(im, off, 12) === 1, 'Neutral tones: a gray that stays gray counts 0, a gray that comes out green counts fully');
+    ok(CL.neutralMiss({ w: 4, h: 1, data: red }, off, 12) === 0, 'Neutral tones: a colored part of the photo is left out, whatever the preview shows');
+    ok(Math.abs(CL.rateFor(im, same, 12) - CL.rate(im, same, 12)) < 1e-9 && CL.rateFor(im, off, 12) > CL.rate(im, off, 12) + 0.04, 'Optimization: a variant whose neutral tones turn colored rates worse by that share');
+  }
   ok(zero.dist.every(function (x) { return x < 1e-6; }) && CL.grayGap(zero) === 0, 'Deviation map: a preview equal to the photo at the print\'s brightness range gives zero everywhere');
   ok(CL.grayGap({ dL: new Float32Array([0.2, -0.2, 0.05, 0]) }) === 0.5 && CL.grayGap({ dL: new Float32Array([0.2, -0.2, 0.05, 0]) }, 0.01) === 0.75 && CL.grayGap({ dL: new Float32Array(0) }) === 0,
     'Tones without a step: the share of pixels more than the limit off in lightness, lighter or darker');
@@ -1329,7 +1337,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   const GOLD = {
     'generic': 'c2aaae6ab041/a73ba635579f',
     'esun-pla-plus-cmyk': '951289d1f712/f40d61b33072',
-    'sunlu-pla-plus-cmyk': '54b0ec30b278/5edf83e5cb59',
+    'sunlu-pla-plus-cmyk': '82ed0eb31f65/57617f512976',
     'snapmaker-snapspeed-pla-cmyk': '394e1a712d10/59c801a9b71f',
     'bavaria-pla-cmyk-lithophane': '86a7b2c78fe7/f7d7c3b3090d',
     'bambu-pla-basic-cmyk': '8984e63465ff/be56b63c8b24',

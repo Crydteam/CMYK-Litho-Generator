@@ -285,6 +285,7 @@
       for (let q = 0; q < d.length; q++) d[q] = Math.min(1, img.data[q] / T[q % 3]);
       const sol = CL.solve({ w: img.w, h: img.h, data: d }, Object.assign({}, p, { lamp: null }));
       if (sol.sim) for (let q = 0; q < sol.sim.length; q++) sol.sim[q] = Math.min(1, sol.sim[q] * T[q % 3]);
+      sol.lamp = T;
       return sol;
     }
     const w = img.w, H = img.h, data = img.data;
@@ -1093,4 +1094,43 @@
     }
     return cnt ? off / cnt : 0;
   };
+
+  /**
+   * Share of the image (0..1) that is near neutral in the photo (black, gray, white: Oklab chroma up to 0.04)
+   * AND comes out clearly colored in the preview: hue and colorfulness only (Oklab a/b off by more than lim,
+   * default 0.09), lightness left out. A dense set has no dark neutral mix with few color layers: a black
+   * background then turns green or blue, which the mean color error of CL.rate hardly tells from a brown
+   * one, while the eye does. Every step-th pixel. With a lamp tint (sol.lamp) both sides are compared with
+   * the tint taken out: how far a warm lamp hides a color cast is an assumption (LAMP_SEEN), and a print
+   * made on it came out green in front of the lamp.
+   */
+  CL.neutralMiss = function (img, sol, ref, lim, step) {
+    const n = img.w * img.h, cb = Math.cbrt, tone3 = [0, 0, 0], data = img.data, sim = sol.sim;
+    const K = Math.min(1 / sol.contrast, 1 / (ref || 12)), L2 = (lim > 0 ? lim : 0.09) * (lim > 0 ? lim : 0.09), st = step >= 1 ? step : 1;
+    const T = sol.lamp || [1, 1, 1];
+    let off = 0, cnt = 0;
+    for (let q = 0; q < n; q += st) {
+      const o = q * 3;
+      CL.tone(K, data[o], data[o + 1], data[o + 2], tone3, 0);
+      const tr = tone3[0], tg = tone3[1], tb = tone3[2];
+      cnt++;
+      const tl = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb), tm = cb(0.2119034982 * tr + 0.6806995451 * tg + 0.1073969566 * tb), ts = cb(0.0883024619 * tr + 0.2817188376 * tg + 0.6299787005 * tb);
+      const tA = 1.9779984951 * tl - 2.4285922050 * tm + 0.4505937099 * ts, tB = 0.0259040371 * tl + 0.7827717662 * tm - 0.8086757660 * ts;
+      if (tA * tA + tB * tB > 0.04 * 0.04) continue;
+      const sr = sim[o] > 0 ? sim[o] / T[0] : 0, sg = sim[o + 1] > 0 ? sim[o + 1] / T[1] : 0, sb = sim[o + 2] > 0 ? sim[o + 2] / T[2] : 0;
+      const l = cb(0.4122214708 * sr + 0.5363325363 * sg + 0.0514459929 * sb), m = cb(0.2119034982 * sr + 0.6806995451 * sg + 0.1073969566 * sb), s = cb(0.0883024619 * sr + 0.2817188376 * sg + 0.6299787005 * sb);
+      const dA = tA - (1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s), dB = tB - (0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s);
+      if (dA * dA + dB * dB > L2) off++;
+    }
+    return cnt ? off / cnt : 0;
+  };
+
+  /**
+   * What the optimization compares variants by: the mean color error (CL.rate) plus NEUTRAL_W for every share
+   * of the picture whose neutral tones come out colored (CL.neutralMiss). Weight chosen on the reference photo
+   * (calculated, not printed): with a dense set it makes three color layers win over two, whose black turns
+   * green; the lighter sets keep their choice, their neutrals stay neutral with any layer count.
+   */
+  const NEUTRAL_W = 0.05;
+  CL.rateFor = function (img, sol, ref) { return CL.rate(img, sol, ref) + NEUTRAL_W * CL.neutralMiss(img, sol, ref, 0.09, 1); };
 })(typeof window !== 'undefined' ? window : globalThis);

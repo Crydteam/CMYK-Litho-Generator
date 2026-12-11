@@ -1975,7 +1975,7 @@
       try {
         const sol = self.CL.solve(img, m.p);
         // one color error per goal, because each goal has its own reference brightness range
-        self.postMessage({ id: m.id, err: m.ref.map(function (r) { return self.CL.rate(img, sol, r); }), changes: self.CL.countChanges(sol).changes, contrast: sol.contrast });
+        self.postMessage({ id: m.id, err: m.ref.map(function (r) { return self.CL.rateFor(img, sol, r); }), changes: self.CL.countChanges(sol).changes, contrast: sol.contrast });
       } catch (e) {
         self.postMessage({ id: m.id, error: String((e && e.message) || e) });
       }
@@ -2162,7 +2162,7 @@
         for (let i = 0; i < list.length; i++) {
           if (!out[i]) {
             const sol = CL.solve(img, params(g, list[i][0], list[i][1], vv));
-            out[i] = variant(g, list[i][0], list[i][1], { err: GOAL_REF.map(function (r) { return CL.rate(img, sol, r); }), changes: CL.countChanges(sol).changes, contrast: sol.contrast });
+            out[i] = variant(g, list[i][0], list[i][1], { err: GOAL_REF.map(function (r) { return CL.rateFor(img, sol, r); }), changes: CL.countChanges(sol).changes, contrast: sol.contrast });
           }
           busy(span[0] + (span[1] - span[0]) * (i + 1) / list.length, label(i + 1, list.length, 1));
           await pause();
