@@ -110,14 +110,18 @@
 
     // SUNLU CMYK Lithophane PLA+ (amazon.de/dp/B0F439NBX4). TD values provided by the project owner.
     // The color codes were provided by the project owner as well; they are not measured on a print.
-    // abs: from the project owner's color card with 30 fields (0.1 mm layers, 0.4 mm cells), one raw photo on a
-    // screen, 2026-12-11. The set is dense: every field with a full layer of a color was too dark to read in
-    // that color, so cyan in red and green, magenta in green and yellow in blue are "at least this much".
-    // Not confirmed by a print.
-    { id: 'sunlu-pla-plus-cmyk-white', brand: 'SUNLU', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 2.5, abs: [0.69, 0.91, 1.24], note: 'PLA+; abs from a color card, 0.1 mm layers, raw photo on a screen', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-cyan', brand: 'SUNLU', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3e0', td: 0.1, abs: [20.24, 18.18, 6.03], note: 'PLA+; abs from a color card (red and green: at least this much, the fields were too dark to read)', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-magenta', brand: 'SUNLU', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#c52e79', td: 3.2, abs: [2.36, 18.18, 10.68], note: 'PLA+; abs from a color card (green: at least this much, the fields were too dark to read)', kit: 'sunlu-pla-plus-cmyk' },
-    { id: 'sunlu-pla-plus-cmyk-yellow', brand: 'SUNLU', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff13f', td: 3.9, abs: [0, 1.01, 12.01], note: 'PLA+; abs from a color card (blue: at least this much, the fields were too dark to read)', kit: 'sunlu-pla-plus-cmyk' },
+    // abs: from the project owner's color card with 30 fields (0.1 mm layers, 0.4 mm cells), one raw photo in
+    // front of a lamp (neutral white), 2026-12-12, the lamp masked with black card so that only the card is
+    // lit. Read outside the app: the camera's colors unmixed with the mixing this camera showed on the screen
+    // photos, then a field with one layer of a color against white of the same thickness; white as the line
+    // through 0.6 to 2 mm. The same reading of the eSUN, Snapmaker and Bavaria cards came out close to their
+    // screen presets. Cyan in red and yellow in blue are darker than the photo can tell: at least this much.
+    // A photo on a screen gave values that were too light for this dense set (stray light), and a print made
+    // with them turned green where it should be dark. Not confirmed by a print.
+    { id: 'sunlu-pla-plus-cmyk-white', brand: 'SUNLU', name: 'PLA+ CMYK White', role: 'white', hex: '#ffffff', td: 2.5, abs: [0.9, 1.13, 1.63], note: 'PLA+; abs from a color card in front of a masked lamp, 0.1 mm layers', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-cyan', brand: 'SUNLU', name: 'PLA+ CMYK Cyan', role: 'cyan', hex: '#00a3e0', td: 0.1, abs: [38.57, 22.33, 9.05], note: 'PLA+; abs from a color card in front of a masked lamp (red: at least this much)', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-magenta', brand: 'SUNLU', name: 'PLA+ CMYK Magenta', role: 'magenta', hex: '#c52e79', td: 3.2, abs: [2.48, 28, 15], note: 'PLA+; abs from a color card in front of a masked lamp', kit: 'sunlu-pla-plus-cmyk' },
+    { id: 'sunlu-pla-plus-cmyk-yellow', brand: 'SUNLU', name: 'PLA+ CMYK Yellow', role: 'yellow', hex: '#fff13f', td: 3.9, abs: [0, 1.3, 30], note: 'PLA+; abs from a color card in front of a masked lamp (blue: at least this much)', kit: 'sunlu-pla-plus-cmyk' },
 
     // Snapmaker SnapSpeed PLA CMYK lithophane filament bundle. TD values provided by the project owner.
     // The colors come from the print profile exported by Snapmaker's own lithophane tool.
