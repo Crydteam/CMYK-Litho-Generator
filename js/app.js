@@ -2741,13 +2741,30 @@
       RES_IDS.forEach(function (id) { const at = n.search(new RegExp('(^|[-_ ])' + id + '($|[-_ ])')); if (at >= 0) hits.push({ id: id, at: at }); });
       return hits.sort(function (a, b) { return a.at - b.at; }).map(function (h) { return h.id; });
     };
+    // The print's place in a pair: several photos of it (one per lamp) share the place, buttons switch between them.
+    const printFig = function (k, list) {
+      const opts = list.map(function (p) { return { file: p.file, k: resKelvin(p.file) }; }).sort(function (x, y) { return (x.k || 1e9) - (y.k || 1e9) || (x.file < y.file ? -1 : 1); });
+      let nr = 0, cur = opts[0];
+      opts.forEach(function (o) {
+        o.label = o.k ? o.k + ' K' : t('res.shot', { n: ++nr });
+        if (o.k && (!cur.k || Math.abs(o.k - (resLamp || 4000)) < Math.abs(cur.k - (resLamp || 4000)))) cur = o;
+      });
+      if (!cur) return '';
+      const u = esc(url(k, cur.file));
+      const lamps = opts.length > 1 ? '<div class="lamps" role="group" aria-label="' + esc(t('res.lamp')) + '"><span>' + esc(t('res.lamp')) + '</span>' + opts.map(function (o) {
+        return '<button type="button" data-file="' + esc(url(k, o.file)) + '" data-k="' + o.k + '" aria-pressed="' + (o === cur) + '">' + esc(o.label) + '</button>';
+      }).join('') + '</div>' : '';
+      return '<figure><a href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" alt="' + esc(t('res.print')) + '" loading="lazy"></a><figcaption>' + esc(t('res.print')) + '</figcaption>' + lamps + '</figure>';
+    };
     const plates = function (k, list) {
       const withIds = list.map(function (p) { return { p: p, ids: plateIds(p.file) }; });
       const pairs = withIds.filter(function (x) { return x.ids.length > 1; }), rest = withIds.filter(function (x) { return x.ids.length <= 1; }).map(function (x) { return x.p; });
-      const html = pairs.map(function (x) {
-        const u = esc(url(k, x.p.file)), cols = Math.ceil(Math.sqrt(x.ids.length));
-        return '<div class="refpair"><figure><div class="plateorig n' + cols + '">' + x.ids.map(function (id) { return '<img src="img/test/' + id + '.jpg" alt="' + esc(t('plate.img.' + id)) + '" loading="lazy">'; }).join('') + '</div><figcaption>' + esc(t('view.orig')) + '</figcaption></figure>' +
-          '<figure><a href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" alt="' + esc(t('res.print')) + '" loading="lazy"></a><figcaption>' + esc(t('res.print')) + '</figcaption></figure></div>';
+      // photos of the same plate (same pictures, one per lamp) share one pair
+      const groups = [];
+      pairs.forEach(function (x) { const key = x.ids.join('-'); let g = groups.filter(function (y) { return y.key === key; })[0]; if (!g) groups.push(g = { key: key, ids: x.ids, list: [] }); g.list.push(x.p); });
+      const html = groups.map(function (x) {
+        const cols = Math.ceil(Math.sqrt(x.ids.length));
+        return '<div class="refpair"><figure><div class="plateorig n' + cols + '">' + x.ids.map(function (id) { return '<img src="img/test/' + id + '.jpg" alt="' + esc(t('plate.img.' + id)) + '" loading="lazy">'; }).join('') + '</div><figcaption>' + esc(t('view.orig')) + '</figcaption></figure>' + printFig(k, x.list) + '</div>';
       }).join('');
       return (pairs.length ? '<h3>' + esc(t('res.plate')) + '</h3>' + html : '') + (rest.length ? (pairs.length ? '<div class="resgrid wide">' + rest.map(function (p) { return fig(k, p, plain(p)); }).join('') + '</div>' : block(k, t('res.plate'), rest, true, plain)) : '');
     };
@@ -2756,21 +2773,7 @@
     const REF = 'img/reference/kingfisher-scene.jpg';
     const pair = function (k, list) {
       const orig = '<figure><a href="' + REF + '" target="_blank" rel="noopener"><img src="' + REF + '" alt="" loading="lazy"></a><figcaption>' + esc(t('view.orig')) + '</figcaption></figure>';
-      // several print photos of one set (one per lamp) share the place: buttons switch between them
-      const opts = list.map(function (p) { return { file: p.file, k: resKelvin(p.file) }; }).sort(function (x, y) { return (x.k || 1e9) - (y.k || 1e9) || (x.file < y.file ? -1 : 1); });
-      let nr = 0, cur = opts[0];
-      opts.forEach(function (o) {
-        o.label = o.k ? o.k + ' K' : t('res.shot', { n: ++nr });
-        if (o.k && (!cur.k || Math.abs(o.k - (resLamp || 4000)) < Math.abs(cur.k - (resLamp || 4000)))) cur = o;
-      });
-      let print = '<figure><div class="refnone">' + esc(t('res.ref.none')) + '</div><figcaption>' + esc(t('res.print')) + '</figcaption></figure>';
-      if (cur) {
-        const u = esc(url(k, cur.file));
-        const lamps = opts.length > 1 ? '<div class="lamps" role="group" aria-label="' + esc(t('res.lamp')) + '"><span>' + esc(t('res.lamp')) + '</span>' + opts.map(function (o) {
-          return '<button type="button" data-file="' + esc(url(k, o.file)) + '" data-k="' + o.k + '" aria-pressed="' + (o === cur) + '">' + esc(o.label) + '</button>';
-        }).join('') + '</div>' : '';
-        print = '<figure><a href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" alt="' + esc(t('res.print')) + '" loading="lazy"></a><figcaption>' + esc(t('res.print')) + '</figcaption>' + lamps + '</figure>';
-      }
+      const cur = list.length, print = printFig(k, list) || '<figure><div class="refnone">' + esc(t('res.ref.none')) + '</div><figcaption>' + esc(t('res.print')) + '</figcaption></figure>';
       return '<h3>' + esc(t('res.ref')) + '</h3><div class="refpair">' + orig + print + '</div>' + (cur ? '<p class="resnone refnote">' + esc(t('res.ref.note')) + '</p>' : '');
     };
     $('results').innerHTML = kits.map(function (k) {
