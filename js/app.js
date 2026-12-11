@@ -2836,7 +2836,16 @@
       fig.querySelectorAll('.lamps button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === btn)); });
     };
     pick(b);
-    if (+b.dataset.k) { resLamp = +b.dataset.k; $('results').querySelectorAll('.lamps button').forEach(function (x) { if (x !== b && x.dataset.k === b.dataset.k) pick(x); }); }
+    // the same lamp for every set: each other set switches to its photo nearest to that color temperature
+    if (+b.dataset.k) {
+      resLamp = +b.dataset.k;
+      $('results').querySelectorAll('.lamps').forEach(function (grp) {
+        if (grp.contains(b)) return;
+        let best = null;
+        grp.querySelectorAll('button').forEach(function (x) { if (+x.dataset.k && (!best || Math.abs(+x.dataset.k - resLamp) < Math.abs(+best.dataset.k - resLamp))) best = x; });
+        if (best) pick(best);
+      });
+    }
   });
   $('resNav').addEventListener('click', function (ev) {
     const b = ev.target.closest('button[data-kit]'), el = b && document.getElementById('res_' + b.dataset.kit);
