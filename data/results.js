@@ -3,9 +3,9 @@
   'use strict';
   const CL = (root.CL = root.CL || {});
   CL.RESULTS = {
-    'esun-pla-plus-cmyk': ["calibration-card-2026-12-10.jpg","reference-2900k.jpg","reference-4100k.jpg","reference-7100k.jpg"],
+    'esun-pla-plus-cmyk': ["calibration-card-2026-12-10.jpg","plate-macaws-lake-family-pets-2900k.jpg","plate-macaws-lake-family-pets-4100k.jpg","plate-macaws-lake-family-pets-7100k.jpg","reference-2900k.jpg","reference-4100k.jpg","reference-7100k.jpg"],
     'sunlu-pla-plus-cmyk': [],
-    'snapmaker-snapspeed-pla-cmyk': ["calibration-card-2026-12-10.jpg","calibration-lamp-2900k.jpg","calibration-lamp-4100k.jpg","calibration-lamp-7900k.jpg","reference-2900k.jpg","reference-4100k.jpg","reference-7900k.jpg"],
+    'snapmaker-snapspeed-pla-cmyk': ["calibration-card-2026-12-10.jpg","reference-2900k.jpg","reference-4100k.jpg","reference-7900k.jpg"],
     'bavaria-pla-cmyk-lithophane': ["calibration-card-2026-12-10.jpg","plate-macaws-lake-family-pets.jpg","reference-2900k.jpg","reference-4100k.jpg","reference-7100k.jpg"],
     'bambu-pla-basic-cmyk': [],
     'bambu-pla-palette': [],
