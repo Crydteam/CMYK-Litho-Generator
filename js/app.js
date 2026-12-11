@@ -2805,10 +2805,10 @@
    * [list, number of the statement, weight]. The helper only ever quotes these statements; it has no texts of its own.
    */
   CL.RES_FIT = {
-    'esun-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], fast: ['good', 2, 2], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1] },
-    'snapmaker-snapspeed-pla-cmyk': { contrast: ['good', 0, 2], fast: ['good', 1, 2], color: ['good', 2, 1], face: ['bad', 0, 1], fur: ['bad', 1, 1], lamp: ['bad', 2, 2], soft: ['bad', 3, 1] },
+    'esun-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], fast: ['good', 2, 2], contrast: ['good', 3, 1], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1], warm: ['bad', 3, 1] },
+    'snapmaker-snapspeed-pla-cmyk': { warm: ['good', 0, 2], fast: ['good', 1, 2], color: ['good', 2, 1], face: ['bad', 0, 1], fur: ['bad', 1, 1], lamp: ['bad', 2, 2], soft: ['bad', 3, 1], contrast: ['bad', 4, 1] },
     'sunlu-pla-plus-cmyk': { warm: ['good', 0, 1], fast: ['good', 1, 2], green: ['bad', 0, 2], face: ['bad', 1, 1], lamp: ['bad', 2, 2] },
-    'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], fur: ['good', 1, 2], warm: ['good', 2, 2], lamp: ['good', 3, 1], fast: ['bad', 0, 2], contrast: ['bad', 1, 1], gray: ['bad', 2, 1] },
+    'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], warm: ['good', 1, 2], lamp: ['good', 2, 1], fast: ['bad', 0, 2], contrast: ['bad', 1, 1], gray: ['bad', 2, 1], fur: ['bad', 3, 1] },
     'extrudr-pla-litho': { face: ['good', 0, 2], soft: ['good', 1, 2], gray: ['good', 2, 2], lamp: ['good', 3, 1], fur: ['bad', 0, 1], warm: ['bad', 1, 1], contrast: ['bad', 2, 1], fast: ['bad', 3, 1] },
     'bambu-pla-basic-cmyk': { face: ['good', 0, 2], soft: ['good', 1, 1], fast: ['bad', 0, 2], color: ['bad', 1, 1] }
   };
