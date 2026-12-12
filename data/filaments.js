@@ -145,10 +145,10 @@
 
     // Bambu Lab PLA Basic, the four filaments of the CMYK lithophane set. TD values provided by the project owner.
     // The colors are the hex codes from Bambu Lab's description of the set.
-    { id: 'bambu-pla-basic-jade-white', brand: 'Bambu Lab', name: 'PLA Basic Jade White', role: 'white', hex: '#ffffff', td: 6.1, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
-    { id: 'bambu-pla-basic-cyan', brand: 'Bambu Lab', name: 'PLA Basic Cyan', role: 'cyan', hex: '#0086d6', td: 1.4, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
-    { id: 'bambu-pla-basic-magenta', brand: 'Bambu Lab', name: 'PLA Basic Magenta', role: 'magenta', hex: '#ec008c', td: 2.9, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
-    { id: 'bambu-pla-basic-yellow', brand: 'Bambu Lab', name: 'PLA Basic Yellow', role: 'yellow', hex: '#f4ee2a', td: 5.4, note: 'PLA', kit: 'bambu-pla-basic-cmyk' },
+    { id: 'bambu-pla-basic-jade-white', brand: 'Bambu Lab', name: 'PLA Basic Jade White', role: 'white', hex: '#ffffff', td: 6.1, abs: [0.39, 0.42, 0.71], note: 'PLA; abs from a color card, 0.1 mm layers, raw photo on a screen', kit: 'bambu-pla-basic-cmyk' },
+    { id: 'bambu-pla-basic-cyan', brand: 'Bambu Lab', name: 'PLA Basic Cyan', role: 'cyan', hex: '#0086d6', td: 1.4, abs: [20.59, 7.3, 2.18], note: 'PLA; abs from a color card, 0.1 mm layers, raw photo on a screen', kit: 'bambu-pla-basic-cmyk' },
+    { id: 'bambu-pla-basic-magenta', brand: 'Bambu Lab', name: 'PLA Basic Magenta', role: 'magenta', hex: '#ec008c', td: 2.9, abs: [1.95, 16.92, 5.47], note: 'PLA; abs from a color card, 0.1 mm layers, raw photo on a screen', kit: 'bambu-pla-basic-cmyk' },
+    { id: 'bambu-pla-basic-yellow', brand: 'Bambu Lab', name: 'PLA Basic Yellow', role: 'yellow', hex: '#f4ee2a', td: 5.4, abs: [0.61, 0.32, 29.48], note: 'PLA; abs from a color card, 0.1 mm layers, raw photo on a screen', kit: 'bambu-pla-basic-cmyk' },
 
     // Bambu Lab PLA Palette (CMYKW), product codes 18100 to 18600. Colors from a filament database listing,
     // TD values provided by the project owner. The key (black) is translucent in this set.

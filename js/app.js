@@ -2794,7 +2794,7 @@
         return has(key) ? '<div class="resuse ' + cls + '"><h3>' + esc(t(head)) + '</h3><ul>' + t(key).split('|').map(function (x) { return '<li>' + esc(x.trim()) + '</li>'; }).join('') + '</ul></div>' : '';
       };
       const use = list('res.good.' + k, 'good', 'res.good') + list('res.bad.' + k, 'bad', 'res.bad');
-      return '<article id="res_' + esc(k) + '"><header><h2>' + esc(CL.FILAMENT_KITS[k]) + '</h2>' + '</header>' +
+      return '<article id="res_' + esc(k) + '"><header><h2>' + esc(CL.FILAMENT_KITS[k]) + '</h2>' + ((CL.FILAMENT_LINKS || {})[k] ? '<p class="resbuy"><a href="' + esc(CL.FILAMENT_LINKS[k]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</header>' +
         '<div class="rescols"><div>' + (use || '<p class="resnone">' + esc(t('res.nouse')) + '</p>') + '</div><div>' + table + '</div></div>' +
         pair(k, s.ref) + block(k, t('res.photos'), s.photos, false, function (p) { return t('plate.img.' + p.id); }) + plates(k, s.plate) +
           block(k, t('res.cal'), s.cal, true, plain) + block(k, t('res.more'), s.more, false, plain) + '</article>';
@@ -2811,7 +2811,7 @@
     'sunlu-pla-plus-cmyk': { warm: ['good', 0, 1], fast: ['good', 1, 2], green: ['bad', 0, 2], face: ['bad', 1, 1], lamp: ['bad', 2, 2] },
     'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], warm: ['good', 1, 2], lamp: ['good', 2, 1], fast: ['bad', 0, 2], contrast: ['bad', 1, 1], gray: ['bad', 2, 1], fur: ['bad', 3, 1] },
     'extrudr-pla-litho': { face: ['good', 0, 2], soft: ['good', 1, 2], gray: ['good', 2, 2], lamp: ['good', 3, 1], fur: ['bad', 0, 1], warm: ['bad', 1, 1], contrast: ['bad', 2, 1], fast: ['bad', 3, 1] },
-    'bambu-pla-basic-cmyk': { color: ['good', 0, 2], face: ['bad', 0, 2], soft: ['bad', 1, 1] }
+    'bambu-pla-basic-cmyk': { color: ['good', 0, 2], face: ['bad', 0, 2], soft: ['bad', 1, 1], gray: ['bad', 2, 1] }
   };
   /** The sets that fit a kind of picture and a wish, best first: [{ kit, score, lines: [{ good, text }] }]. The picture counts double. */
   function resFit(what, wish) {

@@ -252,7 +252,11 @@ S.results = async function () {
   ok(kits.length >= 5 && kits.every(function (k) { return html.indexOf('<article id="res_' + k + '">') >= 0 && html.indexOf('<h2>' + e.CL.FILAMENT_KITS[k].replace(/&/g, '&amp;') + '</h2>') >= 0; }),
     'Filament sets tab: one section per set of the filament list (' + kits.length + ')');
   ok(kits.every(function (k) { return e.$('resNav').innerHTML.indexOf('data-kit="' + k + '"') >= 0; }), 'Filament sets tab: a jump button per set');
-  const srcs = (html.match(/(?:src|href)="[^"]+"/g) || []).map(function (x) { return x.replace(/^(src|href)="/, '').replace(/"$/, ''); });
+  const shops = Object.keys(e.CL.FILAMENT_LINKS || {}).map(function (k) { return e.CL.FILAMENT_LINKS[k]; });
+  const allSrcs = (html.match(/(?:src|href)="[^"]+"/g) || []).map(function (x) { return x.replace(/^(src|href)="/, '').replace(/"$/, '').replace(/&amp;/g, '&'); });
+  const srcs = allSrcs.filter(function (u) { return shops.indexOf(u) < 0; });
+  ok(Object.keys(e.CL.FILAMENT_LINKS || {}).every(function (k) { const at = html.indexOf('<article id="res_' + k + '">'), end = html.indexOf('</header>', at), head = html.slice(at, end); return at >= 0 && head.indexOf('<p class="resbuy"><a href="' + e.CL.FILAMENT_LINKS[k].replace(/&/g, '&amp;') + '" target="_blank" rel="sponsored noopener">') >= 0 && head.indexOf(e.CL.t('kit.ad')) >= 0; }) && html.split('class="resbuy"').length - 1 === shops.length,
+    'Filament sets tab: a set with a shop link shows it in its section, marked as an affiliate link; the others show none (' + shops.length + ')');
   const missing = srcs.filter(function (u) { return !fs.existsSync(path.join(repo, decodeURIComponent(u))); });
   ok(srcs.length > 0 && srcs.every(function (u) { return /^img\/(results|reference|test)\//.test(u); }) && missing.length === 0, 'Filament sets tab: every picture and link is a file of this folder that exists (' + srcs.length + ' addresses' + (missing.length ? ', missing: ' + missing.join(', ') : '') + ')');
   ok(Object.keys(lib).every(function (k) { return lib[k].every(function (f) { return html.indexOf('img/results/' + encodeURIComponent(k) + '/' + encodeURIComponent(f)) >= 0; }); }), 'Filament sets tab: every photo listed in data/results.js is shown');
