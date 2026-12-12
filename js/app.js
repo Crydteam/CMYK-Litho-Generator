@@ -511,7 +511,7 @@
     range = Math.round(Math.min(3, Math.max(1.4, range)) / h) * h;
     if (v.auto_range > 0) range = v.auto_range;
     return {
-      mirror: false, ev: 0, contrast: 1, sat: 1, frame: 2, res: 0.2, cell: Math.round(v.nozzle * 10) / 10,
+      mirror: false, ev: 0, contrast: 1, sat: 1, res: 0.2, cell: Math.round(v.nozzle * 10) / 10,
       // tmax from the tmin that geometry() rounds to (0.24 mm at 0.08 and 0.12 mm layers), so the range survives the round trip
       layer: h, first: 0.2, baseLayers: 1, zone: zone, tmin: 0.2, tmax: Math.round((Math.max(1, Math.round(0.2 / h)) * h + range) * 1000) / 1000, fine: false, cover: 0.6,
     };

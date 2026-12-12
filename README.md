@@ -130,7 +130,7 @@ Only a test print shows how thick the layer has to be for your filament.
 ## Pro mode
 
 The switch at the top of the side panel shows every setting: brightness, contrast and saturation
-of the image, frame, layer heights, relief and the export as separate STL files.
+of the image, layer heights, relief and the export as separate STL files.
 
 - **Filament slots on the printer** (under “Filaments”) tells the tool how many filaments your
   printer can load. If the ticked filaments need more, it warns you. Left at “not set”, nothing

@@ -78,8 +78,8 @@ S.mode = async function () {
   ok(e.document.body.classList.contains('pro') && stored(e).pro === true, 'Pro mode: the switch shows the detail settings and is stored');
   set(e, 'tmax', 2.4); set(e, 'zone', 7); set(e, 'cell', 0.6); set(e, 'mirror', true); set(e, 'frame', 3); await e.sleep(250);
   set(e, 'pro', false); await e.sleep(250);
-  ok(!e.document.body.classList.contains('pro') && Number(e.val('tmax')) !== 2.4 && Number(e.val('zone')) === 5 && Number(e.val('cell')) === 0.4 && !e.val('mirror') && Number(e.val('frame')) === 2,
-    'Pro -> Beginner: the fields show the automatic values');
+  ok(!e.document.body.classList.contains('pro') && Number(e.val('tmax')) !== 2.4 && Number(e.val('zone')) === 5 && Number(e.val('cell')) === 0.4 && !e.val('mirror') && Number(e.val('frame')) === 3,
+    'Pro -> Beginner: the fields show the automatic values; the frame is a beginner setting and stays');
   set(e, 'pro', true); await e.sleep(250);
   ok(Number(e.val('tmax')) === 2.4 && Number(e.val('zone')) === 7 && Number(e.val('cell')) === 0.6 && e.val('mirror') === true && Number(e.val('frame')) === 3,
     'Pro -> Beginner -> Pro: the values set in pro mode are back');
