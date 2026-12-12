@@ -2535,6 +2535,7 @@
    */
   function toolVersion() { const m = /[?&]v=([\w.-]{1,40})(?:&|$)/.exec(stampQuery()); return m ? m[1] : ''; }
   CL.VERSION = toolVersion();
+  if ($('ver') && CL.VERSION) $('ver').textContent = 'v' + CL.VERSION;
   function plateImages() {
     if (CL.TEST_IMAGES) return Promise.resolve(CL.TEST_IMAGES);
     return new Promise(function (ok, fail) {
