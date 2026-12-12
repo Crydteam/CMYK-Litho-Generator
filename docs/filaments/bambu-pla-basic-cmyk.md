@@ -28,19 +28,19 @@ magenta 5.48, yellow 6.0). The calculation uses the measured light transmission,
 ### All three colors are strong
 
 One layer of cyan lets 13 % of the red through, one layer of magenta 18 % of the green, one layer of
-yellow 5 % of the blue. A few color layers are enough.
+yellow 5 % of the blue. One layer is a big color step, so the picture is built from few, clearly
+separate tones.
 
-Calculated on two photos (0.1 mm layers, relief range 2.4 mm):
+### How the tool fits this set (since 2026-12-12)
 
-| Color layers | Family photo: color error | Reference scene: color error | Reference scene: neutral tones that come out colored |
-| --- | --- | --- | --- |
-| 2 | 0.070 | 0.085 | 21 % |
-| 3 | 0.071 | 0.060 | 3 % |
-| 4 | 0.071 | 0.060 | 3 % |
-| 5 | 0.078 | 0.072 | 3 % |
+- A tone keeps its hue instead of falling back to the neutral stack: a light blue shirt gets one layer
+  of cyan, a pink one of magenta. With the general rules these tones came out olive gray.
+- The automatic fit chooses at least 5 color layers and at most 1.6 mm of relief. Darkness then comes
+  from the color stacks: a black is several layers of all three colors. With 3 layers and a thick
+  relief dark areas came out gray.
 
-Use 3 color layers for a colorful picture. With 2 layers the dark, neutral parts of the reference
-scene come out colored.
+Both follow what the files of Bambu Lab's own lithophane tool do (7 color layers, 1.5 mm of relief,
+black as 4 cyan, 2 magenta and 1 yellow layer). Calculated on the five test photos, not printed.
 
 ### The white is clear and lets less blue through
 
@@ -50,11 +50,9 @@ turns yellowish.
 ### Skin tones
 
 The stack of one magenta and one yellow layer lets 77 % of the red, 17 % of the green and 3 % of the
-blue through: that is a red, not a skin tone. Light skin therefore stays close to the white. On the
-family photo 81 % of the area is bare white with 3 color layers.
+blue through: that is an orange red, not a skin tone. Faces come out orange with white highlights.
 
 ### Open
 
-- In the calculation a plain light wall broke into patches of bare white and a light gray stack
-  (1 / 1 / 1). Whether that shows in a print is open.
+- The fit described above is calculated on the test photos. The printed reference photo was made before it.
 - The reference photo is printed; the test plate with the four pictures is not.

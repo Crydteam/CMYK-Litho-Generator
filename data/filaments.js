@@ -75,6 +75,26 @@
       // as 'default' (only acts with gray or black ticked; calculated, not printed)
       keyL: 0.5,
     }),
+    'bambu-pla-basic-cmyk': Object.freeze({
+      follow: true, followBlur: 0, followL: 0.25, followKnee: 0.7, followFix: Infinity, followHue: true,
+      // chromaKeep 30 instead of 2 and the skin rule off (overC 0), set 2026-12-12, calculated on the five
+      // test photos, not printed: the colors of this set are so strong that with the values of 'default'
+      // nearly every light or muted tone fell back to the neutral stack, and clothes, fur and faces came out
+      // olive gray. Now a tone keeps its hue: a light blue shirt gets one layer of cyan, skin one of magenta
+      // and yellow. The picture is more colorful and coarser in its steps, faces come out orange with white
+      // highlights. The files of the maker's own lithophane tool choose their stacks the same way.
+      followGray: true, grayTo: 0.06, grayC: 3, grayG: 0.15, followReach: true, reachC: 0.08, chromaKeep: 30,
+      screen: true, screenDL: 0.08, screenGain: 0.5, islandArea: 1, hair: true, hairDL: 0.2,
+      soft: 3, calm: true, calmMm: 0.15, calmN: 3, rise: 0.6, narrow: true,
+      overC: 0, overK: 1, over0: 0, overL: 0.35,
+      narrowX: 1.5,
+      keyL: 0.5,
+      // Layers the automatic fit may choose for this set (read in js/app.js, not by the solver): at least 5
+      // color layers and at most 1.6 mm of relief. Darkness then comes from the color stacks, a black is
+      // several layers of all three colors, as in the files of the maker's own lithophane tool (which uses 7
+      // layers and 1.5 mm). With 3 layers and a thick relief dark areas came out gray.
+      optZoneMin: 5, optRangeMax: 1.6,
+    }),
   };
   /** Tuning of a set as a fresh object; an unknown or empty set gets 'default'. */
   CL.tuningFor = function (kit) { return Object.assign({}, CL.SOLVER_TUNING[kit] || CL.SOLVER_TUNING['default']); };

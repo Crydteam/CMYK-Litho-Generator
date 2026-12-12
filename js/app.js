@@ -508,7 +508,8 @@
     // Relief only as thick as needed: what the color zone already darkens, the relief does not have to do.
     // At least 1.4 mm of headroom: every layer is one brightness step, below that the image gets steppy.
     let range = CL.carrierDepth(a, 1 / (target * CL.neutralMin(P)));
-    range = Math.round(Math.min(3, Math.max(1.4, range)) / h) * h;
+    const tun = CL.tuningFor(kitSel.value), rMax = tun.optRangeMax >= RANGE_MIN ? Math.min(3, tun.optRangeMax) : 3;
+    range = Math.round(Math.min(rMax, Math.max(Math.min(1.4, rMax), range)) / h) * h;
     if (v.auto_range > 0) range = v.auto_range;
     return {
       mirror: false, ev: 0, contrast: 1, sat: 1, res: 0.2, cell: Math.round(v.nozzle * 10) / 10,
@@ -2180,8 +2181,10 @@
       // The key filament check uses the coarse one: every second layer count, relief in 0.4 mm steps.
       const makeGrid = function (quick) {
         const zones = [], ranges = [], grid = [];
-        for (let z = base.fine ? 4 : 2; z <= (base.fine ? ZONE_MAX_FINE : ZONE_MAX); z += (base.fine ? 2 : 1) * (quick ? 2 : 1)) zones.push(z);
-        for (let r = RANGE_MIN; r <= 3.0001; r += quick ? 0.4 : 0.2) { const q = Math.round(Math.round(r / gC.h) * gC.h * 1000) / 1000; if (q > 0 && ranges.indexOf(q) < 0) ranges.push(q); }
+        // a set may narrow the grid (optZoneMin, optRangeMax in CL.SOLVER_TUNING)
+        const zMin = Math.max(base.fine ? 4 : 2, tun.optZoneMin > 0 ? tun.optZoneMin : 0), rMax = tun.optRangeMax >= RANGE_MIN ? Math.min(3, tun.optRangeMax) : 3;
+        for (let z = zMin; z <= (base.fine ? ZONE_MAX_FINE : ZONE_MAX); z += (base.fine ? 2 : 1) * (quick ? 2 : 1)) zones.push(z);
+        for (let r = RANGE_MIN; r <= rMax + 0.0001; r += quick ? 0.4 : 0.2) { const q = Math.round(Math.round(r / gC.h) * gC.h * 1000) / 1000; if (q > 0 && ranges.indexOf(q) < 0) ranges.push(q); }
         // Relief outside, layer count inside: without workers, fast and slow variants alternate this way
         for (const r of ranges) for (const z of zones) grid.push([z, r]);
         return grid;
