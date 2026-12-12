@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Measured with the color card on 2026-12-12, not validated by a print of this tool |
+| Status | Measured with the color card on 2026-12-12; the reference photo is printed, photos under three lamps in the "Which filament?" tab |
 | Set id | `bambu-pla-basic-cmyk` in `data/filaments.js` |
 | Solver tuning | `default` |
 
@@ -57,4 +57,4 @@ family photo 81 % of the area is bare white with 3 color layers.
 
 - In the calculation a plain light wall broke into patches of bare white and a light gray stack
   (1 / 1 / 1). Whether that shows in a print is open.
-- No print made with this tool has confirmed the set.
+- The reference photo is printed; the test plate with the four pictures is not.
