@@ -8,7 +8,7 @@ the set uses and whether a print has confirmed it.
 | eSUN PLA+ CMYK | Validated by a test print on 2026-12-05; tuned further since, not printed again | Landscapes and saturated colors; strong greens | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
 | Snapmaker SnapSpeed PLA CMYK | Measured with the color card, not printed | Sunsets and colorful pictures; dense white, so a bright lamp | [snapmaker-snapspeed-pla-cmyk.md](snapmaker-snapspeed-pla-cmyk.md) |
 | SUNLU PLA+ CMYK Lithophane | Measured with the color card, not printed | Pictures with blue, red and warm tones; weak in green and turquoise, faces come out sallow; thin prints, bright lamp | [sunlu-pla-plus-cmyk.md](sunlu-pla-plus-cmyk.md) |
-| Bambu Lab PLA Basic CMYK | TD values only, calculated, not printed | Portraits: the weak colors give skin tones; needs at least 5 color layers | [bambu-pla-basic-cmyk.md](bambu-pla-basic-cmyk.md) |
+| Bambu Lab PLA Basic CMYK | TD values only, calculated, not printed | Colorful pictures: strong cyan and magenta; light skin comes out pale | [bambu-pla-basic-cmyk.md](bambu-pla-basic-cmyk.md) |
 | Bavaria Filaments PLA CMYK Lithophane | Measured with the full calibration card, not printed | Colorful pictures and sunsets; mild colors, so at least 3 color layers (better 4); very clear white, so thick relief and little contrast | [bavaria-pla-cmyk-lithophane.md](bavaria-pla-cmyk-lithophane.md) |
 | Extrudr PLA Litho | Measured with the old color card (10 fields), whole percent only | No recommendation yet | none yet |
 | Bambu Lab PLA Palette | TD values only, not measured | No recommendation yet | none yet |

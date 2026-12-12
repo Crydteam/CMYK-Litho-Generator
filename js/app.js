@@ -2811,7 +2811,7 @@
     'sunlu-pla-plus-cmyk': { warm: ['good', 0, 1], fast: ['good', 1, 2], green: ['bad', 0, 2], face: ['bad', 1, 1], lamp: ['bad', 2, 2] },
     'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], warm: ['good', 1, 2], lamp: ['good', 2, 1], fast: ['bad', 0, 2], contrast: ['bad', 1, 1], gray: ['bad', 2, 1], fur: ['bad', 3, 1] },
     'extrudr-pla-litho': { face: ['good', 0, 2], soft: ['good', 1, 2], gray: ['good', 2, 2], lamp: ['good', 3, 1], fur: ['bad', 0, 1], warm: ['bad', 1, 1], contrast: ['bad', 2, 1], fast: ['bad', 3, 1] },
-    'bambu-pla-basic-cmyk': { face: ['good', 0, 2], soft: ['good', 1, 1], fast: ['bad', 0, 2], color: ['bad', 1, 1] }
+    'bambu-pla-basic-cmyk': { color: ['good', 0, 2], face: ['bad', 0, 2], soft: ['bad', 1, 1] }
   };
   /** The sets that fit a kind of picture and a wish, best first: [{ kit, score, lines: [{ good, text }] }]. The picture counts double. */
   function resFit(what, wish) {

@@ -13,36 +13,37 @@ and the color code, not a measurement.
 
 | Filament | TD | Light let through by the model (red / green / blue) |
 | --- | --- | --- |
-| Jade White | 5.0 | 40 / 40 / 40 % per mm |
-| Cyan | 8.0 | 67 / 88 / 98 % per 0.1 mm layer |
-| Magenta | 5.48 | 95 / 41 / 74 % per 0.1 mm layer |
-| Yellow | 6.0 | 94 / 92 / 37 % per 0.1 mm layer |
+| Jade White | 6.1 | 47 / 47 / 47 % per mm |
+| Cyan | 1.4 | 10 / 49 / 87 % per 0.1 mm layer |
+| Magenta | 2.9 | 90 / 19 / 56 % per 0.1 mm layer |
+| Yellow | 5.4 | 93 / 91 / 33 % per 0.1 mm layer |
+
+The TD values were replaced on 2026-12-12 (before: white 5.0, cyan 8.0, magenta 5.48, yellow 6.0).
+Everything below is calculated with the new values.
 
 ## What follows from this
 
-### The colors are weak, so the set needs more color layers
+### Cyan and magenta are strong
 
-One layer of this magenta still lets 41 % of the green through. One layer of cyan removes only a third of the red. Each layer is
-a small step, so the set gets its colors from many layers.
+One layer of this cyan lets 10 % of the red through, one layer of magenta 19 % of the green. A few
+color layers are enough.
 
-Calculated on one family photo (0.1 mm layers, relief range 1.2 and 1.6 mm):
+Calculated on two photos (0.1 mm layers, relief range 2.0 mm):
 
-| Color layers | Contrast | Color error | Pale skin missed |
+| Color layers | Family photo: color error | Reference scene: color error | Reference scene: neutral tones that come out colored |
 | --- | --- | --- | --- |
-| 2 | 1 : 3 to 4 | 0.061 to 0.085 | 2 to 3 % |
-| 3 to 4 | 1 : 3 to 4 | 0.061 to 0.085 | below 1 % |
-| 5 | 1 : 13 to 19 | 0.038 to 0.039 | below 1 % |
-| 7 | 1 : 14 to 20 | 0.038 to 0.039 | below 1 % |
+| 2 | 0.056 | 0.080 | 26 % |
+| 3 | 0.056 | 0.059 | 1 % |
+| 4 | 0.055 | 0.047 | 1 % |
+| 5 | 0.055 | 0.048 | 1 % |
 
-Use at least 5 color layers (the starting value of the tool). Below that the dark tones are missing
-and the picture stays flat. 7 layers gain nothing more on this photo and cost 6 more filament changes.
+Use 4 color layers for a colorful picture. With 2 layers the dark, neutral parts of the reference
+scene come out colored.
 
 ### Skin tones
 
-The stack of one magenta and one yellow layer is a light skin tone with this set, not a red. Faces
-therefore keep their color, which is why this set suits portraits. Bambu Lab's own generator uses the
-same stack for skin; a file made with it had 0.1 mm color layers, up to 7 of them, in the order cyan,
-magenta, yellow, in fixed 0.44 mm blocks.
+The stack of one magenta and one yellow layer lets 84 % of the red, 17 % of the green and 18 % of the
+blue through: that is a red, not a skin tone. Light skin therefore stays close to the white.
 
 ### Open
 
