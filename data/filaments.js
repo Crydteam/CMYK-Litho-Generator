@@ -77,16 +77,18 @@
     }),
     'bambu-pla-basic-cmyk': Object.freeze({
       follow: true, followBlur: 0, followL: 0.25, followKnee: 0.7, followFix: Infinity, followHue: true,
-      // chromaKeep 30 instead of 2 and the skin rule off (overC 0), set 2026-12-12, calculated on the five
-      // test photos, not printed: the colors of this set are so strong that with the values of 'default'
-      // nearly every light or muted tone fell back to the neutral stack, and clothes, fur and faces came out
-      // olive gray. Now a tone keeps its hue: a light blue shirt gets one layer of cyan, skin one of magenta
-      // and yellow. The picture is more colorful and coarser in its steps, faces come out orange with white
-      // highlights. The files of the maker's own lithophane tool choose their stacks the same way.
-      followGray: true, grayTo: 0.06, grayC: 3, grayG: 0.15, followReach: true, reachC: 0.08, chromaKeep: 30,
+      followGray: true, grayTo: 0.06, grayC: 3, grayG: 0.15, followReach: true, reachC: 0.08, chromaKeep: 2,
       screen: true, screenDL: 0.08, screenGain: 0.5, islandArea: 1, hair: true, hairDL: 0.2,
       soft: 3, calm: true, calmMm: 0.15, calmN: 3, rise: 0.6, narrow: true,
-      overC: 0, overK: 1, over0: 0, overL: 0.35,
+      overC: 20, overK: 1, over0: 0, overL: 0.35,
+      // Stack choice "hue first" (see nearestHue in js/solver.js), set 2026-12-13. The colors of this set are
+      // so strong that by the rules of 'default' nearly every light or muted tone fell back to white or the
+      // neutral stack: a light blue shirt, a pink sweater, fur and faces came out olive gray, although the
+      // color card shows that one layer of cyan is a usable blue. Now a tone with a color of its own gets the
+      // stack of its hue (shirt: one layer of cyan, sweater: one of magenta, skin: magenta and yellow), grays
+      // and blacks keep the rules above. Checked against the stacks in two files of the maker's own
+      // lithophane tool and a print of one of them; a print of this fit is still to come.
+      match: 'hue', hueFrom: 0.05,
       narrowX: 1.5,
       keyL: 0.5,
       // Layers the automatic fit may choose for this set (read in js/app.js, not by the solver): at least 5
@@ -98,6 +100,50 @@
   };
   /** Tuning of a set as a fresh object; an unknown or empty set gets 'default'. */
   CL.tuningFor = function (kit) { return Object.assign({}, CL.SOLVER_TUNING[kit] || CL.SOLVER_TUNING['default']); };
+
+  // Measured stacks of a set: what its printed stack card gave, read from photos on an LED panel. Per stack of
+  // cyan / magenta / yellow layers (index c + 4 m + 16 y) the light it lets through in R, G, B, relative to
+  // white of the same thickness, as sRGB (the camera's own colors turned with its matrix). Where a set has such a table, the colors of its stacks are looked up here and
+  // not calculated from the absorption values: these filaments do not darken evenly layer by layer under a
+  // lamp (one layer of yellow leaves 47 % of the blue, three layers still 33 %), and a table says that as it is.
+  // h: layer height of the card, max: most layers per color on it. Read 2026-12-13 from two photos (lamp at
+  // 2900 K and at 7100 K), each value the mean of the six layer orders on the card; readings below about 0.05
+  // are uncertain, stray light of the lamp lifts them.
+  CL.KIT_STACKS = {
+    'bambu-pla-basic-cmyk': { h: 0.1, max: 3, t: [
+      // yellow 0
+      [1, 1, 1], [0.067, 0.376, 0.923], [0.003, 0.182, 0.803], [0.003, 0.097, 0.708],
+      [0.938, 0.201, 0.41], [0.167, 0.08, 0.375], [0.034, 0.034, 0.332], [0.004, 0.016, 0.31],
+      [0.829, 0.072, 0.238], [0.166, 0.028, 0.212], [0.051, 0.011, 0.193], [0.015, 0.005, 0.185],
+      [0.756, 0.028, 0.153], [0.171, 0.014, 0.143], [0.062, 0.007, 0.129], [0.029, 0.006, 0.121],
+      // yellow 1
+      [1, 1, 0.258], [0.161, 0.485, 0.272], [0.023, 0.278, 0.235], [0.004, 0.185, 0.205],
+      [0.972, 0.261, 0.087], [0.192, 0.128, 0.094], [0.068, 0.082, 0.089], [0.035, 0.064, 0.086],
+      [0.832, 0.107, 0.05], [0.182, 0.06, 0.055], [0.07, 0.043, 0.054], [0.04, 0.037, 0.057],
+      [0.755, 0.057, 0.039], [0.175, 0.038, 0.041], [0.073, 0.03, 0.042], [0.044, 0.029, 0.048],
+      // yellow 2
+      [1, 1, 0.137], [0.172, 0.471, 0.175], [0.033, 0.269, 0.157], [0.004, 0.18, 0.141],
+      [0.968, 0.26, 0.045], [0.198, 0.13, 0.059], [0.07, 0.079, 0.057], [0.033, 0.057, 0.057],
+      [0.817, 0.107, 0.029], [0.178, 0.059, 0.033], [0.067, 0.038, 0.036], [0.036, 0.031, 0.035],
+      [0.692, 0.056, 0.026], [0.16, 0.036, 0.03], [0.065, 0.028, 0.03], [0.037, 0.025, 0.03],
+      // yellow 3
+      [1, 1, 0.084], [0.181, 0.456, 0.14], [0.042, 0.264, 0.128], [0.01, 0.176, 0.119],
+      [0.959, 0.257, 0.028], [0.197, 0.13, 0.048], [0.074, 0.08, 0.05], [0.039, 0.063, 0.054],
+      [0.805, 0.108, 0.021], [0.173, 0.057, 0.031], [0.07, 0.04, 0.035], [0.041, 0.036, 0.039],
+      [0.675, 0.057, 0.023], [0.158, 0.037, 0.031], [0.068, 0.031, 0.032], [0.042, 0.031, 0.036],
+    ] },
+  };
+
+  // Start values per measured set: color layers and relief range (mm) beginner mode sets when a picture is
+  // loaded, without trying out variants. The picture shows at once; "Optimize" still fits them to the picture.
+  // Taken 2026-12-13 from what the automatic fit chose for the reference photo with each set (cold white lamp).
+  CL.KIT_START = {
+    'esun-pla-plus-cmyk': { zone: 4, range: 1.8 },
+    'sunlu-pla-plus-cmyk': { zone: 3, range: 2.6 },
+    'snapmaker-snapspeed-pla-cmyk': { zone: 3, range: 2 },
+    'bavaria-pla-cmyk-lithophane': { zone: 5, range: 1.8 },
+    'bambu-pla-basic-cmyk': { zone: 5, range: 1.6 },
+  };
 
   // Shop links per set (affiliate links of the project owner). The tool shows the link of the selected
   // set below the set list and marks it as an affiliate link.

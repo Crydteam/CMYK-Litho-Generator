@@ -178,6 +178,24 @@
   };
 
   /** All allowed layer combinations and their color relative to the pure carrier stack. */
+  /**
+   * Light that a stack of c, m, y layers of the three colors lets through, from a set's measured table T
+   * (CL.KIT_STACKS), relative to white of the same thickness; h: layer height in mm. More layers of a color
+   * than the card had: each further layer darkens like the last measured one. Another layer height than the
+   * card's counts as that much more or less of the same material.
+   */
+  CL.stackLook = function (T, c, m, y, h) {
+    const N = T.max + 1, t = T.t[Math.min(c, T.max) + N * (Math.min(m, T.max) + N * Math.min(y, T.max))], out = [t[0], t[1], t[2]];
+    [[c, 1], [m, N], [y, N * N]].forEach(function (a) {
+      const extra = a[0] - T.max;
+      if (extra <= 0) return;
+      const hi = T.t[T.max * a[1]], lo = T.t[(T.max - 1) * a[1]];
+      for (let ch = 0; ch < 3; ch++) out[ch] *= Math.pow(Math.min(1, hi[ch] / lo[ch]), extra);
+    });
+    const e = h > 0 ? h / T.h : 1;
+    return Math.abs(e - 1) < 1e-9 ? out : out.map(function (x) { return Math.pow(x, e); });
+  };
+
   function candidates(p) {
     const aW = CL.absorbOf(p.carrier, p.tau, p.k);
     const nb = p.bands.length;
@@ -197,6 +215,8 @@
     const cand = new Float32Array(nc * 3), candY = new Float32Array(nc);
     // candKey: darkening by the key filaments alone, as log(brightness without them / brightness with them)
     const candKey = new Float32Array(nc), isKey = p.bands.map(function (b) { return !!b.key; });
+    // a set with measured stacks (p.carrier.stacks): the three colors of a candidate get the color the table gives
+    const T = p.carrier && p.carrier.stacks && nb >= 3 && !isKey[0] && !isKey[1] && !isKey[2] ? p.carrier.stacks : null;
     let neutralMin = 1; // darkest approximately neutral combination
     // darkY: the stack that a black is printed with when the relief follows the image (p.follow): the least
     // colorful one among those that leave at most a quarter of the light (colorfulness relative to lightness)
@@ -209,6 +229,11 @@
         const n = digits[k * nb + b];
         s0 += n * (aF[b][0] - aW[0]); s1 += n * (aF[b][1] - aW[1]); s2 += n * (aF[b][2] - aW[2]);
         if (isKey[b]) { if (n) keyed = true; } else { c0 += n * (aF[b][0] - aW[0]); c1 += n * (aF[b][1] - aW[1]); c2 += n * (aF[b][2] - aW[2]); }
+      }
+      if (T) {
+        const t = CL.stackLook(T, digits[k * nb], digits[k * nb + 1], digits[k * nb + 2], p.h);
+        const x0 = -Math.log(t[0]) / p.h, x1 = -Math.log(t[1]) / p.h, x2 = -Math.log(t[2]) / p.h;
+        s0 += x0 - c0; s1 += x1 - c1; s2 += x2 - c2; c0 = x0; c1 = x1; c2 = x2;
       }
       const r = Math.exp(-p.h * s0), g = Math.exp(-p.h * s1), bl = Math.exp(-p.h * s2);
       cand[k * 3] = r; cand[k * 3 + 1] = g; cand[k * 3 + 2] = bl;
@@ -308,6 +333,8 @@
     const mB = Math.max(1, p.m | 0);
     const bx = Math.ceil(w / mB), by = Math.ceil(H / mB);
     const tgt = new Float32Array(bx * by * 3), cnt = new Uint32Array(bx * by);
+    const rawT = p.match === 'hue' ? new Float32Array(bx * by * 3) : null; // targets without the carrier's tint, see nearestHue
+    let hueCell = -1;
     const pixY = new Float32Array(w * H), tone3 = [0, 0, 0];
     // p.adapt: false = always aim at the image colors as they are; p.grayMix: true = cancel the carrier's
     // cast in grays with color layers where the model says that works (see carrierTone)
@@ -321,6 +348,7 @@
       for (let i = 0; i < w; i++) {
         const q = (j * w + i) * 3, b = bj * bx + ((i / mB) | 0);
         CL.tone(K, data[q], data[q + 1], data[q + 2], tone3, 0);
+        if (rawT) { rawT[b * 3] += tone3[0]; rawT[b * 3 + 1] += tone3[1]; rawT[b * 3 + 2] += tone3[2]; }
         if (adapt) adapt(tone3, 0);
         const r = tone3[0], g = tone3[1], bl = tone3[2];
         tgt[b * 3] += r; tgt[b * 3 + 1] += g; tgt[b * 3 + 2] += bl; cnt[b]++;
@@ -340,6 +368,7 @@
     for (let b = 0; b < bx * by; b++) {
       const inv = 1 / Math.max(1, cnt[b]);
       tgt[b * 3] *= inv; tgt[b * 3 + 1] *= inv; tgt[b * 3 + 2] *= inv;
+      if (rawT) { rawT[b * 3] *= inv; rawT[b * 3 + 1] *= inv; rawT[b * 3 + 2] *= inv; }
     }
 
     if (follow && p.followBlur !== 0 && bx > 2 && by > 2) {
@@ -359,6 +388,7 @@
      * relief only follows the smoothed brightness of the color zone and cannot follow single cells.
      */
     const nearest = function (tr, tg, tb, eFix) {
+      if (HUE_MATCH && eFix !== undefined && follow && hueCell >= 0) { const k = nearestHue(Math.max(1e-4, rawT[hueCell * 3]), Math.max(1e-4, rawT[hueCell * 3 + 1]), Math.max(1e-4, rawT[hueCell * 3 + 2]), eFix); if (k >= 0) return k; }
       const Yt = LR * tr + LG * tg + LB * tb;
       let l = cb(0.4122214708 * tr + 0.5363325363 * tg + 0.0514459929 * tb);
       let m = cb(0.2119034982 * tr + 0.6806995451 * tg + 0.1073969566 * tb);
@@ -491,6 +521,53 @@
     // darkens least with key filaments: the relief does the work, key layers only add what it cannot reach.
     // The weight is far below a visible color difference, so it only decides between equal matches.
     const KEYPREF = 0.002, candKey = C.candKey, hasKey = C.hasKey, KEY_L = hasKey && p.keyL > 0 ? p.keyL : 0;
+    /**
+     * Stack choice "hue first" (p.match: 'hue'), for sets whose single layer is already a strong color. Used in
+     * place of the rules above where the relief follows the image.
+     *
+     * With such a set nearly every tone of a picture lies between the bare carrier and one layer, and by the
+     * plain color distance "too colorful" costs as much as "no color": a light blue shirt came out gray,
+     * although one layer of cyan is a blue the eye accepts for it. Here
+     * - colors are judged against the carrier's own white at that relief: the image is aimed at as it is (no
+     *   p.adapt) and the carrier's tint is taken out of every stack, as the eye does with the white of a print,
+     *   so a yellowish carrier does not turn the hue of a pale pink toward orange;
+     * - the hue counts on its own (HUE_W): the stack must point the same way as the target;
+     * - what a stack is more colorful than the target counts only in part (HUE_SOFT), a lightness that is
+     *   off counts less for colors than for grays (HUE_L);
+     * - among equal matches the stack with fewer layers wins.
+     * Only for targets with a color of their own (from HUE_FROM on, fading in below it down to half of it): a
+     * gray or black keeps the rules above, which were tuned on prints. Dark colors (below HUE_DARK) get the full
+     * weight on lightness again: a dark brown needs a dense stack, not a light red one.
+     */
+    const HUE_MATCH = p.match === 'hue', HUE_W = p.hueW >= 0 ? p.hueW : 8, HUE_SOFT = p.hueSoft > 0 ? p.hueSoft : 0.3, HUE_L = p.hueL >= 0 ? p.hueL : 0.25, HUE_FROM = p.hueFrom > 0 ? p.hueFrom : 0.05, HUE_LAYER = p.hueLayer >= 0 ? p.hueLayer : 1e-3, HUE_DARK = p.hueDark > 0 ? p.hueDark : 0.6;
+    const candN = new Uint8Array(nc), hLab = [0, 0, 0];
+    for (let k = 0; k < nc; k++) { let n = 0; for (let b = 0; b < nb; b++) n += digits[k * nb + b]; candN[k] = n; }
+    const hueLab = function (r, g, bl) {
+      const l = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl), m = cb(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl), q = cb(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
+      hLab[0] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * q; hLab[1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * q; hLab[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * q;
+    };
+    const nearestHue = function (tr, tg, tb, eFix) {
+      let e = eFix; if (!(e > 0)) e = 0; else if (e > E) e = E;
+      const x0 = Math.exp(-aW[0] * e), x1 = Math.exp(-aW[1] * e), x2 = Math.exp(-aW[2] * e);
+      hueLab(x0, x1, x2); const nL = hLab[0] > 1e-6 ? hLab[0] : 1e-6, nA = hLab[1], nB = hLab[2];
+      hueLab(tr, tg, tb); const tL = hLab[0], tA = hLab[1], tB = hLab[2], tC = Math.sqrt(tA * tA + tB * tB);
+      if (tC < HUE_FROM / 2) return -1;
+      const col = Math.min(1, (tC - HUE_FROM / 2) / (HUE_FROM / 2)), soft = 1 - (1 - HUE_SOFT) * col, dark = Math.max(0, Math.min(1, (HUE_DARK - tL) / 0.2));
+      const wL = 1 - (1 - HUE_L) * col * (1 - dark), wH = HUE_W * col * tC * tC;
+      let best = 0, bestCost = Infinity;
+      for (let k = 0; k < nc; k++) {
+        hueLab(cand[k * 3] * x0, cand[k * 3 + 1] * x1, cand[k * 3 + 2] * x2);
+        const cL = hLab[0], hs = cL > 1e-6 ? tL / cL : 1;
+        let cA = hs * (hLab[1] - nA * cL / nL), cB = hs * (hLab[2] - nB * cL / nL);
+        const cC = Math.sqrt(cA * cA + cB * cB);
+        let cost = wL * (cL - tL) * (cL - tL) + HUE_LAYER * candN[k];
+        if (wH > 0) cost += cC > 1e-6 ? wH * (1 - (cA * tA + cB * tB) / (cC * tC)) : wH;
+        if (cC > tC && cC > 1e-9) { const f = (tC + soft * (cC - tC)) / cC; cA *= f; cB *= f; }
+        cost += (cA - tA) * (cA - tA) + (cB - tB) * (cB - tB);
+        if (cost < bestCost) { bestCost = cost; best = k; }
+      }
+      return best;
+    };
     const OVER_C = p.overC > 0 ? p.overC : 0, OVER_K = p.overK > 0 ? p.overK : 1, OVER_0 = p.over0 >= 0 ? p.over0 : 0.02, OVER_L = p.overL > 0 ? p.overL : 0.6;
     const CHROMA_KEEP = p.chromaKeep >= 0 ? p.chromaKeep : 2, KEEP_FROM = 0.03, GRAY_TO = p.grayTo > 0 ? p.grayTo : 0.06, GRAY_DARK = Math.cbrt(C.darkY) + 0.05, REACH_C = p.reachC > 0 ? p.reachC : 0.08, GRAY_C = p.grayC >= 0 ? p.grayC : 3, GRAY_G = p.grayG >= 0 ? p.grayG : 0.15; // a little lighter than the dark stack without relief
     for (let k = 0; k < nc; k++) {
@@ -575,7 +652,9 @@
       const b = bj * bx + bi;
       const r0 = Math.max(1e-4, tgt[b * 3]), g0 = Math.max(1e-4, tgt[b * 3 + 1]), b0 = Math.max(1e-4, tgt[b * 3 + 2]);
       if (follow) {
+        hueCell = b;
         const eC = cellE[b] / Math.max(1, cnt[b]), k1 = nearest(r0, g0, b0, eC);
+        hueCell = -1;
         choice[b] = k1;
         if (!SCREEN) continue;
         // Line screen: where the color lies between two stacks, single rows of cells take the second one

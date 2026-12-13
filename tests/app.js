@@ -210,13 +210,16 @@ S.photo = async function () {
   const h0 = solHash(st.sol);
   ok(h0 === GOLD.first, 'Starting values, before the optimization: the result is the known one (' + h0 + ')');
   ok(!e.$('exportStale').hidden, 'Beginner mode: until the optimization is through, the export box says the print is not fitted yet');
+  await e.sleep(1600);
+  ok(e.$('busy').hidden && Number(e.val('auto_zone')) === 0 && !e.$('optNow').disabled && e.$('optUndo').disabled, 'Beginner mode: no optimization starts by itself, the button "Optimize" offers it');
+  e.click('optNow');
   const ms = await e.untilIdle(60000);
   const s2 = e.CL.peek();
   ok(e.$('busy').hidden && Number(e.val('auto_zone')) >= 2 && Number(e.val('auto_range')) >= 1.2 && e.$('exportStale').hidden && e.$('optNow').disabled,
-    'Beginner mode: the optimization ran by itself (' + (ms / 1000).toFixed(1) + ' s) and its result is applied: ' + e.val('auto_zone') + ' color layers, ' + e.val('auto_range') + ' mm relief range');
+    'Beginner mode: the optimization ran after the button (' + (ms / 1000).toFixed(1) + ' s) and its result is applied: ' + e.val('auto_zone') + ' color layers, ' + e.val('auto_range') + ' mm relief range');
   const h1 = e.val('auto_zone') + '/' + e.val('auto_range') + '/' + solHash(s2.sol);
   ok(h1 === GOLD.fitted, 'After the optimization: the chosen variant and its result are the known ones (' + h1 + ')');
-  ok(/^Fitted to your image/.test(e.$('optMsg').textContent), 'Beginner mode: the line below says what was fitted');
+  ok(/^Fitted to your image/.test(e.$('optMsg').textContent) && !e.$('optUndo').disabled, 'Beginner mode: the line below says what was fitted, and "Undo" is on');
   // a change that does not touch the print: no new run
   set(e, 'swap', 75); await e.sleep(900);
   ok(e.$('busy').hidden && e.CL.peek().sol === s2.sol, 'Seconds per filament change: nothing is solved or optimized again');
@@ -238,7 +241,10 @@ S.photo = async function () {
   // a second photo replaces the first and starts over
   e.loadImage('other.png', 1000, 1000); await e.sleep(300);
   ok(Number(e.val('height')) === 30 && e.CL.peek().g.Y === 150 && e.CL.peek().sol !== s2.sol && !e.$('exportStale').hidden, 'A new photo: its format sets the height, and the export box says it is not fitted yet');
-  ok(await e.until(function () { return e.busy(); }, 3000), 'A new photo: the optimization starts again by itself');
+  await e.sleep(1500);
+  ok(!e.busy() && !e.$('optNow').disabled && e.$('optUndo').disabled, 'A new photo: no optimization starts by itself, the button offers it and Undo is off again');
+  e.click('optNow');
+  ok(await e.until(function () { return e.busy(); }, 3000), 'A new photo: the button starts the optimization');
   e.click('busyCancel'); await e.sleep(100);
   ok(await e.until(function () { return !e.busy(); }, 5000) && e.$('optMsg').textContent === e.CL.t('opt.cancelled'), 'Optimization: "Cancel" stops the run and says so');
 };
@@ -260,7 +266,8 @@ S.results = async function () {
   const missing = srcs.filter(function (u) { return !fs.existsSync(path.join(repo, decodeURIComponent(u))); });
   ok(srcs.length > 0 && srcs.every(function (u) { return /^img\/(results|reference|test)\//.test(u); }) && missing.length === 0, 'Filament sets tab: every picture and link is a file of this folder that exists (' + srcs.length + ' addresses' + (missing.length ? ', missing: ' + missing.join(', ') : '') + ')');
   ok(Object.keys(lib).every(function (k) { return lib[k].every(function (f) { return html.indexOf('img/results/' + encodeURIComponent(k) + '/' + encodeURIComponent(f)) >= 0; }); }), 'Filament sets tab: every photo listed in data/results.js is shown');
-  ok(html.indexOf(e.CL.t('res.ref')) >= 0 && (html.match(/class="refpair"/g) || []).length >= kits.length, 'Filament sets tab: every set opens with the reference picture, with or without a print of it');
+  const withRef = Object.keys(lib).filter(function (k) { return lib[k].some(function (f) { return /^reference/i.test(f); }); }).length;
+  ok((html.match(/class="refpair"/g) || []).length >= withRef && html.indexOf('class="refnone"') < 0, 'Filament sets tab: a set with a print of the reference picture shows it beside the original, a set without shows no empty pair (' + withRef + ' with a print)');
   // the helper: every entry of its table points at a statement that exists in both languages, and a choice names a set
   const fit = e.CL.RES_FIT, T = e.CL.I18N_TABLE, badRef = [];
   Object.keys(fit).forEach(function (k) { Object.keys(fit[k]).forEach(function (c) { const f = fit[k][c], row = T['res.' + f[0] + '.' + k]; if (!kits.includes(k) || !row || row.some(function (x) { return !(x.split('|')[f[1]] || '').trim(); })) badRef.push(k + '/' + c); }); });
@@ -277,7 +284,7 @@ S.results = async function () {
   ok(e.$('helpOut').innerHTML.indexOf('data-kit="bavaria-pla-cmyk-lithophane"') >= 0 && e.$('helpOut').innerHTML.indexOf('sunlu') < 0, 'Set helper: a wish alone gives a suggestion too');
   e.input('helpWish', ''); e.$('helpWish').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWish') });
   e.click(e.q('.lang button[data-lang="de"]')); await e.sleep(100);
-  ok(e.$('results').innerHTML !== html && e.$('results').innerHTML.indexOf(e.CL.I18N_TABLE['res.ref'][1]) >= 0, 'Filament sets tab: the language switch redraws it in German');
+  ok(e.$('results').innerHTML !== html && e.$('results').innerHTML.indexOf(e.CL.I18N_TABLE['res.good'][1]) >= 0, 'Filament sets tab: the language switch redraws it in German');
   e.click(e.q('.tabs button[data-tab="make"]')); await e.sleep(50);
   ok(!e.document.body.classList.contains('tab-res') && !e.document.body.classList.contains('tab-cal'), 'Back on the Lithophane tab');
   // without the list (file missing) the tab says so instead of staying empty

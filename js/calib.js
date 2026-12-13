@@ -117,6 +117,100 @@
   });
 
   /**
+   * Stack card: every stack of 0 to max layers of cyan, magenta and yellow as a field of its own
+   * (max 3: 64 fields, 4: 125, 5: 216), all at the same total thickness. Not for measuring: for looking at, to see which colors a set can make and
+   * which stack makes them.
+   *
+   * Layout: one block per count of yellow layers, in reading order (two blocks per row up to max 3, else three).
+   * Inside a block the columns are the cyan layers (number above), the rows the magenta layers (number at the
+   * left); the block's yellow layers are the large number in its top left corner.
+   * order: the colors from the bottom up, as letters ('cmy' = cyan lowest, yellow on top; any of the six
+   * orders in CL.STACK_ORDERS). The fields stay where they are, only the layers inside a field swap places.
+   * Returns the same shape as CL.colorCard, with fields: [{ n: [c, m, y], x, y, w, h }] in mm.
+   */
+  CL.STACK_ORDERS = ['cmy', 'cym', 'mcy', 'myc', 'ycm', 'ymc'];
+  CL.STACK_MAX = 5;
+  CL.stackCard = function (max, order, compact) {
+    max = max >= 1 && max <= 5 ? Math.round(max) : CL.STACK_MAX;
+    order = CL.STACK_ORDERS.indexOf(order) >= 0 ? order : 'cmy';
+    const seq = order.split('').map(function (ch) { return 'cmy'.indexOf(ch); });
+    const res = 0.25, M = 4, F = max <= 3 && !compact ? 40 : 32, MARG = 24, GAP = 8, EMBOSS = 0.4, N = max + 1; // cell 1 mm, field 10 or 8 mm, label margin 6 mm
+    const cols = N <= 4 ? 2 : 3, rws = Math.ceil(N / cols);
+    const B = MARG + N * F, X = cols * B + (cols - 1) * GAP, Y = rws * B + (rws - 1) * GAP, bx = X / M, by = Y / M, Lz = 3 * max;
+    const zoneTop = CL.CARD_BASE + Lz * CL.CARD_H, flat = 0.3;
+    const relief = new Float32Array(X * Y).fill(flat), fields = [];
+    const counts = [], lo = [], hi = [];
+    for (let f = 0; f < 3; f++) { counts.push(new Uint8Array(bx * by)); lo.push(new Uint8Array(bx * by)); hi.push(new Uint8Array(bx * by)); }
+    const digit = function (d, cx, cy, S) { // centered on (cx, cy), in pixels
+      const g = FONT[String(d)], px = Math.round(cx - g[0].length * S / 2), py = Math.round(cy - 5 * S / 2);
+      for (let fy = 0; fy < 5; fy++) for (let fx = 0; fx < g[0].length; fx++) {
+        if (g[fy][fx] !== '1') continue;
+        for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) relief[(py + fy * S + dy) * X + px + fx * S + dx] = flat + EMBOSS;
+      }
+    };
+    for (let y = 0; y < N; y++) {
+      const X0 = (y % cols) * (B + GAP), Y0 = ((y / cols) | 0) * (B + GAP);
+      digit(y, X0 + MARG / 2, Y0 + MARG / 2, 4);
+      for (let i = 0; i < N; i++) { digit(i, X0 + MARG + i * F + F / 2, Y0 + MARG / 2, 2); digit(i, X0 + MARG / 2, Y0 + MARG + i * F + F / 2, 2); }
+      for (let m = 0; m < N; m++) for (let c = 0; c < N; c++) {
+        const fx = X0 + MARG + c * F, fy = Y0 + MARG + m * F, n = [c, m, y];
+        fields.push({ n: n, x: fx * res, y: fy * res, w: (F - M) * res, h: (F - M) * res });
+        // color in all cells of the field but the last row and column, which stay white as a gap to the next field
+        for (let cj = 0; cj < F / M - 1; cj++) for (let ci = 0; ci < F / M - 1; ci++) {
+          const q = (fy / M + cj) * bx + fx / M + ci;
+          let k = 0;
+          seq.forEach(function (f) { counts[f][q] = n[f]; lo[f][q] = k; k += n[f]; hi[f][q] = k; });
+        }
+      }
+    }
+    let volume = 0;
+    for (let q = 0; q < relief.length; q++) volume += (zoneTop + relief[q]) * res * res;
+    return {
+      sol: { w: X, h: Y, bx: bx, by: by, m: M, counts: counts, lo: lo, hi: hi, zoneLayers: Lz, relief: relief },
+      X: X, Y: Y, F: 0, res: res, h: CL.CARD_H, base: CL.CARD_BASE, fields: fields, max: max, order: order, flat: flat, white: Math.round((zoneTop + flat) * 1000) / 1000,
+      volume: volume, maxHeight: Math.round((zoneTop + flat + EMBOSS) * 100) / 100,
+    };
+  };
+
+  /**
+   * All six orders on one card: six stack cards side by side (three per row), each below a strip with its
+   * number, 1 to 6 in the order of CL.STACK_ORDERS. To see in one print whether the order of the layers
+   * changes the colors. fields carry their order; parts: [{ order, no, x, y, w, h }] in mm.
+   */
+  CL.stackCardAll = function (max) {
+    // 8 mm fields and at most 0 to 3 layers per color: the card stays below 250 x 220 mm, room for a purge tower
+    max = max >= 1 && max <= 3 ? Math.round(max) : 3;
+    const subs = CL.STACK_ORDERS.map(function (o) { return CL.stackCard(max, o, true); }), a = subs[0], M = a.sol.m, G = 8, HEAD = 24, EMBOSS = 0.4;
+    const X = 3 * a.X + 2 * G, Y = 2 * (a.Y + HEAD) + G, bx = X / M, by = Y / M, flat = a.flat;
+    const relief = new Float32Array(X * Y).fill(flat), counts = [], lo = [], hi = [], fields = [], parts = [];
+    for (let f = 0; f < 3; f++) { counts.push(new Uint8Array(bx * by)); lo.push(new Uint8Array(bx * by)); hi.push(new Uint8Array(bx * by)); }
+    subs.forEach(function (c, i) {
+      const X0 = (i % 3) * (a.X + G), Y0 = ((i / 3) | 0) * (a.Y + HEAD + G), s = c.sol;
+      // the number of the order, in the strip above its card
+      const g = FONT[String(i + 1)], S = 4, px = X0 + 6, py = Y0 + 2;
+      for (let fy = 0; fy < 5; fy++) for (let fx = 0; fx < g[0].length; fx++) {
+        if (g[fy][fx] !== '1') continue;
+        for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) relief[(py + fy * S + dy) * X + px + fx * S + dx] = flat + EMBOSS;
+      }
+      for (let y = 0; y < c.Y; y++) for (let x = 0; x < c.X; x++) relief[(Y0 + HEAD + y) * X + X0 + x] = s.relief[y * c.X + x];
+      for (let y = 0; y < s.by; y++) for (let x = 0; x < s.bx; x++) {
+        const q = y * s.bx + x, p = ((Y0 + HEAD) / M + y) * bx + X0 / M + x;
+        for (let f = 0; f < 3; f++) { counts[f][p] = s.counts[f][q]; lo[f][p] = s.lo[f][q]; hi[f][p] = s.hi[f][q]; }
+      }
+      c.fields.forEach(function (f) { fields.push({ n: f.n, order: c.order, x: f.x + X0 * a.res, y: f.y + (Y0 + HEAD) * a.res, w: f.w, h: f.h }); });
+      parts.push({ order: c.order, no: i + 1, x: X0 * a.res, y: Y0 * a.res, w: a.X * a.res, h: (a.Y + HEAD) * a.res });
+    });
+    const zoneTop = a.base + a.sol.zoneLayers * a.h;
+    let volume = 0;
+    for (let q = 0; q < relief.length; q++) volume += (zoneTop + relief[q]) * a.res * a.res;
+    return {
+      sol: { w: X, h: Y, bx: bx, by: by, m: M, counts: counts, lo: lo, hi: hi, zoneLayers: a.sol.zoneLayers, relief: relief },
+      X: X, Y: Y, F: 0, res: a.res, h: a.h, base: a.base, fields: fields, parts: parts, max: a.max, order: 'all', flat: flat, white: a.white,
+      volume: volume, maxHeight: a.maxHeight,
+    };
+  };
+
+  /**
    * Returns: { sol, X, Y, F, res, h, base, fields, cols, rows, volume, maxHeight }
    *   sol fits CL.buildMeshes (bands in the order cyan, magenta, yellow)
    */

@@ -944,6 +944,104 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   });
 }
 
+// Stack choice "hue first" (p.match: 'hue', Bambu Lab PLA Basic): a pale tint gets the layer of its hue, a gray none
+{
+  const kit = 'bambu-pla-basic-cmyk', by = {};
+  CL.FILAMENTS.filter(e => e.kit === kit).forEach(e => { by[e.role] = { hex: e.hex, td: e.td, abs: e.abs }; });
+  const P = [[245, 243, 238], [150, 185, 225], [225, 170, 185], [205, 150, 120], [128, 128, 128], [8, 8, 8]], pw = 24, W = pw * P.length, H = pw, data = new Float32Array(W * H * 3);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let k = 0; k < 3; k++) data[(y * W + x) * 3 + k] = CL.srgbToLin(P[(x / pw) | 0][k] / 255);
+  const base = { carrier: by.white, bands: ['cyan', 'magenta', 'yellow'].map(r => Object.assign({ n: 7 }, by[r])), zone: 7, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.7, m: 2, cell: 0.4, scatter: 0.2, thin: 0.4 };
+  const at = function (sol, i) { const c = Math.floor(pw / 4) * sol.bx + Math.floor((i * pw + pw / 2) / 2); return sol.counts.map(a => a[c]).join('/'); };
+  const hue = CL.solve({ w: W, h: H, data: data }, Object.assign({}, base, CL.tuningFor(kit)));
+  const plain = CL.solve({ w: W, h: H, data: data }, Object.assign({}, base, CL.tuningFor(kit), { match: undefined }));
+  ok(CL.tuningFor(kit).match === 'hue', 'Bambu Lab PLA Basic uses the stack choice "hue first"');
+  ok(at(hue, 0) === '0/0/0' && at(hue, 4) === '0/0/0', 'Hue first: a white and a medium gray get no color layer (' + at(hue, 0) + ', ' + at(hue, 4) + ')');
+  ok(at(hue, 1) === '1/0/0', 'Hue first: a light blue gets one layer of cyan (' + at(hue, 1) + '; without the switch ' + at(plain, 1) + ')');
+  ok(/^0\/1\/[01]$/.test(at(hue, 2)) && /^0\/1\/[12]$/.test(at(hue, 3)), 'Hue first: a pink gets magenta, a skin tone magenta and yellow, neither any cyan (' + at(hue, 2) + ', ' + at(hue, 3) + ')');
+  ok(at(hue, 5) === at(plain, 5), 'Hue first: a black keeps the stack the general rules give it (' + at(hue, 5) + ')');
+}
+
+// Stack card: every stack of 0..3 layers per color once, layers stacked without gaps, colors only inside the fields
+{
+  const c = CL.stackCard(3), s = c.sol, set = new Set(c.fields.map(f => f.n.join('/')));
+  ok(c.fields.length === 64 && set.size === 64 && s.zoneLayers === 9, 'Stack card: 64 fields, every stack of 0 to 3 layers of cyan, magenta and yellow once');
+  const big = CL.stackCard(), mid = CL.stackCard(4), bs = big.sol;
+  let bigFine = new Set(big.fields.map(f => f.n.join('/'))).size === 216, bigCol = 0;
+  big.fields.forEach(function (f) { const q = Math.round(f.y / big.res / bs.m + 3) * bs.bx + Math.round(f.x / big.res / bs.m + 3); for (let b = 0; b < 3; b++) if (bs.counts[b][q] !== f.n[b]) bigFine = false; });
+  for (let q = 0; q < bs.bx * bs.by; q++) if (bs.counts[0][q] + bs.counts[1][q] + bs.counts[2][q]) bigCol++;
+  ok(bigFine && big.fields.length === 216 && bs.zoneLayers === 15 && bigCol === 215 * 49 && big.X * big.res === 166 && big.Y * big.res === 110 && big.maxHeight === 2.4 &&
+    mid.fields.length === 125 && mid.X * mid.res === 142 && mid.Y * mid.res === 94, 'Stack card: by default 216 fields (0 to 5 layers per color) on 166 x 110 mm, 125 fields on 142 x 94 mm');
+  let fine = true, colored = 0;
+  c.fields.forEach(function (f) {
+    const q = Math.round(f.y / c.res / s.m + 4) * s.bx + Math.round(f.x / c.res / s.m + 4);
+    let k = 0;
+    for (let b = 0; b < 3; b++) { if (s.counts[b][q] !== f.n[b] || s.lo[b][q] !== k || s.hi[b][q] !== k + f.n[b]) fine = false; k += f.n[b]; }
+  });
+  for (let q = 0; q < s.bx * s.by; q++) if (s.counts[0][q] + s.counts[1][q] + s.counts[2][q]) colored++;
+  ok(fine && colored === 63 * 81, 'Stack card: each field holds its layers from the bottom up (cyan, magenta, yellow), 9 x 9 mm of color per field and none outside (' + colored + ' cells)');
+  // every order: the same fields and layer counts, the colors stacked without gaps in the order asked for
+  let ordFine = CL.STACK_ORDERS.length === 6;
+  CL.STACK_ORDERS.forEach(function (o) {
+    const d = CL.stackCard(3, o), ds = d.sol, seq = o.split('').map(ch => 'cmy'.indexOf(ch)), f = d.fields.find(x => x.n.join('/') === '1/2/3');
+    const q = Math.round(f.y / d.res / ds.m + 4) * ds.bx + Math.round(f.x / d.res / ds.m + 4);
+    let k = 0;
+    seq.forEach(function (b) { if (ds.counts[b][q] !== f.n[b] || ds.lo[b][q] !== k || ds.hi[b][q] !== k + f.n[b]) ordFine = false; k += f.n[b]; });
+    if (d.order !== o || k !== 6) ordFine = false;
+    const dm = CL.buildMeshes({ X: d.X, Y: d.Y, res: d.res, F: 0, sol: ds, h: d.h, base: d.base, tmax: 0 });
+    if (!dm.bands.every(b => b.length > 0)) ordFine = false;
+  });
+  ok(ordFine && CL.stackCard(3, 'xyz').order === 'cmy', 'Stack card: all six orders of the colors can be built, each stacks its layers bottom up in the order asked for');
+  // measured stacks of a set
+  {
+    const T = CL.KIT_STACKS['bambu-pla-basic-cmyk'], at = (c, m, y) => T.t[c + 4 * (m + 4 * y)];
+    ok(T.t.length === 64 && T.t.every(t => t.length === 3 && t.every(x => x > 0 && x <= 1)) && at(0, 0, 0).join() === '1,1,1' &&
+      Object.keys(CL.KIT_STACKS).every(k => CL.FILAMENT_KITS[k]), 'Measured stacks: the table of a set has a color for each of its 64 stacks, white is 1, every table belongs to a set');
+    const one = CL.stackLook(T, 1, 2, 3, 0.1), far = CL.stackLook(T, 5, 0, 0, 0.1), thin = CL.stackLook(T, 0, 0, 1, 0.05);
+    ok(one.join() === at(1, 2, 3).join() && far.every((x, ch) => x <= at(3, 0, 0)[ch] && Math.abs(x - at(3, 0, 0)[ch] * Math.pow(Math.min(1, at(3, 0, 0)[ch] / at(2, 0, 0)[ch]), 2)) < 1e-12) &&
+      thin.every((x, ch) => Math.abs(x - Math.sqrt(at(0, 0, 1)[ch])) < 1e-12),
+      'Measured stacks: a measured stack gets its color from the table, more layers than the card had darken like the last measured one, half the layer height is half the material');
+    const of = r => CL.FILAMENTS.find(e => e.kit === 'bambu-pla-basic-cmyk' && e.role === r), f = r => ({ hex: of(r).hex, td: of(r).td, abs: of(r).abs.slice() });
+    const im = { w: 16, h: 16, data: new Float32Array(16 * 16 * 3) };
+    for (let q = 0; q < 256; q++) { im.data[q * 3] = 0.9; im.data[q * 3 + 1] = 0.85; im.data[q * 3 + 2] = 0.1; }
+    const pp = st => Object.assign({ carrier: Object.assign(f('white'), st ? { stacks: T } : {}), bands: ['cyan', 'magenta', 'yellow'].map(r => Object.assign({ n: 3 }, f(r))), zone: 3, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.8, m: 2, cell: 0.4, scatter: 0, thin: 0.4 }, CL.tuningFor('default'));
+    const withT = CL.solve(im, pp(true)), without = CL.solve(im, pp(false));
+    let diff = 0;
+    for (let q = 0; q < withT.sim.length; q++) diff = Math.max(diff, Math.abs(withT.sim[q] - without.sim[q]));
+    ok(diff > 0.01 && withT.sim.every(isFinite), 'Measured stacks: a set with a table solves and previews with the table\'s colors, not the calculated ones (largest difference in the preview ' + diff.toFixed(3) + ')');
+    const app = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');
+    ok(/e0 && \(CL\.KIT_STACKS \|\| \{\}\)\[e0\.kit\]/.test(app) && /e\.kit === e0\.kit && fil\(v, n\)\.src === 'list'/.test(app) && /\{ stacks: null \}/.test(app),
+      'Measured stacks: the app uses the table only while all four filaments are the set\'s own list entries, and not when another filament is tried');
+  }
+  // all six orders on one card
+  const all = CL.stackCardAll(2), as = all.sol;
+  let allFine = all.fields.length === 6 * 27 && all.parts.length === 6 && all.X * all.res === 190 && all.Y * all.res === 138 && CL.stackCardAll(3).X * all.res === 238 && CL.stackCardAll(5).max === 3 &&
+    [CL.stackCard(5), CL.stackCard(4), CL.stackCard(3), CL.stackCard(2), CL.stackCardAll(3)].every(k => k.X * k.res <= 250 && k.Y * k.res <= 220);
+  CL.STACK_ORDERS.forEach(function (o) {
+    const f = all.fields.find(x => x.order === o && x.n.join('/') === '1/2/2'), seq = o.split('').map(ch => 'cmy'.indexOf(ch));
+    const q = Math.round(f.y / all.res / as.m + 4) * as.bx + Math.round(f.x / all.res / as.m + 4);
+    let k = 0;
+    seq.forEach(function (b) { if (as.counts[b][q] !== f.n[b] || as.lo[b][q] !== k) allFine = false; k += f.n[b]; });
+  });
+  const am = CL.buildMeshes({ X: all.X, Y: all.Y, res: all.res, F: 0, sol: as, h: all.h, base: all.base, tmax: 0 });
+  ok(allFine && am.bands.every(b => b.length > 0), 'Stack card: all six orders on one card (27 fields each on 190 x 138 mm, 64 on 238 x 170 mm), every part stacked in its own order; no card is larger than 250 x 220 mm');
+  // the sizes named in the list "Fields" are the sizes of the cards
+  const sizeIn = function (key) { const mm = /(\d+) × (\d+) mm/.exec(CL.I18N_TABLE[key][0]); return mm[1] + 'x' + mm[2]; }, sizeOf = function (k) { return k.X * k.res + 'x' + k.Y * k.res; };
+  ok([2, 3, 4, 5].every(n => sizeIn('stack.max' + n) === sizeOf(CL.stackCard(n))) && [2, 3].every(n => sizeIn('stack.all' + n) === sizeOf(CL.stackCardAll(n))), 'Stack card: the list of fields names the real size of every card, also of the one with all six orders');
+  const m = CL.buildMeshes({ X: c.X, Y: c.Y, res: c.res, F: 0, sol: s, h: c.h, base: c.base, tmax: 0 });
+  ok(m.carrier.length > 0 && m.bands.every(b => b.length > 0) && c.X * c.res === 94 && c.maxHeight === 1.8, 'Stack card: builds a white part and three color parts, 94 x 94 mm, 1.8 mm high');
+}
+
+// Start values per measured set: within what the automatic fit may choose, and wired into beginner mode
+{
+  const fs = require('fs');
+  const ids = Object.keys(CL.KIT_START), kits = new Set(CL.FILAMENTS.map(e => e.kit));
+  ok(ids.length >= 5 && ids.every(function (k) { const s = CL.KIT_START[k], tn = CL.tuningFor(k); return kits.has(k) && s.zone >= 2 && s.zone <= 10 && s.range >= 1.2 && s.range <= 3 && (!tn.optZoneMin || s.zone >= tn.optZoneMin) && (!tn.optRangeMax || s.range <= tn.optRangeMax); }),
+    'Start values: every measured set has color layers and relief range inside what the automatic fit may choose (' + ids.length + ' sets)');
+  const appSrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  ok(/const st = startValues\(\);\s+if \(st\) applyStart\(st\);\s+\}, 600\);/.test(appSrc) && /imageSerial\+\+; fitWanted = false;/.test(appSrc) && /'opt.start'/.test(fs.readFileSync(path.join(__dirname, '..', 'js', 'i18n.js'), 'utf8')),
+    'Start values: beginner mode applies them instead of the automatic run, until a fit is asked for; a new picture starts over');
+}
+
 // Cache stamp: every local script and the stylesheet in index.html carry the same ?v=
 {
   const fs = require('fs'), html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -1097,7 +1195,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
     'Start page: a button loads the reference photo, and the bundled copy for a page opened from disk is the same picture');
   ok(tag('shotBtn') && at('shotBtn') > at('debugRow') && /toBlob\(function \(b\) \{[\s\S]{0,200}download\(\[b\], name, 'image\/png'\)/.test(app), 'Preview: the view on show can be saved as a PNG');
   ok(tag('skinMsg').indexOf('role="status"') > 0 && at('skinTest') < at('skinExport') && at('skinExport') < at('skinMsg') && at('skinMsg') < at('skinLvlCal') &&
-    /#exportX, #skinExport'/.test(app) && /runExport\('3mf', \{ msg: \$\('skinMsg'\), stem: 'lithochroma_portrait_test_card' \}\)/.test(app),
+    /#exportStack, #skinExport'/.test(app) && /runExport\('3mf', \{ msg: \$\('skinMsg'\), stem: 'lithochroma_portrait_test_card' \}\)/.test(app),
     'Portrait test card: load, download, status line, then the level; the download reports next to its button and has its own file name');
   ok(/if \(skinTest\) \{ plateKeep = \{ lock: [^}]+\}; apply\(\{ lock: true, width: 90 \}\); \}/.test(app), 'Portrait test card: the size set before is kept and comes back with the next photo (plateKeep)');
   const fit = (/function fitToImage\(\) \{[\s\S]*?\n  \}/.exec(app) || [''])[0];
@@ -1188,7 +1286,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
     'Narrow layout: Optimize row, test plate preview and swap hints stay with the preview, above the settings');
   // lists beside a label: the ones with long entries take the free width
   const rowOf = function (id) { const i = html.indexOf('<select id="' + id + '"'), j = html.lastIndexOf('<div class="', i); return html.slice(j, html.indexOf('>', j)); };
-  ok(['lamp', 'format', 'goal', 'plateN', 'skinLvlCal'].every(function (id) { return rowOf(id) === '<div class="row pick"'; }) && rowOf('skin_lvl') === '<div class="lab stacked"' && !/<select[^>]*class="span2"/.test(html) &&
+  ok(['lamp', 'format', 'goal', 'plateN', 'skinLvlCal'].every(function (id) { return rowOf(id) === '<div class="row pick"'; }) && rowOf('skin_lvl') === '<div class="lab stacked pro-only"' && !/<select[^>]*class="span2"/.test(html) &&
     /fit-content\(45%\) minmax\(0, 1fr\)/.test(rule(wide, '.row.pick')), 'Lists: lamp, format, goal, plate and skin level get the width their entries need');
   ok(/function listTitles\(\)/.test(app) && /sel\.title = o \? o\.textContent : ''/.test(app), 'Lists: a filament list shows the full name of its selection as a tooltip');
   // wheel: zooms only where it cannot scroll the page, or with Ctrl
@@ -1340,7 +1438,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
     'sunlu-pla-plus-cmyk': '82ed0eb31f65/57617f512976',
     'snapmaker-snapspeed-pla-cmyk': '394e1a712d10/59c801a9b71f',
     'bavaria-pla-cmyk-lithophane': '86a7b2c78fe7/f7d7c3b3090d',
-    'bambu-pla-basic-cmyk': '692d29c08f56/54e3b67c8596',
+    'bambu-pla-basic-cmyk': 'b8fb8144ca25/c988881a5f4c',
     'bambu-pla-palette': '5f929cac995e/8539e633e9bf',
     'extrudr-pla-litho': '92b5a3d978f2/21dce053bc21',
   };
@@ -1350,6 +1448,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   Object.keys(CL.FILAMENT_KITS).forEach(function (kit) {
     const of = r => CL.FILAMENTS.find(e => e.kit === kit && e.role === r) || CL.FILAMENTS.find(e => e.kit === 'generic' && e.role === r);
     const white = filOf(of('white')), cmy = ['cyan', 'magenta', 'yellow'].map(r => Object.assign({ n: zone }, filOf(of(r))));
+    if (CL.KIT_STACKS[kit]) white.stacks = CL.KIT_STACKS[kit]; // filaments() in js/app.js: a set with measured stacks solves with its table
     // black next to a measured white keeps the ratio the TD values give, on the scale of the measurement (fil() in js/app.js)
     const be = of('black'), black = Object.assign({ n: zone, key: true }, filOf(be));
     if (white.abs) {
