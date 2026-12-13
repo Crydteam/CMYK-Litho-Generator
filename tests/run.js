@@ -944,21 +944,26 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   });
 }
 
-// Stack choice "hue first" (p.match: 'hue', Bambu Lab PLA Basic): a pale tint gets the layer of its hue, a gray none
+// Stack choice "pixel" (p.match: 'pixel', Bambu Lab PLA Basic): every cell gets the nearest stack of the measured table
 {
   const kit = 'bambu-pla-basic-cmyk', by = {};
   CL.FILAMENTS.filter(e => e.kit === kit).forEach(e => { by[e.role] = { hex: e.hex, td: e.td, abs: e.abs }; });
+  by.white.stacks = CL.KIT_STACKS[kit];
   const P = [[245, 243, 238], [150, 185, 225], [225, 170, 185], [205, 150, 120], [128, 128, 128], [8, 8, 8]], pw = 24, W = pw * P.length, H = pw, data = new Float32Array(W * H * 3);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let k = 0; k < 3; k++) data[(y * W + x) * 3 + k] = CL.srgbToLin(P[(x / pw) | 0][k] / 255);
+  // one cell of blue in the middle of the white patch
+  for (let y = 10; y < 12; y++) for (let x = 10; x < 12; x++) for (let k = 0; k < 3; k++) data[(y * W + x) * 3 + k] = CL.srgbToLin(P[1][k] / 255);
   const base = { carrier: by.white, bands: ['cyan', 'magenta', 'yellow'].map(r => Object.assign({ n: 7 }, by[r])), zone: 7, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.7, m: 2, cell: 0.4, scatter: 0.2, thin: 0.4 };
   const at = function (sol, i) { const c = Math.floor(pw / 4) * sol.bx + Math.floor((i * pw + pw / 2) / 2); return sol.counts.map(a => a[c]).join('/'); };
-  const hue = CL.solve({ w: W, h: H, data: data }, Object.assign({}, base, CL.tuningFor(kit)));
-  const plain = CL.solve({ w: W, h: H, data: data }, Object.assign({}, base, CL.tuningFor(kit), { match: undefined }));
-  ok(CL.tuningFor(kit).match === 'hue', 'Bambu Lab PLA Basic uses the stack choice "hue first"');
-  ok(at(hue, 0) === '0/0/0' && at(hue, 4) === '0/0/0', 'Hue first: a white and a medium gray get no color layer (' + at(hue, 0) + ', ' + at(hue, 4) + ')');
-  ok(at(hue, 1) === '1/0/0', 'Hue first: a light blue gets one layer of cyan (' + at(hue, 1) + '; without the switch ' + at(plain, 1) + ')');
-  ok(/^0\/1\/[01]$/.test(at(hue, 2)) && /^0\/1\/[12]$/.test(at(hue, 3)), 'Hue first: a pink gets magenta, a skin tone magenta and yellow, neither any cyan (' + at(hue, 2) + ', ' + at(hue, 3) + ')');
-  ok(at(hue, 5) === at(plain, 5), 'Hue first: a black keeps the stack the general rules give it (' + at(hue, 5) + ')');
+  const sum = function (t) { return t.split('/').reduce((x, y) => x + +y, 0); };
+  const px = CL.solve({ w: W, h: H, data: data }, Object.assign({}, base, CL.tuningFor(kit)));
+  ok(CL.tuningFor(kit).match === 'pixel', 'Bambu Lab PLA Basic uses the stack choice "pixel"');
+  ok(at(px, 0) === '0/0/0', 'Pixel: a white gets no color layer (' + at(px, 0) + ')');
+  ok(at(px, 1) === '1/0/0', 'Pixel: a light blue gets one layer of cyan (' + at(px, 1) + ')');
+  ok(/^0\/1\/0$/.test(at(px, 2)) && /^0\/[12]\/[123]$/.test(at(px, 3)), 'Pixel: a pink gets magenta, a skin tone magenta and yellow, neither any cyan (' + at(px, 2) + ', ' + at(px, 3) + ')');
+  ok(sum(at(px, 5)) >= 5 && sum(at(px, 5)) <= 7, 'Pixel: a black gets a stack of many layers (' + at(px, 5) + ')');
+  const one = px.counts.map(a => a[5 * px.bx + 5]).join('/');
+  ok(one === '1/0/0' && px.counts[0][5 * px.bx + 4] === 0 && px.counts[0][4 * px.bx + 5] === 0, 'Pixel: a single cell of another color keeps its own stack, nothing merges it into its surroundings (' + one + ')');
 }
 
 // Stack card: every stack of 0..3 layers per color once, layers stacked without gaps, colors only inside the fields
@@ -1438,7 +1443,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
     'sunlu-pla-plus-cmyk': '82ed0eb31f65/57617f512976',
     'snapmaker-snapspeed-pla-cmyk': '394e1a712d10/59c801a9b71f',
     'bavaria-pla-cmyk-lithophane': '86a7b2c78fe7/f7d7c3b3090d',
-    'bambu-pla-basic-cmyk': 'b8fb8144ca25/c988881a5f4c',
+    'bambu-pla-basic-cmyk': 'fa92ff785ec8/05c2e1121f80',
     'bambu-pla-palette': '5f929cac995e/8539e633e9bf',
     'extrudr-pla-litho': '92b5a3d978f2/21dce053bc21',
   };

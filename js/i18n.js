@@ -158,6 +158,7 @@
     'plate.export': ['Download test plate (3MF)', 'Testplatte herunterladen (3MF)'],
     'plate.view.aria': ['Preview of the test plate', 'Vorschau der Testplatte'],
     'plate.view.close': ['Back to the single image', 'Zurück zum Einzelbild'],
+    'plate.view.note.fixed': ['Preview of the test plate (backlit), every photo with the same layers of this filament set. Check it, then download.', 'Vorschau der Testplatte (durchleuchtet), jedes Foto mit denselben Schichten dieses Filament-Sets. Ansehen, dann herunterladen.'],
     'plate.view.note': ['Preview of the test plate (backlit), every photo optimized on its own. Check it, then download.', 'Vorschau der Testplatte (durchleuchtet), jedes Foto einzeln optimiert. Ansehen, dann herunterladen.'],
     'plate.stale': ['Settings changed: create the test plate again before downloading.', 'Einstellungen geändert: Testplatte vor dem Herunterladen neu erstellen.'],
     'plate.saved': ['Saved as {name}.', 'Gespeichert als {name}.'],

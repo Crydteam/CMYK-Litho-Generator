@@ -76,25 +76,18 @@
       keyL: 0.5,
     }),
     'bambu-pla-basic-cmyk': Object.freeze({
-      follow: true, followBlur: 0, followL: 0.25, followKnee: 0.7, followFix: Infinity, followHue: true,
+      // Stack choice "pixel" (see nearestPixel in js/solver.js), set 2026-12-13: this set has a measured table
+      // of its stacks (CL.KIT_STACKS), so every cell takes the stack of the table that is nearest to its
+      // color, and nothing is laid over that choice. The relief makes up the brightness per pixel; only the
+      // rules that keep the relief printable stay on.
+      match: 'pixel', follow: false, soft: 0, adapt: false,
+      calm: true, calmMm: 0.15, calmN: 3, rise: 0.6, narrow: true, narrowX: 1.5,
+      // the switches of the general stack choice, without effect while match is 'pixel'
+      followBlur: 0, followL: 0.25, followKnee: 0.7, followFix: Infinity, followHue: true,
       followGray: true, grayTo: 0.06, grayC: 3, grayG: 0.15, followReach: true, reachC: 0.08, chromaKeep: 2,
-      screen: true, screenDL: 0.08, screenGain: 0.5, islandArea: 1, hair: true, hairDL: 0.2,
-      soft: 3, calm: true, calmMm: 0.15, calmN: 3, rise: 0.6, narrow: true,
-      overC: 20, overK: 1, over0: 0, overL: 0.35,
-      // Stack choice "hue first" (see nearestHue in js/solver.js), set 2026-12-13. The colors of this set are
-      // so strong that by the rules of 'default' nearly every light or muted tone fell back to white or the
-      // neutral stack: a light blue shirt, a pink sweater, fur and faces came out olive gray, although the
-      // color card shows that one layer of cyan is a usable blue. Now a tone with a color of its own gets the
-      // stack of its hue (shirt: one layer of cyan, sweater: one of magenta, skin: magenta and yellow), grays
-      // and blacks keep the rules above. Checked against the stacks in two files of the maker's own
-      // lithophane tool and a print of one of them; a print of this fit is still to come.
-      match: 'hue', hueFrom: 0.05,
-      narrowX: 1.5,
-      keyL: 0.5,
-      // Layers the automatic fit may choose for this set (read in js/app.js, not by the solver): at least 5
-      // color layers and at most 1.6 mm of relief. Darkness then comes from the color stacks, a black is
-      // several layers of all three colors, as in the files of the maker's own lithophane tool (which uses 7
-      // layers and 1.5 mm). With 3 layers and a thick relief dark areas came out gray.
+      screen: false, screenDL: 0.08, screenGain: 0.5, islandArea: 1, hair: false, hairDL: 0.2,
+      overC: 20, overK: 1, over0: 0, overL: 0.35, keyL: 0.5,
+      // Layers the automatic fit may choose for this set (read in js/app.js, not by the solver).
       optZoneMin: 5, optRangeMax: 1.6,
     }),
   };
@@ -105,32 +98,33 @@
   // cyan / magenta / yellow layers (index c + 4 m + 16 y) the light it lets through in R, G, B, relative to
   // white of the same thickness, as sRGB (the camera's own colors turned with its matrix). Where a set has such a table, the colors of its stacks are looked up here and
   // not calculated from the absorption values: these filaments do not darken evenly layer by layer under a
-  // lamp (one layer of yellow leaves 47 % of the blue, three layers still 33 %), and a table says that as it is.
-  // h: layer height of the card, max: most layers per color on it. Read 2026-12-13 from two photos (lamp at
-  // 2900 K and at 7100 K), each value the mean of the six layer orders on the card; readings below about 0.05
-  // are uncertain, stray light of the lamp lifts them.
+  // lamp (one layer of yellow leaves 21 % of the blue, two layers 10 %, three still 4 %; cyan takes the red at
+  // once, its green goes 42 %, 23 %, 14 %), and a table says that as it is.
+  // h: layer height of the card, max: most layers per color on it. Read 2026-12-13 from three photos on the
+  // lamp with its rim masked, each value the mean of the six layer orders on the card without the fields the
+  // mask shaded; readings below about 0.03 are uncertain.
   CL.KIT_STACKS = {
     'bambu-pla-basic-cmyk': { h: 0.1, max: 3, t: [
       // yellow 0
-      [1, 1, 1], [0.067, 0.376, 0.923], [0.003, 0.182, 0.803], [0.003, 0.097, 0.708],
-      [0.938, 0.201, 0.41], [0.167, 0.08, 0.375], [0.034, 0.034, 0.332], [0.004, 0.016, 0.31],
-      [0.829, 0.072, 0.238], [0.166, 0.028, 0.212], [0.051, 0.011, 0.193], [0.015, 0.005, 0.185],
-      [0.756, 0.028, 0.153], [0.171, 0.014, 0.143], [0.062, 0.007, 0.129], [0.029, 0.006, 0.121],
+      [1, 1, 1], [0.075, 0.415, 0.932], [0.003, 0.23, 0.824], [0.003, 0.135, 0.731],
+      [0.911, 0.2, 0.429], [0.169, 0.093, 0.394], [0.064, 0.045, 0.353], [0.042, 0.032, 0.331],
+      [0.807, 0.068, 0.253], [0.165, 0.032, 0.228], [0.066, 0.02, 0.208], [0.028, 0.018, 0.194],
+      [0.742, 0.023, 0.168], [0.166, 0.017, 0.154], [0.067, 0.017, 0.137], [0.036, 0.011, 0.128],
       // yellow 1
-      [1, 1, 0.258], [0.161, 0.485, 0.272], [0.023, 0.278, 0.235], [0.004, 0.185, 0.205],
-      [0.972, 0.261, 0.087], [0.192, 0.128, 0.094], [0.068, 0.082, 0.089], [0.035, 0.064, 0.086],
-      [0.832, 0.107, 0.05], [0.182, 0.06, 0.055], [0.07, 0.043, 0.054], [0.04, 0.037, 0.057],
-      [0.755, 0.057, 0.039], [0.175, 0.038, 0.041], [0.073, 0.03, 0.042], [0.044, 0.029, 0.048],
+      [1, 1, 0.208], [0.154, 0.529, 0.244], [0.006, 0.307, 0.22], [0.055, 0.207, 0.198],
+      [0.953, 0.27, 0.076], [0.212, 0.136, 0.095], [0.107, 0.109, 0.081], [0.067, 0.093, 0.081],
+      [0.816, 0.104, 0.039], [0.183, 0.066, 0.046], [0.086, 0.05, 0.049], [0.068, 0.046, 0.046],
+      [0.741, 0.05, 0.028], [0.174, 0.042, 0.036], [0.088, 0.031, 0.04], [0.063, 0.028, 0.043],
       // yellow 2
-      [1, 1, 0.137], [0.172, 0.471, 0.175], [0.033, 0.269, 0.157], [0.004, 0.18, 0.141],
-      [0.968, 0.26, 0.045], [0.198, 0.13, 0.059], [0.07, 0.079, 0.057], [0.033, 0.057, 0.057],
-      [0.817, 0.107, 0.029], [0.178, 0.059, 0.033], [0.067, 0.038, 0.036], [0.036, 0.031, 0.035],
-      [0.692, 0.056, 0.026], [0.16, 0.036, 0.03], [0.065, 0.028, 0.03], [0.037, 0.025, 0.03],
+      [1, 1, 0.095], [0.168, 0.494, 0.142], [0.033, 0.291, 0.13], [0.003, 0.195, 0.12],
+      [0.944, 0.239, 0.028], [0.194, 0.132, 0.047], [0.068, 0.081, 0.046], [0.035, 0.059, 0.047],
+      [0.789, 0.092, 0.015], [0.171, 0.057, 0.026], [0.061, 0.038, 0.026], [0.037, 0.03, 0.026],
+      [0.703, 0.04, 0.012], [0.164, 0.035, 0.02], [0.072, 0.024, 0.02], [0.04, 0.022, 0.021],
       // yellow 3
-      [1, 1, 0.084], [0.181, 0.456, 0.14], [0.042, 0.264, 0.128], [0.01, 0.176, 0.119],
-      [0.959, 0.257, 0.028], [0.197, 0.13, 0.048], [0.074, 0.08, 0.05], [0.039, 0.063, 0.054],
-      [0.805, 0.108, 0.021], [0.173, 0.057, 0.031], [0.07, 0.04, 0.035], [0.041, 0.036, 0.039],
-      [0.675, 0.057, 0.023], [0.158, 0.037, 0.031], [0.068, 0.031, 0.032], [0.042, 0.031, 0.036],
+      [1, 1, 0.04], [0.183, 0.475, 0.105], [0.046, 0.276, 0.102], [0.019, 0.189, 0.092],
+      [0.945, 0.245, 0.012], [0.195, 0.127, 0.033], [0.081, 0.072, 0.034], [0.042, 0.055, 0.039],
+      [0.789, 0.095, 0.008], [0.171, 0.049, 0.016], [0.073, 0.035, 0.019], [0.04, 0.035, 0.019],
+      [0.684, 0.047, 0.01], [0.167, 0.029, 0.014], [0.075, 0.023, 0.019], [0.043, 0.024, 0.017],
     ] },
   };
 
@@ -142,7 +136,7 @@
     'sunlu-pla-plus-cmyk': { zone: 3, range: 2.6 },
     'snapmaker-snapspeed-pla-cmyk': { zone: 3, range: 2 },
     'bavaria-pla-cmyk-lithophane': { zone: 5, range: 1.8 },
-    'bambu-pla-basic-cmyk': { zone: 5, range: 1.6 },
+    'bambu-pla-basic-cmyk': { zone: 7, range: 1.6 },
   };
 
   // Shop links per set (affiliate links of the project owner). The tool shows the link of the selected

@@ -2513,6 +2513,7 @@
   const PLATE_IDS = ['portrait-light', 'family', 'macaws', 'lake', 'portrait-dark', 'sunset', 'kingfisher', 'city-night', 'pets'];
   const PLATE_GAP = 2; // mm between two photos
   let plateKeep = null; // size settings from before a test plate, restored when the user loads an image
+  let plateFixed = false; // the last plate was made with the start values of the set, not fitted photo by photo
   let plateRunning = null, plateResult = null; // plateResult: the finished plate, waiting to be downloaded
   function plateBack() { if (!plateKeep) return; apply(plateKeep); plateKeep = null; syncAspect(); plateDrop(false); plateView(false); }
   /**
@@ -2658,7 +2659,11 @@
         const sw = im.naturalWidth || im.width, sh = im.naturalHeight || im.height, r1 = function (x) { return Math.max(20, Math.round(x * 10) / 10); };
         apply({ lock: false, width: own && sh > sw ? r1(size * sw / sh) : size, height: own && sw > sh ? r1(size * sh / sw) : size, rot: 0, offX: 0, offY: 0 });
         zoomReset(); syncAspect(); compute();
-        await optimise();
+        // a set whose stacks come from its measured table (stack choice "pixel") is not fitted photo by photo:
+        // the table decides, every photo gets the start values of the set
+        const fixed = CL.tuningFor(kitSel.value).match === 'pixel' && (CL.KIT_START || {})[kitSel.value];
+        plateFixed = !!fixed;
+        if (fixed) { startOnly = false; applyStart(fixed); } else await optimise();
         if (run.cancel || !state) break;
         const g = state.g, col = i % n, row = (i / n) | 0, tw = g.X * g.res, th = g.Y * g.res;
         // the field: the photo itself on a plate of test photos (as before), the square of the photo size once a photo of the user's own is on it
@@ -2707,7 +2712,7 @@
       });
       plateResult = { pl: pl, stem: stem, settings: settings, fine: fine, sections: slicerSections({ first: first, layer: hLayer, slots: list, is3mf: true,
         range: hz < hLayer ? t('dlg.range.v', { a: com(base), b: com(zTop), h: com(hz) }) : '' }) };
-      $('plateViewNote').textContent = t('plate.view.note');
+      $('plateViewNote').textContent = t(plateFixed ? 'plate.view.note.fixed' : 'plate.view.note');
       msg.textContent = t('plate.done', { k: items.length, w: Math.round(wMm), h: Math.round(hMm), list: items.join('; ') });
       $('plateExport').disabled = false;
       plateView(true);
@@ -3452,7 +3457,7 @@
     const offers = Object.keys(undos).filter(undoLive);
     ['optMsg', 'optLive', 'exportMsg', 'tdMsg', 'mixMsg', 'xMsg', 'plateMsg', 'setMsg', 'debugMsg', 'skinMsg', 'cardCopyMsg', 'standMsg'].forEach(function (id) { $(id).textContent = ''; });
     offers.forEach(undoDraw);
-    if ($('plateViewNote').textContent) $('plateViewNote').textContent = t('plate.view.note');
+    if ($('plateViewNote').textContent) $('plateViewNote').textContent = t(plateFixed ? 'plate.view.note.fixed' : 'plate.view.note');
     // labels that say "Cancel" while something runs (applyI18n has put the idle wording back)
     if (optRun) $('optimise').textContent = t('opt.cancel');
     if (plateRunning) $('plateRun').textContent = t('plate.cancel');

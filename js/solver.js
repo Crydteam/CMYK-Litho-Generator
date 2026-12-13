@@ -324,7 +324,10 @@
     // exact by the numbers, but the relief then has a step wherever the layers change, and every error of
     // the model shows as a patch. With p.follow a black is the thickest relief over the dark stack.
     const follow = p.follow === true, FOLLOW_L = p.followL >= 0 ? p.followL : 0.25, FOLLOW_FIX = p.followFix >= 0 ? p.followFix : Infinity;
-    const K = CL.carrierLum(aW, E) * (follow ? C.darkY : C.neutralMin);
+    // Stack choice "pixel": the image keeps its tonal range down to the darkest stack under the full relief,
+    // so a black of the image is compared with the stacks as a black and gets the darkest of them.
+    let pixDark = 1; if (p.match === 'pixel' && !follow) for (let k = 0; k < nc; k++) if (candY[k] < pixDark) pixDark = candY[k];
+    const K = CL.carrierLum(aW, E) * (pixDark < 1 ? Math.max(0.004, pixDark) : follow ? C.darkY : C.neutralMin);
     const eOf = reliefOf(aW, E);
     const fE1 = E * (p.followKnee >= 0 ? p.followKnee : 0.7), fD1 = -Math.log(CL.carrierLum(aW, fE1)), fBlack = [0, 0, 0];
     const pixE = follow ? new Float32Array(w * H) : null, cellE = follow ? new Float32Array(Math.ceil(w / Math.max(1, p.m | 0)) * Math.ceil(H / Math.max(1, p.m | 0))) : null;
@@ -647,10 +650,37 @@
     const scatterOn = p.scatter > 0 && p.cell > 0, MIX_FULL = 1;
     const mix = p.mix === true && bx * by > 1 && (scatterOn || p.scatter === undefined);
     const errC = mix ? new Float32Array(bx * by * 3) : null;
+    /**
+     * Stack choice "pixel" (p.match: 'pixel'), for a set with a measured table of its stacks: every cell gets,
+     * on its own, the stack whose color is nearest to the cell's color (Oklab). No rule on top, no smoothing, no merging of small areas: the table says what a
+     * stack looks like, so the nearest one is the right one. Of two equally near the one with fewer layers.
+     */
+    const PIXEL = p.match === 'pixel' && !follow;
+    const pixLayers = PIXEL ? new Uint8Array(nc) : null;
+    if (PIXEL) for (let k = 0; k < nc; k++) { let n = 0; for (let q = 0; q < nb; q++) n += digits[k * nb + q]; pixLayers[k] = n; }
+    const okl = function (r, g, bl, o) {
+      const l = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * bl), m = cb(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * bl), q = cb(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * bl);
+      o[0] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * q; o[1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * q; o[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * q;
+    };
+    // The stack is rated as it is, without the relief (p.pixL: weight of the lightness, 1 without it): a tone
+    // between the bare carrier and a far stronger stack (skin, a pale shirt) then goes to the stack of its hue
+    // instead of staying white, and a dark tone gets the many layers that make it dark.
+    const pT = [0, 0, 0], pK = [0, 0, 0], PIX_L = p.pixL >= 0 ? p.pixL : 1, pixLab = PIXEL ? new Float64Array(nc * 3) : null;
+    if (PIXEL) for (let k = 0; k < nc; k++) { okl(cand[k * 3], cand[k * 3 + 1], cand[k * 3 + 2], pK); pixLab[k * 3] = pK[0]; pixLab[k * 3 + 1] = pK[1]; pixLab[k * 3 + 2] = pK[2]; }
+    const nearestPixel = function (tr, tg, tb) {
+      okl(tr, tg, tb, pT);
+      let best = 0, bd = Infinity;
+      for (let k = 0; k < nc; k++) {
+        const dL = pixLab[k * 3] - pT[0], dA = pixLab[k * 3 + 1] - pT[1], dB = pixLab[k * 3 + 2] - pT[2], d = PIX_L * dL * dL + dA * dA + dB * dB + 2e-6 * pixLayers[k];
+        if (d < bd) { bd = d; best = k; }
+      }
+      return best;
+    };
     const lim3 = function (x) { return x > 0.25 ? 0.25 : x < -0.25 ? -0.25 : x; };
     for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
       const b = bj * bx + bi;
       const r0 = Math.max(1e-4, tgt[b * 3]), g0 = Math.max(1e-4, tgt[b * 3 + 1]), b0 = Math.max(1e-4, tgt[b * 3 + 2]);
+      if (PIXEL) { choice[b] = nearestPixel(r0, g0, b0); continue; }
       if (follow) {
         hueCell = b;
         const eC = cellE[b] / Math.max(1, cnt[b]), k1 = nearest(r0, g0, b0, eC);
@@ -732,7 +762,7 @@
     // Each small island takes the combination it shares the longest border with, one after another and
     // smallest first, so a cluster of tiny ones merges step by step instead of just swapping places.
     const ISLAND_MM2 = p.islandArea > 0 ? p.islandArea : 1;
-    if (!mix) {
+    if (!mix && !PIXEL) {
       // at least 4 cells, and with small cells as many as make up ISLAND_MM2: the nozzle does not get finer with them
       const ISLAND = p.island >= 1 ? Math.round(p.island) : Math.max(4, p.cell > 0 ? Math.round(ISLAND_MM2 / (p.cell * p.cell)) : 4), N = bx * by;
       const around = function (c, fn) {
