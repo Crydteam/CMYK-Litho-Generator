@@ -45,7 +45,25 @@ tool cannot add to it; new filaments come in by pull request.
 Please only enter values you have measured yourself or taken from a traceable source, and name the
 source in the pull request.
 
+## A color table for a set
+
+Since version 1.1 the generator offers a set once it has a color table from its own measuring cards
+(`CL.KIT_STACKS` in `data/filaments.js`). The page cannot read the photos of the cards yet. If you
+want a set in the list:
+
+1. Print the 3MF of the tab "Calibration", box 1 (measuring card 1 and 2 with 0.1 mm layers, the
+   white plate with 0.2 mm), with the four filaments of the set.
+2. Photograph each object as [docs/filaments](docs/filaments/README.md) describes (raw files, lamp
+   edge covered, two exposures per card).
+3. Open an issue with the set's name, the printer, nozzle and lamp, and a link to the raw photos.
+   The table is built from them and added to the list.
+
+The filament entries themselves (name, color, TD) come in as described above.
+
 ## Measured values from the color card
+
+This section belongs to the earlier calculation from single filament values (address with
+`?sets=all`); a set with a color table does not need it.
 
 If you have measured your set with the color card (tab "Calibration", box 1: the card with 30 fields
 and no numbers; hold it grip down with the three ridges toward you when you photograph it), the tool

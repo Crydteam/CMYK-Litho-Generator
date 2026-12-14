@@ -1,5 +1,9 @@
 # Snapmaker SnapSpeed PLA CMYK
 
+> **Coming soon in the generator.** Since version 1.1 a set needs a color table from its own measuring
+> cards; this set's cards are not read yet. Until then it is not in the list "Filament set". What follows
+> describes the earlier calculation from single filament values (address with `?sets=all`).
+
 | | |
 | --- | --- |
 | Status | Measured with the color card, not validated by a print |

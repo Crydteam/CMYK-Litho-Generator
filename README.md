@@ -19,27 +19,24 @@ your image never leaves your computer.
 </tr>
 </table>
 
-The preview shows what the calculation model expects. How far that has been checked differs per
-filament set: [docs/filaments](docs/filaments/README.md) says for each one whether it was measured
-with the color card and whether a print has confirmed it, and the “Which filament?” tab of the tool
-shows photos of test prints. With a set that no print has confirmed, start with a small test print.
+A filament set works from a color table made from its own measuring cards, the way the filament
+makers' lithophane tools do: the table chooses the color layers of every pixel and draws the
+preview. The generator offers the sets that have such a table, at present Bambu Lab PLA Basic
+CMYK. The “Which filament?” tab lists the other sets as coming soon.
 
 The interface is in English and German. The first visit takes the browser's language (German for German browsers, English otherwise; a link can ask for one with `?lang=de` or `?lang=en`), and the EN / DE buttons at the top switch it; that choice is remembered.
 
 ## What you need
 
 - A current browser (tested with Chrome).
-- A multi-color printer with four filaments: white, cyan, magenta and yellow. You can add gray or
-  black as further key filaments; they darken where the relief alone is not enough, so the print
-  can stay thinner.
+- A multi-color printer with four filaments: white, cyan, magenta and yellow, of a set the
+  generator offers (see [Filaments](#filaments)).
 - A slicer. Loading has been tested in OrcaSlicer. Creality Print also sliced the file with all
   four colors. I have not tried other slicers; for those, pro mode offers separate STL files.
-- The TD value of your filaments. It is already stored for some CMYK sets (see
-  [Filaments](#filaments)); otherwise you measure it with the [TD stairs](#measuring-the-td-value-yourself).
 
 The page has three tabs: **Lithophane** (photo to print), **Which filament?** (a helper that suggests
-a set, what each set in the list suits, its measured values and photos of test prints) and
-**Calibration** (test prints that measure your filaments).
+a set, what each set in the list suits, its measured values and photos) and
+**Calibration** (the measuring cards a set's color table is made from, and a test plate).
 
 ## How to use it
 
@@ -50,8 +47,8 @@ a set, what each set in the list suits, its measured values and photos of test p
 3. **Image:** Drag a photo into the window, click to choose one or paste it with Ctrl+V. The
    height follows the format of the photo, so the whole photo is exported. The mouse wheel and
    the “Magnifier” slider only enlarge the preview for a closer look and never change the print.
-   There is no crop tool. “Automatic contrast” stretches a dull photo to the full brightness
-   range; turn it off if the image should stay as it is. “Lamp” is the light you will put behind
+   There is no crop tool. “Automatic contrast” is off; switched on, it stretches a dull photo to
+   the full brightness range before the colors are chosen. “Lamp” is the light you will put behind
    the print (cool, neutral or warm white).
 4. **Size:** Choose width and nozzle. For LED backlight panels made of 48 × 145 mm strips,
    “Format” offers ready-made sizes (2, 3 or 4 panels); for another fixed size such as
@@ -59,18 +56,12 @@ a set, what each set in the list suits, its measured values and photos of test p
    not have the format of the photo shows the part that fits; drag the preview to move it, and
    “Show whole image” sets the height back to the format of the photo (a format chosen in the
    list stays and the photo is centered again).
-5. **Filaments:** Pick your set from the list or enter color and TD value yourself. If your
-   spools sit in a different order in the printer, choose the slicer slot for each filament under
-   “Slot”.
-6. **Layers:** Nothing to do. The tool calculates about 100 variants for your image and applies
-   the best one. In beginner mode it does so after every new image and again a moment after you
-   change the size, the nozzle, the filaments or the lamp; until it is done, a note above the
-   download button says that the print is not fitted yet. In pro mode a change does not start
-   it: the button “Optimize” above the preview (or “Find best settings” in the panel) does. Under
-   “Goal” you choose whether thin, color-accurate or a middle way matters most to you. The
-   suggestions for the two other goals are listed below and can be applied with one click. If
-   you ticked gray or black, the tool also tells you when the image would be better without one
-   of them.
+5. **Filaments:** Pick your set from the list. The list offers the sets that have a stack table
+   from their own measuring cards (see “How the colors are chosen” below); the other sets are
+   shown in the “Which filament?” tab as coming soon. If your spools sit in a different order in
+   the printer, choose the slicer slot for each filament under “Slot”.
+6. **Layers:** Nothing to do. A set brings the color layers and the relief of its measuring
+   cards (Bambu Lab PLA Basic CMYK: 7 color layers of 0.1 mm, 1.5 mm relief).
 7. **Export:** Click **Download 3MF** and open the file in the slicer. A window then lists
    everything to set in the slicer; you can save it as a text file.
    The same window offers a
@@ -79,13 +70,8 @@ a set, what each set in the list suits, its measured values and photos of test p
 
 Also there:
 
-- **Deviation (calculated)** above the preview colors the places where the calculated print
-  differs from your photo, yellow for a little and red for clearly. It is a calculation, not a
-  measurement.
-- Below the preview a line appears when a notable part of the picture has no matching brightness
-  step with your filaments, and says whether gray as a further key filament would help.
 - **Save project (with photo)** at the bottom of the side panel writes one file with the photo,
-  all settings and the result of the optimization; “Load settings or project” brings it back.
+  all settings; “Load settings or project” brings it back.
   The file contains your photo, so think before you pass it on. The values of a color card are
   not in it (“Save settings” has those).
 - **Save settings** writes everything set in the panel into a file, together with the color
@@ -96,12 +82,6 @@ Also there:
   language, color card values). It asks first and cannot be undone. With the
   [local server](#local-server-optional) the color card values in its file stay.
 - **Save this view as a picture (PNG)** below the preview saves what the preview shows.
-- **Suggest a better filament** (under “Filaments”) calculates your image again with single
-  filaments or whole sets of the list swapped in and says so when one would clearly fit better.
-  It is a calculation, not a print.
-- **Skin tones as fine lines (experimental)** (under “Layers”) prints faces as fine lines of color next to white.
-  It is off (level 0) unless you choose a level; the portrait test card on the “Calibration” tab
-  shows all levels side by side.
 - **Save diagnosis file** writes the settings and the numbers of the calculation (not your
   image) into a file you can attach to a bug report.
 - On the “Calibration” tab the test plate also takes photos of your own (“Add photos of your
@@ -129,72 +109,41 @@ Only a test print shows how thick the layer has to be for your filament.
 
 ## Pro mode
 
-The switch at the top of the side panel shows every setting: brightness, contrast and saturation
+The switch at the top of the side panel shows more settings: brightness, contrast and saturation
 of the image, layer heights, relief and the export as separate STL files.
 
 - **Filament slots on the printer** (under “Filaments”) tells the tool how many filaments your
-  printer can load. If the ticked filaments need more, it warns you. Left at “not set”, nothing
-  is checked.
-
-- **Find best settings** (and “Optimize” above the preview) runs the optimization; in pro mode it
-  otherwise only runs after a new image. Values you set in pro mode are kept while you switch to
-  beginner mode and come back.
-- **Fine color zone** makes color gradients smoother: it prints only the color layers at half the
-  layer height, the relief stays normal. Every color step is half as large, and the filament
-  changes in the color zone double in return. The slicer needs a height range with half the layer
-  height for this. The 3MF carries it for OrcaSlicer and Bambu Studio; whether the slicer picks it
-  up has not been checked on a print yet. The values are shown below the preview so you can add
-  the range by hand if needed. Many profiles for 0.4 nozzles allow no less than 0.08 mm layer
-  height.
-
-## Measuring the TD value yourself
-
-If there is no TD value for your filament anywhere, print the TD stairs. You find them on the
-“Calibration” tab under “Extra · Measure a TD value”. It is a stepped plate on which every step is as
-thick as the number printed on it. From 0.2 to 10 mm in 0.1 mm steps that is 99 steps and about
-38 g of PLA. You can narrow the range and the step size if you already know roughly where the
-value lies.
-
-Print it in the filament you want to measure, with 0.1 mm layer height, 0.2 mm first layer and
-100% infill. Then hold it in front of a lamp: the thinnest step that lets no more light through is
-the TD value.
+  printer can load. Left at “not set”, nothing is checked.
+- Values you set in pro mode are kept while you switch to beginner mode and come back.
+- Layer height and color layers belong to the table: it was measured with 0.1 mm layers, and a
+  print with other layers does not match it.
 
 ## The Calibration tab
 
-The test prints on this tab all use the filaments chosen at its top (the same as on the first
-tab). The usual order is 1, then 2; the two extras are for when you need them.
+**1 · Measure the colors (measuring cards).** The print a set's color table is made from: one
+3MF with three objects, to be moved to a plate each.
 
-**1 · Measure the colors (color card).** When preview and print do not match, or for a new
-filament set. “Calibrate colors with a test print” leads through three steps:
+- **Measuring card 1 and 2** (199 × 188 mm each, 0.1 mm layers): every stack of up to 7 layers
+  of cyan, magenta and yellow, 120 stacks, each twice per card and at different places on the
+  two cards, plus eight white steps from 1.4 to 2.8 mm. Rows and columns are numbered, three
+  dark corners show which way up a card lies.
+- **White plate** (0.2 mm layers): shows how evenly lamp and camera see the area.
 
-1. Print the card: 72 × 72 mm with 30 fields (each color in one, two and three layers, the colors
-   stacked, white in six thicknesses, fine rows of color) in white, cyan, magenta and yellow, made
-   for the nozzle chosen on the first tab. The card has no numbers. Below the fields is a grip
-   with three ridges.
-2. Photograph it on the screen in a dark room: hold the card by the grip against the frame the
-   page shows, grip down, the three ridges toward you, and take the photo straight from the front.
-   A camera gives better values than a phone; a Sony raw file (.arw) can be loaded as it is.
-3. The tool reads from the photo how much red, green and blue light each filament lets through,
-   shows every field as photographed next to what it calculates, and says how well the fields fit
-   together. A reflection on the card is noticed and named. “Apply” stores the values for exactly
-   these four filaments (role, color and TD value); from then on the preview and the calculation
-   use them. “Save this reading as a file” keeps the reading without applying it.
+Photograph each object flat on the lamp in a dark room, the lamp around it covered with black
+cardboard, the camera on a tripod and in manual mode with a fixed white balance, as raw files.
+Two exposures per card help: one that keeps the white below the sensor's limit and one about
+seven times longer for the dark fields. A longer lens from further away (about 50 mm) sees the
+fields at the edge straighter than a wide one from close up.
 
-The same box offers “Copy as entries for the filament list” (for a pull request, see
-[CONTRIBUTING.md](CONTRIBUTING.md)) and “Remove calibration” (with “Undo”). The earlier card with 10
-fields is no longer printed; if you still have one, “I still have the old card with 10 fields”
-reads a photo of it.
+The page builds and shows the cards; it does not read the photos yet. The table of a set is
+made from the raw photos by the project (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 **2 · Check the filament set (test plate).** Four or nine small test photos (skin, green, sky,
-strong colors, dark scenes) in one print, each optimized on its own, as one 3MF. It shows what a
+strong colors, dark scenes) in one print, as one 3MF with one object per photo. It shows what a
 set is good for before you print a large picture. Your own photos can go onto the plate as well.
 
-**Extra · Measure a TD value (TD stairs).** See [above](#measuring-the-td-value-yourself).
-
-**Extra · Skin tones by eye (portrait test card).** Six numbered columns show the same skin, lip
-and hair tones with more and more colored lines. Print the card, light it from behind and enter
-the number of the column you like best; that is the level of “Skin tones as fine lines”. The
-level is never set by itself.
+The tab also holds the test prints of the earlier calculation from single filament values (color
+card for the screen, TD stairs, portrait test card). A set with a color table does not need them.
 
 ## The “Which filament?” tab
 
@@ -209,14 +158,43 @@ node tools/make-results.js
 
 which rewrites the list `data/results.js`; the tests report when that step is missing.
 
+## How the colors are chosen
+
+1. **The table.** The measuring cards give the color of every stack of up to 7 color layers as
+   the camera sees it against the lamp, relative to the white of the card.
+2. **Picture colors.** A fixed rule turns a measured color into the color of a photo it stands
+   for (a print against a lamp is darker and more saturated than a screen). Every stack stands
+   for several such colors: itself, and itself under more white.
+3. **Stack per pixel.** Every pixel of the photo (0.2 mm) gets the stack whose color is nearest
+   (delta E 94). A light gray is white under more white and gets no color layers.
+4. **Relief.** The white relief above the color layers follows the brightness of the photo, as
+   in a plain lithophane.
+5. **Preview.** It shows the color each stack was chosen for. A 0.4 mm nozzle prints this
+   coarser than the preview shows, a 0.2 mm nozzle finer.
+
+The rule of step 2 was fitted on Bambu Lab PLA Basic CMYK, where both are known: the measured
+stacks and the colors Bambu Lab's own tool names for them. On a test photo 71 % of the pixels get
+the same stack as from Bambu Lab's table and 91 % a stack at most one layer off.
+
+The earlier calculation from single filament values (TD, light let through per layer) with its
+optimization is still in the code for the sets whose measuring cards are not read yet. Adding
+`?sets=all` to the page's address offers those sets and custom values again.
+
 ## Filaments
 
-The list in the tool comes from `data/filaments.js`. So far it holds CMYK sets from eSUN, SUNLU,
-Snapmaker, Bavaria Filaments, Bambu Lab and Extrudr. What was measured for each, which rules of
-the calculation follow from it and whether a print has confirmed it is written up under
-[docs/filaments](docs/filaments/README.md). You can find TD values for other filaments in HueForge,
-for example. The tool cannot add to the list; further filaments come in by pull request, and
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how.
+| Set | In the generator |
+| --- | --- |
+| Bambu Lab PLA Basic CMYK | yes, color table from its measuring cards |
+| eSUN PLA+ CMYK | coming soon |
+| SUNLU PLA+ CMYK Lithophane | coming soon |
+| Snapmaker SnapSpeed PLA CMYK | coming soon |
+| Bavaria Filaments PLA CMYK Lithophane | coming soon |
+| Bambu Lab PLA Palette, Extrudr PLA Litho | coming soon |
+
+A set is offered once its measuring cards are printed, photographed and read. The filament
+values are in `data/filaments.js` (`CL.FILAMENTS`, the tables in `CL.KIT_STACKS`), what is known
+about each set under [docs/filaments](docs/filaments/README.md). The tool cannot add to the
+list; further sets come in by pull request, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
 
 ## Local server (optional)
 
@@ -226,9 +204,8 @@ The page works when opened as a file. If you have Node.js, you can also start it
 node tools/serve.js
 ```
 
-and open http://localhost:8137. The server then keeps the values of your color cards in the file
-`data/calibration.json` in the project folder, so they survive clearing the browser data and are
-the same in every browser on this computer. It listens on this computer only, answers only as
+and open http://localhost:8137. The server also keeps color card values of the earlier
+calculation in the file `data/calibration.json` in the project folder. It listens on this computer only, answers only as
 `localhost`, serves no hidden folders, and nothing is sent anywhere else.
 
 ## Privacy by construction
@@ -244,9 +221,9 @@ page's own code). You can check it in the network tab of the browser's developer
 node tests/run.js
 ```
 
-runs everything without a browser and without dependencies and ends with “All tests passed” (about
-40 seconds): the color model and the solver, also with the tuning of every filament set, the
-meshes and files, the card readings, the local server, and the page itself (`tests/app.js` runs
+runs everything without a browser and without dependencies and ends with “All tests passed” (a few
+minutes): the color model and the solver, the stack tables, the meshes and files, the card
+readings, the local server, and the page itself (`tests/app.js` runs
 `js/app.js` in a small DOM stand-in, `tests/dom.js`). On GitHub the same command runs on every
 push and pull request.
 

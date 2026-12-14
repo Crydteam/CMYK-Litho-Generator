@@ -246,6 +246,7 @@ body.noimage #splitRow { display: none; }
 #swapHints b { color: var(--text); font-weight: 600; }
 #swapHints ul { margin: 4px 0 6px; padding-left: 18px; display: grid; gap: 4px; }
 #info .fact { display: grid; gap: 1px; }
+#info .fact[hidden] { display: none; }
 #info .fact small { font-size: 11.5px; }
 #info .fact.wide { flex-basis: 100%; }
 #info .fact .chip { margin-left: 0; }

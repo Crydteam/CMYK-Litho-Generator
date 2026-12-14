@@ -1,44 +1,53 @@
 # Filament sets
 
-One page per filament set: what was measured, what that means for the color mix, which solver tuning
-the set uses and whether a print has confirmed it.
+Since version 1.1 a set works from a color table made from its own measuring cards (see "How the
+colors are chosen" in the [README](../../README.md)). The generator offers the sets that have one.
+The others are listed in the "Which filament?" tab as coming soon; their pages describe the earlier
+calculation from single filament values.
 
-| Set | Status | Use it for | Page |
+| Set | In the generator | Color table | Page |
 | --- | --- | --- | --- |
-| eSUN PLA+ CMYK | Validated by a test print on 2026-12-05; tuned further since, not printed again | Landscapes and saturated colors; strong greens | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
-| Snapmaker SnapSpeed PLA CMYK | Measured with the color card; photos of test prints in the "Which filament?" tab | Sunsets and colorful pictures; dense white, so a bright lamp | [snapmaker-snapspeed-pla-cmyk.md](snapmaker-snapspeed-pla-cmyk.md) |
-| SUNLU PLA+ CMYK Lithophane | Measured with the color card; photos of test prints in the "Which filament?" tab | Pictures with blue, red and warm tones; weak in green and turquoise, faces come out sallow; thin prints, bright lamp | [sunlu-pla-plus-cmyk.md](sunlu-pla-plus-cmyk.md) |
-| Bambu Lab PLA Basic CMYK | Measured with the color card; photos of test prints in the "Which filament?" tab | Colorful pictures: strong, saturated colors in few clear steps; faces come out orange | [bambu-pla-basic-cmyk.md](bambu-pla-basic-cmyk.md) |
-| Bavaria Filaments PLA CMYK Lithophane | Measured with the full calibration card; photos of test prints in the "Which filament?" tab | Colorful pictures and sunsets; mild colors, so at least 3 color layers (better 4); very clear white, so thick relief and little contrast | [bavaria-pla-cmyk-lithophane.md](bavaria-pla-cmyk-lithophane.md) |
-| Extrudr PLA Litho | Measured with the old color card (10 fields), whole percent only | No recommendation yet | none yet |
-| Bambu Lab PLA Palette | TD values only, not measured | No recommendation yet | none yet |
-
-The column "Use it for" comes from the measured light transmission and the calculation. Only the eSUN
-row rests on a print.
+| Bambu Lab PLA Basic CMYK | yes | 120 stacks from two measuring cards and the white plate, read on 2026-12-14 | [bambu-pla-basic-cmyk.md](bambu-pla-basic-cmyk.md) |
+| eSUN PLA+ CMYK | coming soon | none yet | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
+| SUNLU PLA+ CMYK Lithophane | coming soon | none yet | [sunlu-pla-plus-cmyk.md](sunlu-pla-plus-cmyk.md) |
+| Snapmaker SnapSpeed PLA CMYK | coming soon | none yet | [snapmaker-snapspeed-pla-cmyk.md](snapmaker-snapspeed-pla-cmyk.md) |
+| Bavaria Filaments PLA CMYK Lithophane | coming soon | none yet | [bavaria-pla-cmyk-lithophane.md](bavaria-pla-cmyk-lithophane.md) |
+| Extrudr PLA Litho | coming soon | none yet | none yet |
+| Bambu Lab PLA Palette | coming soon | none yet | none yet |
 
 ## Where a set shows up in the tool
 
-- In the list "Filament set" on the first tab and on the "Calibration" tab.
-- On the "Which filament?" tab: what the set suits (texts `res.good.<set>` and `res.bad.<set>` in
-  `js/i18n.js`), its values, and the photos of test prints in `img/results/<set>/`
+- In the list "Filament set" on the first tab and on the "Calibration" tab, once it has a color table.
+- On the "Which filament?" tab, with or without a table: what the set suits (texts `res.good.<set>`
+  and `res.bad.<set>` in `js/i18n.js`), its values, and the photos in `img/results/<set>/`
   (see [img/results/README.md](../../img/results/README.md); run `node tools/make-results.js` after
   adding photos).
 
 ## How a set is stored
 
-- **Filament values** (color, TD, absorption per mm): `CL.FILAMENTS` in `data/filaments.js`.
-- **Solver tuning** (the rules that choose the color stacks and shape the relief): `CL.SOLVER_TUNING`
-  in the same file, one complete block per set. A set without its own block uses `default`.
+- **Filament values** (color, TD, absorption per mm): `CL.FILAMENTS` in `data/filaments.js`. With
+  a color table only the white's absorption is used, for the relief.
+- **Color table**: `CL.KIT_STACKS[set]` in the same file: layer height, the largest stack, and one
+  line of linear red, green, blue per stack, relative to the white of the card. The order is yellow
+  layers outermost, then magenta, then cyan.
+- **Rule from measured color to picture color**: `CL.VIEW_RULE` in `js/solver.js`, one rule for all
+  sets, fitted on Bambu Lab PLA Basic CMYK.
 
-## Tuning a set
+## From measuring cards to a table
 
-1. A set without its own block uses `default`. To give a set other values, copy the `default` block
-   under the id of the set and change values only there.
-2. A new solver rule gets a switch, and every block names it: the test "Tuning block" in
-   `tests/run.js` fails when a block misses a switch that `default` has.
-3. Run `node tests/run.js`. The check "Set ... with its tuning: the result is the known one" fails when
-   the change alters the result of the test picture for that set. That is expected for a tuning
-   change: run `node tests/run.js --gold` and enter the printed line for the set in `GOLD` in
-   `tests/run.js`. The same run prints, per set, the brightness range without and with black.
-4. No set is frozen any more (eSUN was until 2026-12-07). When a tuning changes, the page of the set
-   says so, and a print made before the change no longer confirms the current values.
+1. Print the 3MF of the "Calibration" tab, box 1: measuring card 1 and 2 with 0.1 mm layers, the
+   white plate with 0.2 mm.
+2. Photograph each on the lamp as raw files: dark room, lamp around the card covered, camera on a
+   tripod in manual mode with a fixed white balance, one exposure that keeps the white below the
+   sensor's limit and one about seven times longer.
+3. The photos are read outside the page for now: the fields are found from the card's corner marks,
+   the white plate gives the fall-off of the lamp, the long exposure the dark fields, and the median
+   of all readings of a stack becomes its line in the table.
+4. `node tests/run.js` checks the table (120 stacks, white first) and the page with it.
+
+## The earlier calculation
+
+Sets without a table still have their solver tuning (`CL.SOLVER_TUNING` in `data/filaments.js`, one
+block per set, `default` otherwise) and the known results of the test picture in `tests/run.js`
+(`node tests/run.js --gold` prints them). Adding `?sets=all` to the page's address offers these sets
+and custom values again. This part goes when every set has its table.
