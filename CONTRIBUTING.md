@@ -48,17 +48,27 @@ source in the pull request.
 ## A color table for a set
 
 Since version 1.1 the generator offers a set once it has a color table from its own measuring cards
-(`CL.KIT_STACKS` in `data/filaments.js`). The page cannot read the photos of the cards yet. If you
-want a set in the list:
+(`CL.KIT_STACKS` in `data/filaments.js`). You print and photograph the cards, the table is made from
+your photos:
 
-1. Print the 3MF of the tab "Calibration", box 1 (measuring card 1 and 2 with 0.1 mm layers, the
-   white plate with 0.2 mm), with the four filaments of the set.
-2. Photograph each object as [docs/filaments](docs/filaments/README.md) describes (raw files, lamp
-   edge covered, two exposures per card).
-3. Open an issue with the set's name, the printer, nozzle and lamp, and a link to the raw photos.
-   The table is built from them and added to the list.
-
-The filament entries themselves (name, color, TD) come in as described above.
+1. **Print.** Tab "Calibration", box 1, builds one 3MF with measuring card 1, measuring card 2 and
+   the white plate. Print the cards with 0.1 mm layers and the white plate with 0.2 mm, with the
+   four filaments of the set, 100 % infill.
+2. **Photograph.** Each object flat on the lamp in a dark room, the lamp around it covered with
+   black cardboard. Camera on a tripod, manual mode, raw files, fixed white balance, ISO 100,
+   about f/8, a longer lens (about 50 mm) from further away. Two photos per card: one exposure that
+   keeps the white below the sensor's limit (the histogram does not touch the right edge) and one
+   about seven times longer. The white plate once, with the short exposure. Do not move camera or
+   lamp in between.
+3. **Upload as a pull request.** Put the five raw photos and a `notes.md` into
+   `measurements/<set id>/`; [measurements/README.md](measurements/README.md) lists the file names
+   and what the notes should say. If the set is new, add its four filaments to `data/filaments.js`
+   in the same pull request, as described above.
+4. **Reading.** The page cannot read these photos yet. After the pull request the project reads
+   them: the fields are found from the card's corner marks, the white plate gives the fall-off of
+   the lamp, the long exposure the dark fields, and the median of all readings of a stack becomes
+   its line in the table. The table is added to the pull request, and with it the set appears in
+   the generator's list.
 
 ## Measured values from the color card
 

@@ -40,9 +40,12 @@ calculation from single filament values.
 2. Photograph each on the lamp as raw files: dark room, lamp around the card covered, camera on a
    tripod in manual mode with a fixed white balance, one exposure that keeps the white below the
    sensor's limit and one about seven times longer.
-3. The photos are read outside the page for now: the fields are found from the card's corner marks,
-   the white plate gives the fall-off of the lamp, the long exposure the dark fields, and the median
-   of all readings of a stack becomes its line in the table.
+3. Upload the raw photos as a pull request on GitHub, into `measurements/<set id>/`
+   ([measurements/README.md](../../measurements/README.md) lists the file names;
+   [CONTRIBUTING.md](../../CONTRIBUTING.md) has all steps). The photos are read outside the page for
+   now: the fields are found from the card's corner marks, the white plate gives the fall-off of the
+   lamp, the long exposure the dark fields, and the median of all readings of a stack becomes its
+   line in the table, which is added to the pull request.
 4. `node tests/run.js` checks the table (120 stacks, white first) and the page with it.
 
 ## The earlier calculation

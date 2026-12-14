@@ -135,8 +135,11 @@ Two exposures per card help: one that keeps the white below the sensor's limit a
 seven times longer for the dark fields. A longer lens from further away (about 50 mm) sees the
 fields at the edge straighter than a wide one from close up.
 
-The page builds and shows the cards; it does not read the photos yet. The table of a set is
-made from the raw photos by the project (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+The page builds and shows the cards; it does not read the photos yet. To get a set into the
+generator, upload the raw photos as a pull request on GitHub, into `measurements/<set id>/`; the
+table is made from them and added to that pull request. [CONTRIBUTING.md](CONTRIBUTING.md)
+(“A color table for a set”) has the steps, [measurements/README.md](measurements/README.md) the
+file names.
 
 **2 · Check the filament set (test plate).** Four or nine small test photos (skin, green, sky,
 strong colors, dark scenes) in one print, as one 3MF with one object per photo. It shows what a
