@@ -36,8 +36,9 @@ const S = {};
 // ---------- the page as visitors get it: only sets with a stack table of their own ----------
 S.offered = async function () {
   const e = page({ location: { search: '' } }), ready = Object.keys(e.CL.KIT_STACKS), kit = e.$('kit');
-  const opts = Array.prototype.map.call(kit.options, function (o) { return o.value; });
-  ok(opts.join() === ready.join() && kit.value === ready[0], 'Offered sets: the set list holds the sets with a stack table of their own (' + opts.join(', ') + '), the first one is chosen');
+  const all = Array.prototype.slice.call(kit.options), opts = all.filter(function (o) { return !o.disabled; }).map(function (o) { return o.value; }), soon = all.filter(function (o) { return o.disabled; });
+  ok(opts.join() === ready.join() && kit.value === ready[0], 'Offered sets: the sets with a stack table of their own can be chosen (' + opts.join(', ') + '), the first one is');
+  ok(soon.length >= 4 && soon.every(function (o) { return !e.CL.KIT_STACKS[o.value] && o.value !== 'generic' && o.textContent.indexOf(e.CL.t('res.soon')) > 0; }), 'Offered sets: the other sets are listed grayed out as coming soon (' + soon.length + ')');
   ok(['white', 'cyan', 'magenta', 'yellow'].every(function (r) { return e.CL.FILAMENTS.some(function (f) { return f.kit === ready[0] && f.id === e.val(r + '_db'); }); }),
     'Offered sets: the four filaments are those of the chosen set');
   ok(e.document.body.classList.contains('table-set') && e.val('autolevel') === false, 'Offered sets: nothing to optimize, automatic contrast is off');

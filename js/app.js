@@ -203,7 +203,7 @@
     const fill = function (sel, items) {
       const keep = sel.value;
       sel.textContent = '';
-      items.forEach(function (it) { const o = document.createElement('option'); o.value = it[0]; o.textContent = it[1]; sel.appendChild(o); });
+      items.forEach(function (it) { const o = document.createElement('option'); o.value = it[0]; o.textContent = it[1]; if (it[2]) o.disabled = true; sel.appendChild(o); });
       sel.value = keep;
     };
     document.querySelectorAll('select[data-role]').forEach(function (sel) {
@@ -212,7 +212,9 @@
       fill(sel, own.length && !ALL_SETS ? own.map(function (e) { return [e.id, dbName(e)]; }) : [['', t('custom.values')]].concat(DB.filter(function (e) { return e.role === role; }).map(function (e) { return [e.id, dbName(e)]; })));
     });
     fill(kitSel, ALL_SETS ? [['', t('kit.custom')]].concat(Object.keys(KITS).filter(function (k) { return DB.some(function (e) { return e.kit === k; }); })
-      .map(function (k) { return [k, k === 'generic' ? t('kit.generic') : KITS[k]]; })) : READY.map(function (k) { return [k, KITS[k]]; }));
+      .map(function (k) { return [k, k === 'generic' ? t('kit.generic') : KITS[k]]; })) : READY.map(function (k) { return [k, KITS[k]]; })
+      // the sets that are not offered yet: listed and grayed out, they cannot be chosen
+      .concat(Object.keys(KITS).filter(function (k) { return k !== 'generic' && !kitReady(k) && DB.some(function (e) { return e.kit === k; }); }).map(function (k) { return [k, KITS[k] + ' – ' + t('res.soon'), true]; })));
     document.querySelectorAll('#nozzle option').forEach(function (o) { o.textContent = dec(o.value); });
   }
   relabelLists();
@@ -2810,7 +2812,7 @@
   function calFilaments() {
     const sel = $('calKit'), box = $('calFils'), v = values();
     sel.textContent = '';
-    Array.prototype.forEach.call(kitSel.options, function (o) { const c = document.createElement('option'); c.value = o.value; c.textContent = o.textContent; sel.appendChild(c); });
+    Array.prototype.forEach.call(kitSel.options, function (o) { const c = document.createElement('option'); c.value = o.value; c.textContent = o.textContent; c.disabled = !!o.disabled; sel.appendChild(c); });
     sel.value = kitSel.value;
     box.textContent = '';
     ROLES.forEach(function (r) {
