@@ -76,10 +76,9 @@
       keyL: 0.5,
     }),
     'bambu-pla-basic-cmyk': Object.freeze({
-      // Stack choice "pixel" (see nearestPixel in js/solver.js), set 2026-12-13: this set has a measured table
-      // of its stacks (CL.KIT_STACKS), so every cell takes the stack of the table that is nearest to its
-      // color, and nothing is laid over that choice. The relief makes up the brightness per pixel; only the
-      // rules that keep the relief printable stay on.
+      // This set always takes its stacks from the maker's table (CL.KIT_PALETTES, CL.KIT_PALETTE_ONLY in
+      // data/palettes.js): every cell gets the stack of the table's nearest color and the relief follows the
+      // picture's brightness. Only the rules that keep the relief printable stay on.
       match: 'pixel', follow: false, soft: 0, adapt: false,
       calm: true, calmMm: 0.15, calmN: 3, rise: 0.6, narrow: true, narrowX: 1.5,
       // the switches of the general stack choice, without effect while match is 'pixel'
@@ -94,37 +93,59 @@
   /** Tuning of a set as a fresh object; an unknown or empty set gets 'default'. */
   CL.tuningFor = function (kit) { return Object.assign({}, CL.SOLVER_TUNING[kit] || CL.SOLVER_TUNING['default']); };
 
-  // Measured stacks of a set: what its printed stack card gave, read from photos on an LED panel. Per stack of
-  // cyan / magenta / yellow layers (index c + 4 m + 16 y) the light it lets through in R, G, B, relative to
-  // white of the same thickness, as sRGB (the camera's own colors turned with its matrix). Where a set has such a table, the colors of its stacks are looked up here and
-  // not calculated from the absorption values: these filaments do not darken evenly layer by layer under a
-  // lamp (one layer of yellow leaves 21 % of the blue, two layers 10 %, three still 4 %; cyan takes the red at
-  // once, its green goes 42 %, 23 %, 14 %), and a table says that as it is.
-  // h: layer height of the card, max: most layers per color on it. Read 2026-12-13 from three photos on the
-  // lamp with its rim masked, each value the mean of the six layer orders on the card without the fields the
-  // mask shaded; readings below about 0.03 are uncertain.
+  // Measured stacks of a set: what its printed measuring card gave, read from photos on the lamp. Per stack of
+  // cyan / magenta / yellow layers (index c + (max + 1) m + (max + 1)² y) the light it lets through in R, G, B,
+  // relative to white of the same thickness. Where a set has such a table, the colors of its stacks are looked
+  // up here and not calculated from the absorption values. h: layer height of the card, max: most layers per
+  // color on it. A table of the measuring card (sum: most layers of a stack in all) holds only the stacks up to
+  // that height, in the card's order: yellow, then magenta, then cyan counting up.
   CL.KIT_STACKS = {
-    'bambu-pla-basic-cmyk': { h: 0.1, max: 3, t: [
+    // two measuring cards and the white plate, five raw photos on the lamp with its edge covered, two exposures per card
+    'bambu-pla-basic-cmyk': { h: 0.1, max: 7, sum: 7, t: [
       // yellow 0
-      [1, 1, 1], [0.075, 0.415, 0.932], [0.003, 0.23, 0.824], [0.003, 0.135, 0.731],
-      [0.911, 0.2, 0.429], [0.169, 0.093, 0.394], [0.064, 0.045, 0.353], [0.042, 0.032, 0.331],
-      [0.807, 0.068, 0.253], [0.165, 0.032, 0.228], [0.066, 0.02, 0.208], [0.028, 0.018, 0.194],
-      [0.742, 0.023, 0.168], [0.166, 0.017, 0.154], [0.067, 0.017, 0.137], [0.036, 0.011, 0.128],
+      [1, 1, 1], [0.0387, 0.371, 0.928], [0.002, 0.177, 0.791], [0.002, 0.0931, 0.692], [0.002, 0.05, 0.587], [0.002, 0.0205, 0.53], [0.002, 0.002, 0.447], [0.002, 0.002, 0.394],
+      [0.833, 0.153, 0.418], [0.152, 0.0655, 0.386], [0.0359, 0.0307, 0.339], [0.002, 0.0081, 0.302], [0.002, 0.002, 0.275], [0.002, 0.002, 0.236], [0.002, 0.002, 0.214],
+      [0.724, 0.0329, 0.228], [0.168, 0.0165, 0.211], [0.0565, 0.0047, 0.206], [0.0157, 0.002, 0.188], [0.0026, 0.002, 0.166], [0.002, 0.002, 0.155],
+      [0.621, 0.002, 0.153], [0.152, 0.002, 0.14], [0.0565, 0.002, 0.132], [0.0243, 0.002, 0.125], [0.0104, 0.002, 0.111],
+      [0.609, 0.002, 0.0996], [0.142, 0.002, 0.093], [0.056, 0.002, 0.0898], [0.0268, 0.002, 0.0816],
+      [0.522, 0.002, 0.0706], [0.121, 0.002, 0.0641], [0.0522, 0.002, 0.0613],
+      [0.521, 0.002, 0.05], [0.125, 0.002, 0.048],
+      [0.477, 0.002, 0.0333],
       // yellow 1
-      [1, 1, 0.208], [0.154, 0.529, 0.244], [0.006, 0.307, 0.22], [0.055, 0.207, 0.198],
-      [0.953, 0.27, 0.076], [0.212, 0.136, 0.095], [0.107, 0.109, 0.081], [0.067, 0.093, 0.081],
-      [0.816, 0.104, 0.039], [0.183, 0.066, 0.046], [0.086, 0.05, 0.049], [0.068, 0.046, 0.046],
-      [0.741, 0.05, 0.028], [0.174, 0.042, 0.036], [0.088, 0.031, 0.04], [0.063, 0.028, 0.043],
+      [0.946, 1, 0.186], [0.134, 0.468, 0.205], [0.0038, 0.277, 0.191], [0.002, 0.181, 0.158], [0.002, 0.13, 0.142], [0.002, 0.0899, 0.114], [0.002, 0.0677, 0.107],
+      [0.869, 0.214, 0.0525], [0.193, 0.123, 0.07], [0.0642, 0.0792, 0.066], [0.0258, 0.0554, 0.0631], [0.01, 0.0412, 0.0556], [0.004, 0.0294, 0.0521],
+      [0.743, 0.0837, 0.0269], [0.195, 0.0539, 0.0327], [0.0723, 0.0352, 0.0355], [0.0325, 0.0256, 0.0323], [0.0196, 0.02, 0.0311],
+      [0.621, 0.0283, 0.0118], [0.167, 0.023, 0.0193], [0.0663, 0.0182, 0.0195], [0.0338, 0.0139, 0.0204],
+      [0.574, 0.0084, 0.0066], [0.148, 0.0121, 0.0115], [0.0607, 0.0091, 0.0119],
+      [0.541, 0.002, 0.0033], [0.137, 0.0064, 0.0083],
+      [0.496, 0.002, 0.0028],
       // yellow 2
-      [1, 1, 0.095], [0.168, 0.494, 0.142], [0.033, 0.291, 0.13], [0.003, 0.195, 0.12],
-      [0.944, 0.239, 0.028], [0.194, 0.132, 0.047], [0.068, 0.081, 0.046], [0.035, 0.059, 0.047],
-      [0.789, 0.092, 0.015], [0.171, 0.057, 0.026], [0.061, 0.038, 0.026], [0.037, 0.03, 0.026],
-      [0.703, 0.04, 0.012], [0.164, 0.035, 0.02], [0.072, 0.024, 0.02], [0.04, 0.022, 0.021],
+      [1, 0.993, 0.0697], [0.164, 0.457, 0.127], [0.0247, 0.277, 0.116], [0.002, 0.182, 0.105], [0.002, 0.128, 0.0895], [0.002, 0.0948, 0.0778],
+      [0.857, 0.215, 0.0187], [0.2, 0.13, 0.0391], [0.0719, 0.0828, 0.0387], [0.0284, 0.0555, 0.0366], [0.0133, 0.0419, 0.0337],
+      [0.732, 0.0842, 0.0067], [0.175, 0.0511, 0.0165], [0.0684, 0.0342, 0.0184], [0.0371, 0.0266, 0.0183],
+      [0.629, 0.0291, 0.002], [0.163, 0.0237, 0.0081], [0.0696, 0.0196, 0.0103],
+      [0.576, 0.0083, 0.002], [0.147, 0.0128, 0.0051],
+      [0.57, 0.002, 0.002],
       // yellow 3
-      [1, 1, 0.04], [0.183, 0.475, 0.105], [0.046, 0.276, 0.102], [0.019, 0.189, 0.092],
-      [0.945, 0.245, 0.012], [0.195, 0.127, 0.033], [0.081, 0.072, 0.034], [0.042, 0.055, 0.039],
-      [0.789, 0.095, 0.008], [0.171, 0.049, 0.016], [0.073, 0.035, 0.019], [0.04, 0.035, 0.019],
-      [0.684, 0.047, 0.01], [0.167, 0.029, 0.014], [0.075, 0.023, 0.019], [0.043, 0.024, 0.017],
+      [1, 0.997, 0.0233], [0.16, 0.447, 0.0884], [0.0364, 0.267, 0.0851], [0.002, 0.173, 0.0756], [0.002, 0.119, 0.0646],
+      [0.896, 0.212, 0.002], [0.198, 0.127, 0.0249], [0.0789, 0.0836, 0.0282], [0.0337, 0.0571, 0.0261],
+      [0.738, 0.0817, 0.002], [0.181, 0.0521, 0.0101], [0.0773, 0.0352, 0.0132],
+      [0.65, 0.0286, 0.002], [0.172, 0.0267, 0.0062],
+      [0.615, 0.0087, 0.002],
+      // yellow 4
+      [1, 0.969, 0.002], [0.186, 0.434, 0.0619], [0.0404, 0.259, 0.0682], [0.003, 0.17, 0.0613],
+      [0.889, 0.222, 0.002], [0.207, 0.125, 0.0168], [0.075, 0.0794, 0.0217],
+      [0.762, 0.0886, 0.002], [0.188, 0.0531, 0.0077],
+      [0.606, 0.0276, 0.002],
+      // yellow 5
+      [1, 0.955, 0.002], [0.179, 0.402, 0.0435], [0.0438, 0.231, 0.0494],
+      [0.876, 0.199, 0.002], [0.203, 0.119, 0.0097],
+      [0.745, 0.0771, 0.002],
+      // yellow 6
+      [1, 0.915, 0.002], [0.19, 0.406, 0.0348],
+      [0.89, 0.202, 0.002],
+      // yellow 7
+      [1, 0.888, 0.002],
     ] },
   };
 
@@ -146,6 +167,7 @@
     'sunlu-pla-plus-cmyk': 'https://link.amazon/B0dx9udwW',
     'snapmaker-snapspeed-pla-cmyk': 'https://snapmaker.sjv.io/qWYBOO',
     'bambu-pla-basic-cmyk': 'https://www.3djake.de/bambu-lab/pla-basic-cmyk?sai=23864',
+    'bavaria-pla-cmyk-lithophane': 'https://www.bavaria-filaments.com/products/pla-cmyk-lithophane?sca_ref=12923305.37TPo7vKsKIrTDQ',
   };
 
   CL.FILAMENTS = [

@@ -14,7 +14,9 @@ function ok(cond, msg) { count++; console.log((cond ? '  ok   ' : '  FAIL ') + m
 const STORE = 'lithochroma.settings.v4', CARD = 'lithochroma.card.v2';
 // Only the page booted last is alive: the pages share the globals (document, localStorage), so a scenario works
 // with one page at a time and boots the next only when it is done with the one before.
-const page = function (opts) { const e = boot(repo, opts); e.fireWindow('pageshow', {}); return e; };
+// The scenarios run with "?sets=all": every set of the list and custom values, as the calculation from single
+// filament values needs them. S.offered checks the page as visitors get it.
+const page = function (opts) { const e = boot(repo, Object.assign({ location: { search: '?sets=all' } }, opts)); e.fireWindow('pageshow', {}); return e; };
 const field = function (e, p) { return e.q('[data-p="' + p + '"]'); };
 const set = function (e, p, value) { e.input(field(e, p), value); };
 const stored = function (e) { return JSON.parse(e.store[STORE] || '{}'); };
@@ -30,6 +32,20 @@ const solHash = function (sol) {
 const LIB = { 'white|#ffffff|4': [0.43, 0.54, 0.84], 'cyan|#0086d6|7.2': [17.8, 7.7, 4.3], 'magenta|#ec008c|3.9': [0.46, 21.4, 8.7], 'yellow|#f4ee2a|6.2': [0.1, 0.3, 15] };
 
 const S = {};
+
+// ---------- the page as visitors get it: only sets with a stack table of their own ----------
+S.offered = async function () {
+  const e = page({ location: { search: '' } }), ready = Object.keys(e.CL.KIT_STACKS), kit = e.$('kit');
+  const opts = Array.prototype.map.call(kit.options, function (o) { return o.value; });
+  ok(opts.join() === ready.join() && kit.value === ready[0], 'Offered sets: the set list holds the sets with a stack table of their own (' + opts.join(', ') + '), the first one is chosen');
+  ok(['white', 'cyan', 'magenta', 'yellow'].every(function (r) { return e.CL.FILAMENTS.some(function (f) { return f.kit === ready[0] && f.id === e.val(r + '_db'); }); }),
+    'Offered sets: the four filaments are those of the chosen set');
+  ok(e.document.body.classList.contains('table-set') && e.val('autolevel') === false, 'Offered sets: nothing to optimize, automatic contrast is off');
+  const old = page({ location: { search: '' }, preset: { [STORE]: JSON.stringify({ model: 3, grid: 1, skin0: 1, autolevel: true, white_db: 'esun-pla-plus-cmyk-white', cyan_db: 'esun-pla-plus-cmyk-cyan', magenta_db: 'esun-pla-plus-cmyk-magenta', yellow_db: 'esun-pla-plus-cmyk-yellow' }) } });
+  ok(old.$('kit').value === ready[0] && old.val('autolevel') === false, 'Offered sets: stored settings with a set that is not offered move to the first offered one, automatic contrast goes off once');
+  const mine = page({ location: { search: '' }, preset: { [STORE]: JSON.stringify({ model: 3, grid: 1, skin0: 1, lvl0: 1, autolevel: true }) } });
+  ok(mine.val('autolevel') === true, 'Offered sets: automatic contrast switched on after that stays on');
+};
 
 // ---------- start and stored settings ----------
 S.start = async function () {
@@ -255,8 +271,8 @@ S.results = async function () {
   e.click(e.q('.tabs button[data-tab="res"]')); await e.sleep(100);
   const kits = Object.keys(e.CL.FILAMENT_KITS).filter(function (k) { return k !== 'generic'; }), html = e.$('results').innerHTML, lib = e.CL.RESULTS || {};
   ok(e.document.body.classList.contains('tab-res') && e.q('.tabs button[data-tab="res"]').getAttribute('aria-pressed') === 'true' && !!e.CL.RESULTS, 'Filament sets tab: opening it loads the list of photos (data/results.js)');
-  ok(kits.length >= 5 && kits.every(function (k) { return html.indexOf('<article id="res_' + k + '">') >= 0 && html.indexOf('<h2>' + e.CL.FILAMENT_KITS[k].replace(/&/g, '&amp;') + '</h2>') >= 0; }),
-    'Filament sets tab: one section per set of the filament list (' + kits.length + ')');
+  ok(kits.length >= 5 && kits.every(function (k) { return html.indexOf('<article id="res_' + k + '">') >= 0 && html.indexOf('<h2>' + e.CL.FILAMENT_KITS[k].replace(/&/g, '&amp;') + (e.CL.KIT_STACKS[k] ? '</h2>' : ' <small class="soon">')) >= 0; }),
+    'Filament sets tab: one section per set of the filament list (' + kits.length + '); a set without a stack table of its own is marked as coming soon');
   ok(kits.every(function (k) { return e.$('resNav').innerHTML.indexOf('data-kit="' + k + '"') >= 0; }), 'Filament sets tab: a jump button per set');
   const shops = Object.keys(e.CL.FILAMENT_LINKS || {}).map(function (k) { return e.CL.FILAMENT_LINKS[k]; });
   const allSrcs = (html.match(/(?:src|href)="[^"]+"/g) || []).map(function (x) { return x.replace(/^(src|href)="/, '').replace(/"$/, '').replace(/&amp;/g, '&'); });
@@ -375,7 +391,7 @@ S.card = async function () {
 
 // Known results for the stand-in's synthetic picture (see S.photo). When a change of the solver, of the automatic
 // settings or of the starting values is meant, run  node tests/app.js photo  and enter what it prints.
-const GOLD = { first: '88dfa104d262fe60', fitted: '7/1.2/d12d866a6bffe135' };
+const GOLD = { first: '7b4342845bd41f20', fitted: '6/1.2/ede8ff5439f2aa55' };
 
 /** Runs the scenarios (all, or the one named) and returns { count, fails }. */
 async function run(only) {

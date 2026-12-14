@@ -36,7 +36,7 @@
     const grouped = parts.some(function (p) { return p.group !== undefined; }), at = {}, out = [];
     parts.forEach(function (p, pi) {
       const k = grouped ? String(p.group) : '0';
-      if (!at[k]) { at[k] = { name: (grouped && p.groupName) || title || 'LithoChroma', idx: [] }; out.push(at[k]); }
+      if (!at[k]) { at[k] = { name: (grouped && p.groupName) || title || 'LithoChroma', idx: [], set: (grouped && p.groupSet) || null }; out.push(at[k]); }
       at[k].idx.push(pi);
     });
     return out;
@@ -103,13 +103,15 @@
   // object when the file is opened. Only settings that exist per object work here; the first layer
   // height is a global setting in these slicers and cannot be carried this way.
   // A part may carry its own slot number (p.slot); without one the parts are numbered in order.
+  // Parts of a group may carry settings for their object alone (p.groupSet), e.g. { layer_height: 0.2 }.
   CL.config3mf = function (parts, title, settings) {
     const out = ['<?xml version="1.0" encoding="UTF-8"?>\n<config>\n'];
     groupsOf(parts, title).forEach(function (gr, gi) {
       out.push('  <object id="' + (parts.length + 2 + gi) + '">\n',
         '    <metadata key="name" value="' + esc(gr.name) + '"/>\n    <metadata key="extruder" value="1"/>\n');
-      Object.keys(settings || {}).forEach(function (k) {
-        out.push('    <metadata key="' + esc(k) + '" value="' + esc(settings[k]) + '"/>\n');
+      const set = Object.assign({}, settings, gr.set); // a group's own settings (p.groupSet) win over the file's
+      Object.keys(set).forEach(function (k) {
+        out.push('    <metadata key="' + esc(k) + '" value="' + esc(set[k]) + '"/>\n');
       });
       gr.idx.forEach(function (pi) {
         const p = parts[pi];

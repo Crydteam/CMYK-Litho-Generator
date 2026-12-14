@@ -3,6 +3,8 @@
 const path = require('path');
 ['color', 'solver', 'mesh', 'zip', 'threemf', 'calib'].forEach(f => require(path.join('..', 'js', f + '.js')));
 require(path.join('..', 'data', 'filaments.js'));
+require(path.join('..', 'data', 'palettes.js'));
+const STACK_TABLE = require(path.join(__dirname, 'fixtures', 'stack-table.js')); // a measured stack table as an example
 const CL = globalThis.CL;
 let fails = 0;
 const waits = []; // checks that finish later; the run ends only after them
@@ -948,7 +950,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
 {
   const kit = 'bambu-pla-basic-cmyk', by = {};
   CL.FILAMENTS.filter(e => e.kit === kit).forEach(e => { by[e.role] = { hex: e.hex, td: e.td, abs: e.abs }; });
-  by.white.stacks = CL.KIT_STACKS[kit];
+  by.white.stacks = STACK_TABLE;
   const P = [[245, 243, 238], [150, 185, 225], [225, 170, 185], [205, 150, 120], [128, 128, 128], [8, 8, 8]], pw = 24, W = pw * P.length, H = pw, data = new Float32Array(W * H * 3);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let k = 0; k < 3; k++) data[(y * W + x) * 3 + k] = CL.srgbToLin(P[(x / pw) | 0][k] / 255);
   // one cell of blue in the middle of the white patch
@@ -998,9 +1000,19 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   ok(ordFine && CL.stackCard(3, 'xyz').order === 'cmy', 'Stack card: all six orders of the colors can be built, each stacks its layers bottom up in the order asked for');
   // measured stacks of a set
   {
-    const T = CL.KIT_STACKS['bambu-pla-basic-cmyk'], at = (c, m, y) => T.t[c + 4 * (m + 4 * y)];
+    const T = STACK_TABLE, at = (c, m, y) => T.t[c + 4 * (m + 4 * y)];
     ok(T.t.length === 64 && T.t.every(t => t.length === 3 && t.every(x => x > 0 && x <= 1)) && at(0, 0, 0).join() === '1,1,1' &&
       Object.keys(CL.KIT_STACKS).every(k => CL.FILAMENT_KITS[k]), 'Measured stacks: the table of a set has a color for each of its 64 stacks, white is 1, every table belongs to a set');
+    {
+      // a table of the measuring card: only the stacks up to `sum` layers, in the card's order
+      const order = CL.measureCard(false).fields.filter(f => f.kind === 'stack').map(f => f.n), tabs = Object.keys(CL.KIT_STACKS).map(k => CL.KIT_STACKS[k]).filter(q => q.sum);
+      const M = { h: 0.1, max: 7, sum: 7, t: order.map(n => [Math.pow(0.5, n[0]), Math.pow(0.6, n[1]), Math.pow(0.7, n[2])]) };
+      const near = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-9), tall = CL.stackLook(M, 6, 3, 0, 0.1), half = CL.stackLook(M, 2, 0, 0, 0.05);
+      ok(order.length === 120 && order.every(n => near(CL.stackLook(M, n[0], n[1], n[2], 0.1), [Math.pow(0.5, n[0]), Math.pow(0.6, n[1]), Math.pow(0.7, n[2])])) &&
+        near(tall, [Math.pow(0.5, 6), Math.pow(0.6, 3), 1]) && near(half, [0.5, 1, 1]) &&
+        tabs.every(q => q.t.length === 120 && q.t[0].join() === '1,1,1' && q.t.every(t => t.length === 3 && t.every(x => x > 0 && x <= 1))),
+        'Measured stacks: a table of the measuring card is read in the card\'s order; a taller stack darkens on like its tallest color; every such table has its 120 stacks');
+    }
     const one = CL.stackLook(T, 1, 2, 3, 0.1), far = CL.stackLook(T, 5, 0, 0, 0.1), thin = CL.stackLook(T, 0, 0, 1, 0.05);
     ok(one.join() === at(1, 2, 3).join() && far.every((x, ch) => x <= at(3, 0, 0)[ch] && Math.abs(x - at(3, 0, 0)[ch] * Math.pow(Math.min(1, at(3, 0, 0)[ch] / at(2, 0, 0)[ch]), 2)) < 1e-12) &&
       thin.every((x, ch) => Math.abs(x - Math.sqrt(at(0, 0, 1)[ch])) < 1e-12),
@@ -1032,6 +1044,31 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   // the sizes named in the list "Fields" are the sizes of the cards
   const sizeIn = function (key) { const mm = /(\d+) × (\d+) mm/.exec(CL.I18N_TABLE[key][0]); return mm[1] + 'x' + mm[2]; }, sizeOf = function (k) { return k.X * k.res + 'x' + k.Y * k.res; };
   ok([2, 3, 4, 5].every(n => sizeIn('stack.max' + n) === sizeOf(CL.stackCard(n))) && [2, 3].every(n => sizeIn('stack.all' + n) === sizeOf(CL.stackCardAll(n))), 'Stack card: the list of fields names the real size of every card, also of the one with all six orders');
+  {
+    const m1 = CL.measureCard(false), m2 = CL.measureCard(true), key = f => f.kind + ':' + f.n.join('/') + '@' + f.white, st = m1.fields.filter(f => f.kind === 'stack'), n2 = m2.fields.length, ms = m2.sol;
+    let fine = st.length === 120 && new Set(st.map(key)).size === 120 && st.every(f => f.n[0] + f.n[1] + f.n[2] <= CL.MEASURE_ZONE && f.white === 1.2) &&
+      m1.fields.filter(f => f.kind === 'white').map(f => f.white).join() === '1.4,1.6,1.8,2,2.2,2.4,2.6,2.8' && m1.fields.filter(f => f.kind === 'check').length === 4 && m1.fields.length === 132 && n2 === 272;
+    // the large card: every field of the small one twice, the second mirrored through the middle
+    m1.fields.forEach(function (f, i) { const a = m2.fields[i], b = m2.fields[n2 - 1 - i]; if (key(a) !== key(f) || key(b) !== key(f) || a.copy !== 1 || b.copy !== 2) fine = false; });
+    const f = m2.fields.find(x => x.n.join('/') === '2/3/1' && x.copy === 2), q = Math.round(f.y / m2.res / ms.m + 5) * ms.bx + Math.round(f.x / m2.res / ms.m + 5);
+    const w = m2.fields.find(x => x.kind === 'white' && x.white === 2.4), wp = Math.round(w.y / m2.res + 20) * m2.X + Math.round(w.x / m2.res + 20);
+    fine = fine && ms.zoneLayers === 7 && ms.counts[0][q] === 2 && ms.lo[0][q] === 0 && ms.lo[1][q] === 2 && ms.hi[1][q] === 5 && ms.hi[2][q] === 6 && Math.abs(ms.relief[wp] - 1.5) < 1e-6 && m2.marks.length === 3 && m2.maxHeight === 2.8;
+    const mm = CL.buildMeshes({ X: m1.X, Y: m1.Y, res: m1.res, F: 0, sol: m1.sol, h: m1.h, base: m1.base, tmax: 0 });
+    ok(fine && mm.bands.every(b => b.length > 0) && [m1, m2].every(k => Math.max(k.X, k.Y) * k.res <= 250 && Math.min(k.X, k.Y) * k.res <= 220) && sizeIn('stack.m1') === sizeOf(m1) && sizeIn('stack.m2') === sizeOf(m2),
+      'Measuring card: 120 stacks of up to 7 layers, eight white steps and four check fields; the large card holds every field twice, mirrored; no card is larger than 250 x 220 mm and the list names the real sizes');
+    // the set: card 2 holds the fields of card 1 at other places, the white plate holds no color
+    const set = CL.measureSet(), b = set[1], wpl = set[2], sorted = k => k.fields.map(key).sort().join('|');
+    let moved = 0;
+    b.fields.forEach(function (x, i) { if (key(x) !== key(m2.fields[i])) moved++; });
+    const noColor = wpl.sol.counts.every(cn => cn.every(x => x === 0)), wm = CL.buildMeshes({ X: wpl.X, Y: wpl.Y, res: wpl.res, F: 0, sol: wpl.sol, h: wpl.h, base: wpl.base, tmax: 0 });
+    ok(set.length === 3 && sorted(b) === sorted(m2) && moved > 200 && b.fields.every((x, i) => x.kind === 'ref' || key(b.fields[n2 - 1 - i]) === key(x)) && set.map(k => k.id + ':' + k.ids.length).join() === '1:1,2:2,3:3' &&
+      set.every(k => k.X === m2.X && k.Y === m2.Y) && noColor && wm.bands.every(x => x.length === 0) && wm.carrier.length > 0 && /199 × 188 mm/.test(CL.I18N_TABLE['stack.set'][0]),
+      'Measuring set: card 2 holds the same fields as card 1 at other places, still mirrored; the white plate is the same size without any color; every object carries its number as marks');
+    const tri = new Float32Array(9), cfg = CL.config3mf([{ name: 'w', hex: '#fff', tris: tri, group: 0, groupName: 'A' }, { name: 'w', hex: '#fff', tris: tri, group: 1, groupName: 'B', groupSet: { layer_height: 0.2 } }], 't', { layer_height: 0.1, wall_loops: 1 });
+    const objs = cfg.split('<object ').slice(1), flatH = [...new Set(Array.from(wpl.sol.relief, x => Math.round((wpl.base + wpl.max * wpl.h + x) * 1000)))];
+    ok(/"layer_height" value="0.1"/.test(objs[0]) && /"layer_height" value="0.2"/.test(objs[1]) && !/"layer_height" value="0.1"/.test(objs[1]) && /wall_loops/.test(objs[1]) && flatH.every(x => x % 200 === 0),
+      '3MF: an object can carry its own settings; the white plate has only heights that 0.2 mm layers can print');
+  }
   const m = CL.buildMeshes({ X: c.X, Y: c.Y, res: c.res, F: 0, sol: s, h: c.h, base: c.base, tmax: 0 });
   ok(m.carrier.length > 0 && m.bands.every(b => b.length > 0) && c.X * c.res === 94 && c.maxHeight === 1.8, 'Stack card: builds a white part and three color parts, 94 x 94 mm, 1.8 mm high');
 }
@@ -1051,7 +1088,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
 {
   const fs = require('fs'), html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const refs = (html.match(/(?:src|href)="(?:data|js|css)\/[^"]+"/g) || []), stamps = new Set(refs.map(r => (r.match(/\?v=([^"]+)"/) || [])[1]));
-  ok(refs.length === 10 && stamps.size === 1 && !stamps.has(undefined), 'Cache stamp: ' + refs.length + ' files with one stamp (' + [...stamps].join(', ') + ')');
+  ok(refs.length === 11 && stamps.size === 1 && !stamps.has(undefined), 'Cache stamp: ' + refs.length + ' files with one stamp (' + [...stamps].join(', ') + ')');
 }
 
 // the list of result photos is what the folders hold
@@ -1443,7 +1480,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
     'sunlu-pla-plus-cmyk': '82ed0eb31f65/57617f512976',
     'snapmaker-snapspeed-pla-cmyk': '394e1a712d10/59c801a9b71f',
     'bavaria-pla-cmyk-lithophane': '86a7b2c78fe7/f7d7c3b3090d',
-    'bambu-pla-basic-cmyk': 'fa92ff785ec8/05c2e1121f80',
+    'bambu-pla-basic-cmyk': '291d9c3b585f/4210d4187faf',
     'bambu-pla-palette': '5f929cac995e/8539e633e9bf',
     'extrudr-pla-litho': '92b5a3d978f2/21dce053bc21',
   };
@@ -1627,6 +1664,60 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
 // The page itself (js/app.js in a DOM stand-in) is checked by tests/app.js. The stand-in sets globals of its own
 // (document, window, timers) and loads the scripts anew, so it runs here as the very last step, after everything
 // above is through, and nothing may come after it.
+// Stack choice by the maker's palette: every palette color gets its own stack, and the relief follows the image alone
+// The table of a measuring card: one table chooses the stack and draws the preview
+(function () {
+  const kit = 'bambu-pla-basic-cmyk', T = CL.KIT_STACKS[kit], tab = CL.stackPalette(T), P = tab.palette, n = P.length / 6, by = {};
+  CL.FILAMENTS.filter(function (e) { return e.kit === kit; }).forEach(function (e) { by[e.role] = { hex: e.hex, td: e.td, abs: e.abs }; });
+  ok(n === 120 && tab.lin.length === n * 3 && !P[3] && !P[4] && !P[5] && tab.lin[0] === 1 && P.every(function (v) { return isFinite(v); }), 'Card table: a palette entry for each of the 120 stacks, white first');
+  const g = [0, 0, 0], d = [0, 0, 0];
+  CL.viewLab(1, 1, 1, g); CL.viewLab(0.2, 0.2, 0.2, d);
+  ok(g[0] > 85 && g[0] <= 100 && d[0] < g[0] - 20 && d[0] > 20, 'Card table: the rule keeps white light and lifts dark tones (white L ' + g[0].toFixed(0) + ', a fifth of the light L ' + d[0].toFixed(0) + ')');
+  // one field per stack color: with p.paletteBare the bare picture color of a stack gets that stack
+  const pick = [0, 1, 8, 36, 64, 100], w = pick.length * 8, h = 8, data = new Float32Array(w * h * 3), o = [0, 0, 0];
+  pick.forEach(function (i, k) { CL.viewLin(tab.lin[i * 3], tab.lin[i * 3 + 1], tab.lin[i * 3 + 2], o); for (let y = 0; y < h; y++) for (let x = k * 8; x < k * 8 + 8; x++) for (let c = 0; c < 3; c++) data[(y * w + x) * 3 + c] = o[c]; });
+  const base = Object.assign({ carrier: by.white, bands: [by.cyan, by.magenta, by.yellow].map(function (b) { return Object.assign({ n: 7 }, b); }), zone: 7, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 1.7, m: 2, cell: 0.4, scatter: 0.2, thin: 0.4 },
+    CL.tuningFor(kit), { palette: P, paletteLin: tab.lin, pixRelief: 'image', match: 'pixel', follow: false, soft: 0, adapt: false, screen: false, hair: false, skinScreen: false });
+  const bare = CL.solve({ w: w, h: h, data: data }, Object.assign({}, base, { paletteBare: true })), sol = CL.solve({ w: w, h: h, data: data }, base);
+  let off = 0, look = 0;
+  pick.forEach(function (i, k) {
+    const cell = ((4 / sol.m) | 0) * sol.bx + (((k * 8 + 4) / sol.m) | 0), q = 4 * w + k * 8 + 4;
+    for (let c = 0; c < 3; c++) if (bare.counts[c][cell] !== P[i * 6 + 3 + c]) off++;
+    // with the lightness steps too, and the preview shows the color the stack was chosen for: the field's own
+    for (let c = 0; c < 3; c++) { if (sol.counts[c][cell] !== P[i * 6 + 3 + c]) off++; if (Math.abs(sol.sim[q * 3 + c] - data[q * 3 + c]) > 2e-3) look++; }
+  });
+  // a light gray, white under 0.5625 mm more white (a step of the table), is one of white's own colors
+  const ge = 0.5625, gray = CL.viewLin(Math.exp(-by.white.abs[0] * ge), Math.exp(-by.white.abs[1] * ge), Math.exp(-by.white.abs[2] * ge), [0, 0, 0]), gd = new Float32Array(w * h * 3);
+  for (let q = 0; q < w * h; q++) for (let c = 0; c < 3; c++) gd[q * 3 + c] = gray[c];
+  const gs = CL.solve({ w: w, h: h, data: gd }, base), gq = 4 * w + 12, gc = ((4 / gs.m) | 0) * gs.bx + ((12 / gs.m) | 0);
+  const grayOk = gs.counts[0][gc] + gs.counts[1][gc] + gs.counts[2][gc] === 0 && [0, 1, 2].every(function (c) { return Math.abs(gs.sim[gq * 3 + c] - gray[c]) < 0.02; });
+  ok(off === 0, 'Card table: the bare picture color of a stack gets that stack (' + off + ' layers off)');
+  ok(look === 0, 'Card table: the preview shows the color a stack was chosen for (' + look + ' values off)');
+  ok(grayOk, 'Card table: a light gray is white under more white, without color layers, and shown as that gray');
+})();
+Object.keys(CL.KIT_PALETTES).forEach(function (kit) {
+  const P = CL.KIT_PALETTES[kit], n = P.length / 6, by = {}, st = CL.KIT_PALETTE_START[kit];
+  CL.FILAMENTS.filter(function (e) { return e.kit === kit; }).forEach(function (e) { by[e.role] = e; });
+  ok(st && st.zone >= 2 && st.range > 0 && ['white', 'cyan', 'magenta', 'yellow'].every(function (r) { return by[r]; }), 'Palette ' + kit + ': the set exists and the palette brings its layers');
+  let most = 0; for (let i = 0; i < n; i++) most = Math.max(most, P[i * 6 + 3] + P[i * 6 + 4] + P[i * 6 + 5]);
+  ok(P.length % 6 === 0 && most === st.zone, 'Palette ' + kit + ': ' + n + ' entries, the largest stack fills the ' + st.zone + ' color layers');
+  const fInv = function (t) { return t * t * t > 0.008856 ? t * t * t : (t - 16 / 116) / 7.787; };
+  const W = Math.ceil(Math.sqrt(n)), cellPx = 6, w = W * cellPx, data = new Float32Array(w * w * 3).fill(1);
+  for (let i = 0; i < n; i++) {
+    const fy = (P[i * 6] + 16) / 116, X = fInv(fy + P[i * 6 + 1] / 500) * 0.95047, Y = fInv(fy), Z = fInv(fy - P[i * 6 + 2] / 200) * 1.08883;
+    const rgb = [3.2406 * X - 1.5372 * Y - 0.4986 * Z, -0.9689 * X + 1.8758 * Y + 0.0415 * Z, 0.0557 * X - 0.2040 * Y + 1.0570 * Z].map(function (u) { return Math.max(0, Math.min(1, u)); });
+    for (let y = 0; y < cellPx; y++) for (let x = 0; x < cellPx; x++) { const q = ((((i / W) | 0) * cellPx + y) * w + (i % W) * cellPx + x) * 3; data[q] = rgb[0]; data[q + 1] = rgb[1]; data[q + 2] = rgb[2]; }
+  }
+  const T = (CL.KIT_STACKS || {})[kit];
+  const p = Object.assign(CL.tuningFor(kit), { carrier: T ? Object.assign({}, by.white, { stacks: T }) : by.white, bands: ['cyan', 'magenta', 'yellow'].map(function (r) { return Object.assign({ n: st.zone }, by[r]); }),
+    zone: st.zone, tau: 0.01, k: 5, h: 0.1, tmin: 0.2, tmax: 0.2 + st.range, m: 1, cell: 0.4, scatter: 0, thin: 0, calm: false, narrow: false,
+    palette: P, pixRelief: 'image', match: 'pixel', follow: false, soft: 0, adapt: false, screen: false, hair: false, skinScreen: false });
+  const sol = CL.solve({ data: data, w: w, h: w }, p);
+  ok(sol && sol.counts, 'Palette ' + kit + ': the solver runs with the palette');
+  let same = 0;
+  if (sol && sol.counts) for (let i = 0; i < n; i++) { const b = (((i / W) | 0) * cellPx + 3) * sol.bx + (i % W) * cellPx + 3; if (sol.counts[0][b] === P[i * 6 + 3] && sol.counts[1][b] === P[i * 6 + 4] && sol.counts[2][b] === P[i * 6 + 5]) same++; }
+  ok(same >= n * 0.93, 'Palette ' + kit + ': a field in a palette color gets that entry\'s stack (' + same + ' of ' + n + ')');
+});
 Promise.all(waits).then(function () {
   console.log('\nThe page (tests/app.js):');
   return require(path.join(__dirname, 'app.js'))().then(function (r) {

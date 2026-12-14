@@ -4,3 +4,6 @@ tests/*.3mf
 # measured color card values of the person running the local server
 data/calibration.json
 data/calibration.json.tmp
+
+# local backup of the earlier calculation method, never pushed
+backup/

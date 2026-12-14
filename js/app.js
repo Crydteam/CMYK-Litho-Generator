@@ -15,7 +15,7 @@
   // Starting values – please replace TD with the values of your own filaments
   const DEFAULTS = {
     pro: false, nozzle: 0.4, zone: 5, goal: 0, auto_zone: 0, auto_range: 0, td_from: 0.2, td_to: 10, td_step: 0.1, rot: 0, offX: 0, offY: 0, height: 66.7, lock: true,
-    mirror: false, ev: 0, contrast: 1, sat: 1, hi: 0, sh: 0, hue: 0, temp: 0, autolevel: true,
+    mirror: false, ev: 0, contrast: 1, sat: 1, hi: 0, sh: 0, hue: 0, temp: 0, autolevel: false,
     // slicer slot per filament; counted through the filaments in use, see syncSlots()
     white_slot: 1, cyan_slot: 2, magenta_slot: 3, yellow_slot: 4, grey_slot: 5, black_slot: 6,
     swap: 60, // seconds per filament change, only for the time estimate
@@ -32,7 +32,7 @@
     // Phone photos exaggerate saturation, so this is a rough fit (plausible range about 4 to 8).
     tau: 1, power: 5,
     width: 100, frame: 2, res: 0.2, cell: 0.4,
-    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6, skin_lvl: 0, swap_on: false, lamp: 6500,
+    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6, skin_lvl: 0, stack_src: 'measured', swap_on: false, lamp: 6500,
     slots: 0,       // filament slots on the printer; 0 = not set, nothing is checked
     stand_gap: 0.3, // play of the print in the slot of the stand (mm, both sides together)
   };
@@ -69,6 +69,9 @@
       // skin tones as fine lines were the default (level 3) for a few hours on 2026-12-07 and are off again:
       // settings saved until then go back to off once
       if (!saved.skin0) saved.skin_lvl = DEFAULTS.skin_lvl;
+      // automatic contrast was on by default until the stack tables came: a table takes the photo as it is,
+      // settings saved until then switch it off once
+      if (!saved.lvl0) saved.autolevel = DEFAULTS.autolevel;
     } catch (e) { /* continue without storage */ }
     const all = checkDb(Object.assign({}, DEFAULTS, saved));
     // Keep to the limits of the TD stairs for older saved values as well
@@ -105,7 +108,7 @@
   /** The settings as values() gives them, and stores them: for everything that works with a change (compute, exports, files). */
   function read() {
     const v = values();
-    if (!wiped) try { localStorage.setItem(STORE, JSON.stringify(Object.assign({ model: MODEL, grid: 1, skin0: 1 }, v))); } catch (e) { /* does not matter */ }
+    if (!wiped) try { localStorage.setItem(STORE, JSON.stringify(Object.assign({ model: MODEL, grid: 1, skin0: 1, lvl0: 1 }, v))); } catch (e) { /* does not matter */ }
     return v;
   }
   function showRanges() {
@@ -143,6 +146,13 @@
   });
   // Sets: one click applies all filaments of a set
   const KITS = CL.FILAMENT_KITS || {}, kitSel = $('kit');
+  // The generator offers the sets that have a stack table from their own measuring cards (CL.KIT_STACKS). The
+  // other sets stay in the list of filaments and in the "Which filament?" tab, marked as coming soon.
+  const kitReady = function (k) { return !!(CL.KIT_STACKS || {})[k]; };
+  // "?sets=all" in the page's address offers every set of the list and custom values again, with the calculation
+  // from single filament values: for working on a set whose measuring cards are not read yet, and for the tests.
+  const ALL_SETS = /[?&]sets=all(&|$)/.test(String(location.search || ''));
+  const READY = Object.keys(KITS).filter(function (k) { return kitReady(k) && (CL.FILAMENTS || []).some(function (e) { return e.kit === k; }); });
   // Skin tones as fine lines: level 0 to 5 (0 = off, 3 = as calculated). The portrait test card prints all six
   // levels side by side, numbered; the level whose skin looks best is entered as skin_lvl.
   const SKIN_GAIN = [0, 0.5, 0.75, 1, 1.5, 2];
@@ -151,9 +161,25 @@
    * Solver tuning of the selected set (data/filaments.js; every set keeps its own, so tuning one leaves the
    * others alone), with what the page adds: the skin level and the color of the lamp.
    */
+  /** The maker's stack palette of the selected set, when "Stack choice" asks for it or the set has nothing else; else null. */
+  function makerPalette() { const t = stackTable(); return t ? t.palette : null; }
+  /**
+   * The stack table of the selected set: built from its measuring card (CL.KIT_STACKS, one table for choosing the
+   * stack and for the preview), or the maker's own palette when "Stack choice" asks for it or the set has nothing else.
+   */
+  const tableOf = {};
+  function stackTable() {
+    const kit = kitSel.value, maker = (CL.KIT_PALETTES || {})[kit], T = (CL.KIT_STACKS || {})[kit];
+    if (maker && ($('stack_src').value === 'maker' || (CL.KIT_PALETTE_ONLY || {})[kit] || !T)) return $('stack_src').value === 'maker' || (CL.KIT_PALETTE_ONLY || {})[kit] ? { palette: maker, lin: null } : null;
+    if (!T) return null;
+    return tableOf[kit] || (tableOf[kit] = CL.stackPalette(T));
+  }
   function tuning() {
     const lvl = skinLevel(), o = { skinScreen: skinTest || lvl > 0, skinScreenGain: SKIN_GAIN[lvl] || 1, lamp: CL.lampTint(parseFloat($('lamp').value)) };
     if (skinTest) { const mir = document.querySelector('[data-p="mirror"]'); o.skinScreenCols = mir && mir.checked ? SKIN_GAIN.slice().reverse() : SKIN_GAIN; }
+    // a set whose maker's own stack palette is known (data/palettes.js): chosen in the list "Stack choice"
+    const tab = stackTable(), pal = tab && tab.palette;
+    if (pal) Object.assign(o, { palette: pal, paletteLin: tab.lin, pixRelief: 'image', match: 'pixel', follow: false, soft: 0, adapt: false, screen: false, hair: false, skinScreen: false });
     return Object.assign(CL.tuningFor(kitSel.value), o);
   }
   kitSel.addEventListener('input', function () {
@@ -181,10 +207,12 @@
       sel.value = keep;
     };
     document.querySelectorAll('select[data-role]').forEach(function (sel) {
-      fill(sel, [['', t('custom.values')]].concat(DB.filter(function (e) { return e.role === sel.dataset.role; }).map(function (e) { return [e.id, dbName(e)]; })));
+      // a color that an offered set brings is chosen from those sets; the others (gray, black) keep the whole list
+      const role = sel.dataset.role, own = DB.filter(function (e) { return e.role === role && READY.indexOf(e.kit) >= 0; });
+      fill(sel, own.length && !ALL_SETS ? own.map(function (e) { return [e.id, dbName(e)]; }) : [['', t('custom.values')]].concat(DB.filter(function (e) { return e.role === role; }).map(function (e) { return [e.id, dbName(e)]; })));
     });
-    fill(kitSel, [['', t('kit.custom')]].concat(Object.keys(KITS).filter(function (k) { return DB.some(function (e) { return e.kit === k; }); })
-      .map(function (k) { return [k, k === 'generic' ? t('kit.generic') : KITS[k]]; })));
+    fill(kitSel, ALL_SETS ? [['', t('kit.custom')]].concat(Object.keys(KITS).filter(function (k) { return DB.some(function (e) { return e.kit === k; }); })
+      .map(function (k) { return [k, k === 'generic' ? t('kit.generic') : KITS[k]]; })) : READY.map(function (k) { return [k, KITS[k]]; }));
     document.querySelectorAll('#nozzle option').forEach(function (o) { o.textContent = dec(o.value); });
   }
   relabelLists();
@@ -212,7 +240,16 @@
       // if several sets match, the one with the most colors wins
       if (es.length > size && es.every(function (e) { return cur(e.role) === e.id; })) { found = k; size = es.length; }
     });
+    // anything else (starting values, a set that is not offered yet, colors mixed from several sets) becomes the first offered set
+    if (!ALL_SETS && !kitReady(found) && READY.length) {
+      const a = {}; found = READY[0];
+      DB.filter(function (e) { return e.kit === found; }).forEach(function (e) { a[e.role + '_db'] = e.id; a[e.role + '_hex'] = e.hex; a[e.role + '_td'] = e.td; a[e.role + '_name'] = partName(e); });
+      apply(a);
+    }
     kitSel.value = found;
+    // a set with a stack table starts on the values of its measuring card: nothing to optimize
+    document.body.classList.toggle('table-set', kitReady(found));
+    $('stackSrcRow').hidden = !(CL.KIT_PALETTES || {})[found] || !!(CL.KIT_PALETTE_ONLY || {})[found];
     // shop link of the selected set, if there is one (CL.FILAMENT_LINKS in data/filaments.js)
     const url = (CL.FILAMENT_LINKS || {})[found];
     $('kitBuy').hidden = !url;
@@ -602,7 +639,8 @@
     const tmax = Math.max(tmin + h, Math.round(v.tmax / h) * h + coverRelief);
     return {
       X: X, Y: ih + 2 * F, F: F, iw: iw, ih: ih, res: res, warn: warn,
-      m: CL.cellPixels(v.cell, res), h: h, hz: v.fine ? Math.min(h, Math.max(h / 2, MIN_LAYER)) : h, zone: Math.max(1, Math.round(v.zone)),
+      // with a stack table every pixel gets its own stack, as in the makers' tools; otherwise a cell is as wide as the nozzle
+      m: stackTable() ? 1 : CL.cellPixels(v.cell, res), h: h, hz: v.fine ? Math.min(h, Math.max(h / 2, MIN_LAYER)) : h, zone: Math.max(1, Math.round(v.zone)),
       base: v.first + (Math.round(v.baseLayers) - 1) * h + coverBase, baseLayers: Math.round(v.baseLayers) + Math.round(coverBase / h),
       cover: cover, coverRelief: coverRelief,
       tmin: tmin, tmax: tmax,
@@ -1204,8 +1242,29 @@
     return { list: [{ fil: { id: 'td-stairs', name: t('td.name'), hex: '#cccccc' }, tris: m.carrier }], card: card };
   }
   /** Color card: white, cyan, magenta and yellow as chosen, independent of the image. */
+  /** The measuring set as parts: three objects side by side, 10 mm apart, each to be moved to a plate of its own. */
+  function measureParts() {
+    const v = read(), cards = CL.measureSet(), names = [t('measure.card', { n: 1 }), t('measure.card', { n: 2 }), t('measure.white')];
+    syncSlots(v);
+    const fils = CARD_ROLES.map(function (n) { return fil(v, n); }), taken = fils.slice(1).map(function (f) { return f.slot; });
+    if (!v.white_on && (v.grey_on || v.black_on)) { let s = 1; while (taken.indexOf(s) >= 0) s++; fils[0].slot = s; }
+    const list = [];
+    let volume = 0, top = 0;
+    cards.forEach(function (card, ci) {
+      const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: card.sol, h: card.h, base: card.base, tmax: 0 }), dx = ci * (card.X * card.res + 10);
+      fils.forEach(function (f, i) {
+        const tris = i ? m.bands[i - 1] : m.carrier;
+        if (dx) for (let q = 0; q < tris.length; q += 3) tris[q] += dx;
+        list.push({ fil: f, tris: tris, group: ci, groupName: names[ci], groupSet: card.plain ? { layer_height: 0.2 } : null }); // the white plate holds no colour layers: twice the layer height, half the time
+      });
+      volume += card.volume; top = Math.max(top, card.maxHeight);
+    });
+    const c = cards[0];
+    return { list: list, card: { summary: t('measure.summary', { n: cards.length, w: c.X * c.res, h: c.Y * c.res, t: de(top), g: Math.max(1, Math.round(volume / 1000 * PLA)) }) } };
+  }
   function mixParts(x, stack) {
-    const v = read(), card = stack ? ($('stackOrder').value === 'all' ? CL.stackCardAll(parseInt($('stackMax').value, 10)) : CL.stackCard(parseInt($('stackMax').value, 10), $('stackOrder').value)) : x ? CL.expertCard({ cell: Math.round(v.nozzle * 10) / 10 }) : CL.colorCard();
+    if (stack && stackKind() === 'mset') return measureParts();
+    const v = read(), card = stack ? stackCardNow(false) : x ? CL.expertCard({ cell: Math.round(v.nozzle * 10) / 10 }) : CL.colorCard();
     const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: card.sol, h: card.h, base: card.base, tmax: 0 });
     syncSlots(v);
     const fils = CARD_ROLES.map(function (n) { return fil(v, n); });
@@ -1793,11 +1852,11 @@
         const g = cal ? null : state.g, stairs = mix ? mixParts(x, stack) : cal ? stairsParts() : null, all = cal ? stairs.list : parts();
         const list = all.filter(function (p) { return p.tris.length; });
         const skipped = all.filter(function (p) { return !p.tris.length; }).map(function (p) { return p.fil.name; });
-        const stem = o && o.stem ? o.stem : stack ? t('stack.stem') + '_' + $('stackOrder').value : mix ? t('mix.stem') : cal ? t('td.stem') : 'lithochroma_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
+        const stem = o && o.stem ? o.stem : stack ? (stackKind() === 'mset' ? t('stack.stem.set') : stackKind() ? t('stack.stem.m') + (stackKind() === 'm2' ? '_2x' : '') : t('stack.stem') + '_' + $('stackOrder').value) : mix ? t('mix.stem') : cal ? t('td.stem') : 'lithochroma_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
         let tris = 0;
         list.forEach(function (p) { tris += p.tris.length / 9; });
         if (kind === '3mf' || cal) {
-          const pl = list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris, slot: p.fil.slot }; });
+          const pl = list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris, slot: p.fil.slot, group: p.group, groupName: p.groupName, groupSet: p.groupSet }; });
           // Fine color zone: pass along the height range with half the layer height for OrcaSlicer / Bambu Studio
           const fine = !cal && g.hz < g.h ? CL.ranges3mf([{ min: g.base, max: state.zFlat, layer: g.hz }]) : null;
           // Print settings travel with the object, so the slicer does not need to be set by hand
@@ -1819,12 +1878,12 @@
         }
         if (cal) {
           const c = stairs.card;
-          msg.textContent = t('exp.done.cal', { sum: mix ? mixSummary(c) : tdSummary(c), tris: tris.toLocaleString(CL.locale()) });
+          msg.textContent = t('exp.done.cal', { sum: mix ? c.summary || mixSummary(c) : tdSummary(c), tris: tris.toLocaleString(CL.locale()) });
         } else {
           msg.textContent = t('exp.done', { slots: list.map(function (p) { return p.fil.slot + ' = ' + p.fil.name; }).join(', '), tris: tris.toLocaleString(CL.locale()) }) +
             (g.hz < g.h ? t('exp.fine', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) }) : '') + (skipped.length ? t('exp.skipped', { names: skipped.join(', ') }) : '');
         }
-        showSlicer(cal ? slicerSections({ first: 0.2, layer: 0.1, slots: mix ? stairs.list : null, range: '', is3mf: true }) : printRows(list, kind === '3mf'), stem, !cal && !skinTest);
+        showSlicer(cal ? slicerSections({ first: 0.2, layer: 0.1, slots: mix ? stairs.list.filter(function (p, i, a) { return a.findIndex(function (q) { return q.fil.slot === p.fil.slot; }) === i; }) : null, range: '', is3mf: true }) : printRows(list, kind === '3mf'), stem, !cal && !skinTest);
       } catch (e) {
         msg.textContent = exportFail(e);
       }
@@ -1900,10 +1959,11 @@
   // (or still being fitted) without being told.
   // Start values of a measured set (CL.KIT_START) stand in for the automatic run in beginner mode, until the
   // user asks for a fit to the picture (fitWanted, until the next picture or set).
+  const TABLE_START = { zone: 7, range: 1.5 }; // a set with a stack table and no start values of its own: the measuring card's 7 color layers
   let fitWanted = false, startOnly = false;
   let optUndo = null; // the layer settings as they were before the last optimization, for the button "Undo"
   function startValues() {
-    const s = (CL.KIT_START || {})[kitSel.value];
+    const s = makerPalette() ? (CL.KIT_PALETTE_START || {})[kitSel.value] || TABLE_START : (CL.KIT_START || {})[kitSel.value];
     return s && s.zone >= 2 && s.range >= RANGE_MIN && simple() && !fitWanted && !skinTest ? s : null;
   }
   function applyStart(s) {
@@ -2661,7 +2721,7 @@
         zoomReset(); syncAspect(); compute();
         // a set whose stacks come from its measured table (stack choice "pixel") is not fitted photo by photo:
         // the table decides, every photo gets the start values of the set
-        const fixed = CL.tuningFor(kitSel.value).match === 'pixel' && (CL.KIT_START || {})[kitSel.value];
+        const fixed = makerPalette() ? (CL.KIT_PALETTE_START || {})[kitSel.value] || TABLE_START : CL.tuningFor(kitSel.value).match === 'pixel' && (CL.KIT_START || {})[kitSel.value];
         plateFixed = !!fixed;
         if (fixed) { startOnly = false; applyStart(fixed); } else await optimise();
         if (run.cancel || !state) break;
@@ -2807,6 +2867,16 @@
     out.photos.sort(function (a, b) { return RES_IDS.indexOf(a.id) - RES_IDS.indexOf(b.id) || (a.file < b.file ? -1 : 1); });
     return out;
   }
+  // A photo of the tab opens large on the page; a click or Esc closes it. Without the dialog the link opens the file.
+  $('results').addEventListener('click', function (ev) {
+    const a = ev.target && ev.target.closest ? ev.target.closest('figure a') : null, dlg = $('zoomDlg');
+    if (!a || !dlg || !dlg.showModal || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    ev.preventDefault();
+    const img = $('zoomImg'), small = a.querySelector('img:last-of-type');
+    img.src = a.getAttribute('href'); img.alt = small ? small.alt : '';
+    dlg.showModal();
+  });
+  if ($('zoomDlg')) $('zoomDlg').addEventListener('click', function () { $('zoomDlg').close(); });
   function resDraw(lib) {
     const kits = Object.keys(CL.FILAMENT_KITS).filter(function (k) { return k !== 'generic'; });
     const url = function (k, f) { return 'img/results/' + encodeURIComponent(k) + '/' + encodeURIComponent(f); };
@@ -2816,7 +2886,7 @@
       return '<figure><a href="' + u + '" target="_blank" rel="noopener">' + body + '</a><figcaption>' + esc(cap) + '</figcaption></figure>';
     };
     const block = function (k, head, list, wide, cap) {
-      return list.length ? '<h3>' + esc(head) + '</h3><div class="resgrid' + (wide ? ' wide' : '') + '">' + list.map(function (p) { return fig(k, p, cap(p)); }).join('') + '</div>' : '';
+      return list.length ? '<h3>' + esc(head) + '</h3><div class="resgrid' + (wide === true ? ' wide' : wide ? ' ' + wide : '') + '">' + list.map(function (p) { return fig(k, p, cap(p)); }).join('') + '</div>' : '';
     };
     const plain = function (p) { return p.file.replace(/\.[a-z]+$/i, ''); };
     // A plate photo whose name lists its test pictures (plate-macaws-lake-family-pets.jpg, row by row) is
@@ -2879,12 +2949,12 @@
         return has(key) ? '<div class="resuse ' + cls + '"><h3>' + esc(t(head)) + '</h3><ul>' + t(key).split('|').map(function (x) { return '<li>' + esc(x.trim()) + '</li>'; }).join('') + '</ul></div>' : '';
       };
       const use = list('res.good.' + k, 'good', 'res.good') + list('res.bad.' + k, 'bad', 'res.bad');
-      return '<article id="res_' + esc(k) + '"><header><h2>' + esc(CL.FILAMENT_KITS[k]) + '</h2>' + ((CL.FILAMENT_LINKS || {})[k] ? '<p class="resbuy"><a href="' + esc(CL.FILAMENT_LINKS[k]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</header>' +
+      return '<article id="res_' + esc(k) + '"><header><h2>' + esc(CL.FILAMENT_KITS[k]) + (kitReady(k) ? '' : ' <small class="soon">' + esc(t('res.soon')) + '</small>') + '</h2>' + ((CL.FILAMENT_LINKS || {})[k] ? '<p class="resbuy"><a href="' + esc(CL.FILAMENT_LINKS[k]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</header>' +
         '<div class="rescols"><div>' + (use || '<p class="resnone">' + esc(t('res.nouse')) + '</p>') + '</div><div>' + table + '</div></div>' +
         pair(k, s.ref) + block(k, t('res.photos'), s.photos, false, function (p) { return t('plate.img.' + p.id); }) + plates(k, s.plate) +
-          block(k, t('res.cal'), s.cal, true, plain) + block(k, t('res.more'), s.more, false, plain) + '</article>';
+          block(k, t('res.cal'), s.cal, 'thumbs', plain) + block(k, t('res.more'), s.more, false, plain) + '</article>';
     }).join('');
-    $('resNav').innerHTML = kits.map(function (k) { return '<button type="button" data-kit="' + esc(k) + '">' + esc(CL.FILAMENT_KITS[k]) + ' <small>· ' + esc(t('res.count', { n: (lib[k] || []).length })) + '</small></button>'; }).join('');
+    $('resNav').innerHTML = kits.map(function (k) { return '<button type="button" data-kit="' + esc(k) + '">' + esc(CL.FILAMENT_KITS[k]) + ' <small>· ' + esc(kitReady(k) ? t('res.count', { n: (lib[k] || []).length }) : t('res.soon')) + '</small></button>'; }).join('');
   }
   /**
    * What each set's statements (res.good.<set> / res.bad.<set>, split at |) say about a kind of picture or a wish:
@@ -2917,7 +2987,7 @@
     if (!what && !wish) { out.textContent = ''; return; }
     const fit = resFit(what, wish).filter(function (f) { return f.score > 0; }).slice(0, 2);
     out.innerHTML = fit.length ? fit.map(function (f, i) {
-      return '<div class="helpkit' + (i ? '' : ' first') + '"><small>' + esc(t(i ? 'help.also' : 'help.pick')) + '</small><b>' + esc(CL.FILAMENT_KITS[f.kit]) + '</b><ul>' +
+      return '<div class="helpkit' + (i ? '' : ' first') + '"><small>' + esc(t(i ? 'help.also' : 'help.pick')) + '</small><b>' + esc(CL.FILAMENT_KITS[f.kit]) + '</b>' + (kitReady(f.kit) ? '' : ' <small class="soon">' + esc(t('res.soon')) + '</small>') + '<ul>' +
         f.lines.map(function (l) { return '<li class="' + (l.good ? 'good' : 'bad') + '">' + esc(l.text) + '</li>'; }).join('') + '</ul>' +
         '<button type="button" class="link" data-kit="' + esc(f.kit) + '">' + esc(t('help.show')) + '</button>' +
         // the shop link of the set, marked as what it is; it has no part in which set is suggested
@@ -2964,6 +3034,8 @@
   // the level read off the card: the same setting as on the first tab, shown here too
   $('skinLvlCal').addEventListener('input', function () { $('skin_lvl').value = $('skinLvlCal').value; $('skin_lvl').dispatchEvent(new Event('input', { bubbles: true })); });
   $('skin_lvl').addEventListener('input', function () { $('skinLvlCal').value = $('skin_lvl').value; });
+  // another stack choice brings its own layers
+  $('stack_src').addEventListener('change', function () { fitWanted = false; const st = startValues(); if (st) applyStart(st); });
   const drop = $('drop');
   $('emptyPick').addEventListener('click', function () { $('file').click(); });
   $('emptyExample').addEventListener('click', loadExample);
@@ -3050,17 +3122,26 @@
    * Stack card as the filament values predict it: the 64 fields in the colors the current set should give
    * them, lit from behind. Drawn when the box is opened and whenever the set changes while it is open.
    */
+  /** 'mset', 'm1' or 'm2' while the measuring set or a measuring card is chosen in the list, else ''. */
+  function stackKind() { const mv = String($('stackMax').value || ''); return mv.charAt(0) === 'm' ? mv : ''; }
+  /** The card chosen in the box: measuring card, or stack card in the chosen order (the preview always shows one order). */
+  function stackCardNow(preview) {
+    const kind = stackKind(); if (kind) return CL.measureCard(kind !== 'm1');
+    const n = parseInt($('stackMax').value, 10);
+    return !preview && $('stackOrder').value === 'all' ? CL.stackCardAll(n) : preview ? CL.stackCard(n) : CL.stackCard(n, $('stackOrder').value);
+  }
   function stackDraw() {
     const cv = $('stackView'); if (!cv || !$('cal_stack').open) return;
-    const v = read(), card = CL.stackCard(parseInt($('stackMax').value, 10)), k = Math.max(4, Math.round(760 / (card.X * card.res))), ctx = cv.getContext('2d');
+    const v = read(), card = stackCardNow(true), k = Math.max(4, Math.round(760 / (card.X * card.res))), ctx = cv.getContext('2d');
     cv.width = Math.round(card.X * card.res * k); cv.height = Math.round(card.Y * card.res * k);
     const ab = CARD_ROLES.map(function (n) { return CL.absorbOf(fil(v, n), v.tau / 100, v.power); });
     const T = filaments(v, 3).carrier.stacks; // a set with measured stacks: the card as it was measured
-    const px = function (n) {
+    const px = function (n, white) {
+      white = white || card.white;
       const look = T ? CL.stackLook(T, n[0], n[1], n[2], CL.CARD_H) : null;
       const c = [0, 1, 2].map(function (ch) {
-        if (look) return Math.round(CL.linToSrgb(Math.exp(-ab[0][ch] * card.white) * look[ch]) * 255);
-        let d = ab[0][ch] * (card.white - CL.CARD_H * (n[0] + n[1] + n[2]));
+        if (look) return Math.round(CL.linToSrgb(Math.exp(-ab[0][ch] * white) * look[ch]) * 255);
+        let d = ab[0][ch] * (white - CL.CARD_H * (n[0] + n[1] + n[2]));
         for (let f = 0; f < 3; f++) d += CL.CARD_H * n[f] * ab[f + 1][ch];
         return Math.round(CL.linToSrgb(Math.exp(-d)) * 255);
       });
@@ -3070,22 +3151,29 @@
     ctx.fillStyle = css(px([0, 0, 0])); ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.font = '600 ' + Math.round(card.fields[0].w * 0.3 * k) + 'px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     card.fields.forEach(function (f) {
-      const c = px(f.n);
+      const c = px(f.n, f.white), plain = f.kind === 'white' || f.kind === 'ref';
       ctx.fillStyle = css(c); ctx.fillRect(f.x * k, f.y * k, f.w * k, f.h * k);
-      ctx.fillStyle = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 130 ? '#fff' : '#222'; ctx.fillText(f.n.join('/'), (f.x + f.w / 2) * k, (f.y + f.h / 2) * k);
+      ctx.fillStyle = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 130 ? '#fff' : '#222';
+      // a white field carries its thickness in mm, every other field its stack
+      ctx.fillText(plain ? f.white.toLocaleString(CL.locale()) : f.n.join('/'), (f.x + f.w / 2) * k, (f.y + f.h / 2) * k);
     });
+    (card.marks || []).concat(card.ids || []).forEach(function (m) { ctx.fillStyle = css(px([3, 2, 2], card.white + 1.2)); ctx.fillRect(m.x * k, m.y * k, m.w * k, m.h * k); });
   }
   $('cal_stack').addEventListener('toggle', stackDraw);
   /** The list "Fields" names the size of the card that will be printed: with all six orders the six-fold card. */
   function stackSizes() {
-    const all = $('stackOrder').value === 'all';
+    const all = $('stackOrder').value === 'all', kind = stackKind();
+    // the measuring card has one order only: cyan, magenta, yellow
+    $('stackOrderRow').hidden = !!kind; $('stackRead').hidden = !!kind; $('stackReadM').hidden = !kind; $('stackReadSet').hidden = kind !== 'mset';
     Array.prototype.forEach.call($('stackMax').options, function (o) {
+      if (String(o.value).charAt(0) === 'm') return;
       const big = parseInt(o.value, 10) > 3, key = 'stack.' + (all && !big ? 'all' : 'max') + o.value;
       o.disabled = all && big;
       o.setAttribute('data-i18n', key); o.textContent = t(key);
     });
   }
-  $('stackMax').addEventListener('change', stackDraw);
+  $('stackMax').addEventListener('change', function () { if (stackKind()) $('stackOrder').value = 'cmy'; stackSizes(); stackDraw(); });
+  stackSizes();
   // all six orders on one card: with more than 64 fields each it outgrows the print bed
   $('stackOrder').addEventListener('change', function () { if ($('stackOrder').value === 'all' && parseInt($('stackMax').value, 10) > 3) { $('stackMax').value = '3'; stackDraw(); } stackSizes(); });
   kitSel.addEventListener('input', function () { fitWanted = false; optUndo = null; setTimeout(stackDraw, 0); });

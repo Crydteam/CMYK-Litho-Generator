@@ -211,6 +211,97 @@
   };
 
   /**
+   * Measuring card: the print a set's color table is made from, photographed on the lamp.
+   *
+   * - every stack of cyan, magenta and yellow layers with at most CL.MEASURE_ZONE layers in all (120 stacks),
+   *   cyan lowest, yellow on top, in a color zone of CL.MEASURE_ZONE layers; all at the same thickness
+   * - white steps: fields without color, 0.2 mm thicker from step to step (the relief of a picture)
+   * - four stacks below 2 mm of white, to check that white on top darkens every stack alike
+   * twice = true: every field a second time, mirrored through the middle of the card, so uneven light
+   * averages out, and eight white fields in the middle. Three dark corner marks, none at the bottom right.
+   * variant 1: the same fields in another order, so every stack has other neighbours and another place.
+   * plain = true: the white plate, the same card without any color, to see how evenly lamp and camera
+   * show the area (its corner marks are thicker white). ids: one mark per number of the card (variant + 1,
+   * white plate 3) in the bottom margin.
+   * Fields in reading order: { n: [c, m, y], white: mm in all, kind: 'stack' | 'white' | 'check' | 'ref',
+   * copy: 1 | 2, col, row, x, y, w, h } (mm). Rows and columns carry their number in the margin.
+   */
+  CL.MEASURE_ZONE = 7;
+  CL.measureCard = function (twice, variant, plain) {
+    variant = variant === 1 ? 1 : 0;
+    const res = 0.25, M = 4, P = 44, MARG = 24, EMBOSS = 0.4, Z = CL.MEASURE_ZONE, flat = 0.3; // cell 1 mm, field 11 mm, margin 6 mm: the large card fits a lamp 21 cm wide
+    const zoneTop = CL.CARD_BASE + Z * CL.CARD_H, thin = Math.round((zoneTop + flat) * 1000) / 1000;
+    const list = [];
+    for (let y = 0; y <= Z; y++) for (let m = 0; m + y <= Z; m++) for (let c = 0; c + m + y <= Z; c++) list.push({ n: [c, m, y], white: thin, kind: 'stack' });
+    for (let i = 1; i <= 8; i++) list.push({ n: [0, 0, 0], white: Math.round((thin + 0.2 * i) * 1000) / 1000, kind: 'white' });
+    [[1, 1, 1], [2, 2, 1], [0, 3, 2], [3, 2, 0]].forEach(function (n) { list.push({ n: n, white: 2, kind: 'check' }); });
+    const cols = twice ? 17 : 12, rows = twice ? 16 : 11, slots = new Array(cols * rows).fill(null), base = list.slice();
+    if (variant) for (let j = 0; j < base.length; j++) list[j] = base[(j * 29 + 7) % base.length]; // 29 and 132 share no factor: every field once
+    if (plain) list.length = 0;
+    list.forEach(function (f, i) {
+      slots[i] = { n: f.n, white: f.white, kind: f.kind, copy: 1 };
+      if (twice) slots[cols * rows - 1 - i] = { n: f.n, white: f.white, kind: f.kind, copy: 2 };
+    });
+    for (let i = 0; i < slots.length; i++) if (!slots[i]) slots[i] = { n: [0, 0, 0], white: thin, kind: 'ref', copy: 1 };
+    const X = 2 * MARG + cols * P, Y = 2 * MARG + rows * P, bx = X / M, by = Y / M;
+    const relief = new Float32Array(X * Y).fill(flat), counts = [], lo = [], hi = [], fields = [], marks = [], ids = [], id = plain ? 3 : variant + 1;
+    for (let f = 0; f < 3; f++) { counts.push(new Uint8Array(bx * by)); lo.push(new Uint8Array(bx * by)); hi.push(new Uint8Array(bx * by)); }
+    const fill = function (cx, cy, cw, ch, n, top) { // cells, colored with the stack n below `top` mm of white above the zone
+      for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+        const q = (cy + j) * bx + cx + i;
+        let k = 0;
+        for (let f = 0; f < 3; f++) { counts[f][q] = n[f]; lo[f][q] = k; k += n[f]; hi[f][q] = k; }
+        for (let dy = 0; dy < M; dy++) for (let dx = 0; dx < M; dx++) relief[((cy + j) * M + dy) * X + (cx + i) * M + dx] = top;
+      }
+    };
+    const number = function (v, cx, cy) { // centered on (cx, cy), in pixels
+      const str = String(v), S = 2;
+      let tw = -1;
+      for (const ch of str) tw += FONT[ch][0].length + 1;
+      let px = Math.round(cx - tw * S / 2);
+      const py = Math.round(cy - 5 * S / 2);
+      for (const ch of str) {
+        const g = FONT[ch];
+        for (let fy = 0; fy < 5; fy++) for (let fx = 0; fx < g[0].length; fx++) {
+          if (g[fy][fx] !== '1') continue;
+          for (let dy = 0; dy < S; dy++) for (let dx = 0; dx < S; dx++) relief[(py + fy * S + dy) * X + px + fx * S + dx] = flat + EMBOSS;
+        }
+        px += (g[0].length + 1) * S;
+      }
+    };
+    for (let c = 0; c < cols; c++) number(c + 1, MARG + c * P + (P - M) / 2, MARG / 2);
+    for (let r = 0; r < rows; r++) number(r + 1, MARG / 2, MARG + r * P + (P - M) / 2);
+    slots.forEach(function (f, i) {
+      const col = i % cols, row = (i / cols) | 0, fx = MARG + col * P, fy = MARG + row * P;
+      // color in all cells of the field but the last row and column, which stay white as a gap to the next field
+      fill(fx / M, fy / M, P / M - 1, P / M - 1, f.n, Math.round((f.white - zoneTop) * 1000) / 1000);
+      fields.push({ n: f.n, white: f.white, kind: f.kind, copy: f.copy, col: col + 1, row: row + 1, x: fx * res, y: fy * res, w: (P - M) * res, h: (P - M) * res });
+    });
+    // corner marks 4 x 4 mm, as dark as the card gets: where the card lies in a photo and which way up
+    const dark = plain ? [0, 0, 0] : [3, 2, 2];
+    [[1, 1], [bx - 5, 1], [1, by - 5]].forEach(function (p) {
+      fill(p[0], p[1], 4, 4, dark, flat + 1.2);
+      marks.push({ x: p[0] * M * res, y: p[1] * M * res, w: 4 * M * res, h: 4 * M * res });
+    });
+    // the number of the card: so many marks in the middle of the bottom margin
+    for (let i = 0; i < id; i++) {
+      const cx = Math.round(bx / 2) - 3 * id + 6 * i + 1;
+      fill(cx, by - 5, 4, 4, dark, flat + 1.2);
+      ids.push({ x: cx * M * res, y: (by - 5) * M * res, w: 4 * M * res, h: 4 * M * res });
+    }
+    let volume = 0, top = 0;
+    for (let q = 0; q < relief.length; q++) { volume += (zoneTop + relief[q]) * res * res; if (relief[q] > top) top = relief[q]; }
+    return {
+      sol: { w: X, h: Y, bx: bx, by: by, m: M, counts: counts, lo: lo, hi: hi, zoneLayers: Z, relief: relief },
+      X: X, Y: Y, F: 0, res: res, h: CL.CARD_H, base: CL.CARD_BASE, fields: fields, marks: marks, ids: ids, id: id, variant: variant, plain: !!plain, cols: cols, rows: rows, twice: !!twice, max: Z, order: 'cmy', flat: flat, white: thin,
+      volume: volume, maxHeight: Math.round((zoneTop + top) * 100) / 100,
+    };
+  };
+
+  /** The measuring set: card 1, card 2 (the same fields in another order) and the white plate, all the same size. */
+  CL.measureSet = function () { return [CL.measureCard(true, 0), CL.measureCard(true, 1), CL.measureCard(true, 0, true)]; };
+
+  /**
    * Returns: { sol, X, Y, F, res, h, base, fields, cols, rows, volume, maxHeight }
    *   sol fits CL.buildMeshes (bands in the order cyan, magenta, yellow)
    */

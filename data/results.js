@@ -7,7 +7,7 @@
     'sunlu-pla-plus-cmyk': [],
     'snapmaker-snapspeed-pla-cmyk': [],
     'bavaria-pla-cmyk-lithophane': [],
-    'bambu-pla-basic-cmyk': ["calibration-card-2026-12-12.jpg","calibration-stack-card-2026-12-13.jpg"],
+    'bambu-pla-basic-cmyk': ["calibration-measuring-card-1-long-exposure.jpg","calibration-measuring-card-1.jpg","calibration-measuring-card-2-long-exposure.jpg","calibration-measuring-card-2.jpg"],
     'bambu-pla-palette': [],
     'extrudr-pla-litho': [],
   };

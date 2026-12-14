@@ -179,12 +179,75 @@
 
   /** All allowed layer combinations and their color relative to the pure carrier stack. */
   /**
+   * From a measured stack color to the picture color that stack stands for.
+   *
+   * A stack measured against the light (linear, relative to white) is darker and stronger than the picture color
+   * a print of it is taken for: the eye adapts to the lamp. CL.VIEW_RULE turns one into the other in L, a, b
+   * (constant, linear and second-order terms per channel). It was fitted on the one set where both are known
+   * for 120 stacks, the measuring card of Bambu Lab PLA Basic and the colors Bambu's own tool names for the
+   * same stacks (median difference 4 delta E 94; held out half 4). Whether it carries to other filaments is
+   * not known yet.
+   * CL.viewLab(r, g, b, out) gives L, a, b; CL.viewLin(r, g, b, out) the same as linear sRGB, clipped to 0..1.
+   */
+  CL.VIEW_RULE = [[5.05018,1.4321,-0.21883,-0.216926,-0.00552037,0.000160171,-0.000505042,0.00133142,0.00178156,-0.000673168],[9.17077,-0.667258,1.19673,-0.029232,0.0059856,-0.00116446,-0.00211976,-0.00449546,0.00168491,0.000535938],[12.8535,-0.20671,-0.550482,1.33275,0.000439177,0.00289047,0.00305728,0.00219563,-0.00808574,-0.00233947]];
+  const vF = function (t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }, vG = function (t) { return t > 6 / 29 ? t * t * t : 3 * (6 / 29) * (6 / 29) * (t - 4 / 29); };
+  CL.viewLab = function (r, g, b, out) {
+    const x = vF((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047), y = vF(r * 0.2126 + g * 0.7152 + b * 0.0722), z = vF((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883);
+    const L = 116 * y - 16, A = 500 * (x - y), B = 200 * (y - z), R = CL.VIEW_RULE;
+    for (let c = 0; c < 3; c++) { const k = R[c]; out[c] = k[0] + k[1] * L + k[2] * A + k[3] * B + k[4] * L * L + k[5] * A * A + k[6] * B * B + k[7] * L * A + k[8] * L * B + k[9] * A * B; }
+    if (out[0] < 0) out[0] = 0; else if (out[0] > 100) out[0] = 100;
+    return out;
+  };
+  CL.viewLin = function (r, g, b, out) {
+    CL.viewLab(r, g, b, out);
+    const fy = (out[0] + 16) / 116, X = 0.95047 * vG(fy + out[1] / 500), Y = vG(fy), Z = 1.08883 * vG(fy - out[2] / 200);
+    out[0] = 3.2406 * X - 1.5372 * Y - 0.4986 * Z; out[1] = -0.9689 * X + 1.8758 * Y + 0.0415 * Z; out[2] = 0.0557 * X - 0.2040 * Y + 1.0570 * Z;
+    for (let c = 0; c < 3; c++) out[c] = out[c] < 0 ? 0 : out[c] > 1 ? 1 : out[c];
+    return out;
+  };
+  /**
+   * The stack palette of a set from its measured table T (see CL.stackLook): one entry per stack of the table.
+   * palette: L, a, b, cyan, magenta, yellow layers per entry (the picture color of the stack, by CL.viewLab),
+   * for p.palette; lin: the measured linear r, g, b per entry, for p.paletteLin.
+   */
+  CL.stackPalette = function (T) {
+    const pal = [], lin = [], o = [0, 0, 0], Z = T.sum || 0, M = T.sum ? T.sum : T.max;
+    for (let y = 0; y <= M; y++) for (let m = 0; m <= M; m++) for (let c = 0; c <= M; c++) {
+      if (Z && c + m + y > Z) continue;
+      const t = CL.stackLook(T, c, m, y, T.h);
+      CL.viewLab(t[0], t[1], t[2], o);
+      pal.push(+o[0].toFixed(2), +o[1].toFixed(2), +o[2].toFixed(2), c, m, y); lin.push(t[0], t[1], t[2]);
+    }
+    return { palette: pal, lin: lin };
+  };
+  /**
    * Light that a stack of c, m, y layers of the three colors lets through, from a set's measured table T
    * (CL.KIT_STACKS), relative to white of the same thickness; h: layer height in mm. More layers of a color
    * than the card had: each further layer darkens like the last measured one. Another layer height than the
    * card's counts as that much more or less of the same material.
+   * A table of a measuring card (T.sum) holds only the stacks with at most T.sum layers in all, in the order of the
+   * card: yellow, then magenta, then cyan counting up. A taller stack: its tallest color loses layers until it fits,
+   * each darkening like that color's last layer does alone.
    */
   CL.stackLook = function (T, c, m, y, h) {
+    if (T.sum) {
+      const Z = T.sum, at = function (c, m, y) {
+        let i = 0;
+        for (let q = 0; q < y; q++) i += (Z - q + 1) * (Z - q + 2) / 2;
+        for (let q = 0; q < m; q++) i += Z - y - q + 1;
+        return T.t[i + c];
+      };
+      const n = [c, m, y], f = [1, 1, 1];
+      while (n[0] + n[1] + n[2] > Z) {
+        const j = n[0] >= n[1] && n[0] >= n[2] ? 0 : n[1] >= n[2] ? 1 : 2, k = Math.min(n[j], Z), a = [0, 0, 0], b = [0, 0, 0];
+        a[j] = k; b[j] = k - 1;
+        const hi = at(a[0], a[1], a[2]), lo = at(b[0], b[1], b[2]);
+        for (let ch = 0; ch < 3; ch++) f[ch] *= Math.min(1, hi[ch] / lo[ch]);
+        n[j]--;
+      }
+      const t = at(n[0], n[1], n[2]), e = h > 0 ? h / T.h : 1;
+      return [0, 1, 2].map(function (ch) { const x = t[ch] * f[ch]; return Math.abs(e - 1) < 1e-9 ? x : Math.pow(x, e); });
+    }
     const N = T.max + 1, t = T.t[Math.min(c, T.max) + N * (Math.min(m, T.max) + N * Math.min(y, T.max))], out = [t[0], t[1], t[2]];
     [[c, 1], [m, N], [y, N * N]].forEach(function (a) {
       const extra = a[0] - T.max;
@@ -336,6 +399,15 @@
     const mB = Math.max(1, p.m | 0);
     const bx = Math.ceil(w / mB), by = Math.ceil(H / mB);
     const tgt = new Float32Array(bx * by * 3), cnt = new Uint32Array(bx * by);
+    // Stack choice "pixel" with p.pixRelief: 'image': the relief is that of a plain lithophane, set by the image
+    // alone (thin where it is light, thick where it is dark, in a straight line over the gamma-encoded
+    // lightness), and the stack is chosen under it. Read from a probe picture run through the maker's own
+    // lithophane tool: there the white above a field is 1.0 mm for white and 2.5 mm for black, whatever lies below.
+    // p.palette (flat: L, a, b and the layers of the first three colors per entry, see data/palettes.js): the
+    // stack is looked up in that list by delta E 94 instead, and the relief follows the image as above
+    const PAL = p.match === 'pixel' && !follow && p.palette && p.palette.length >= 6 ? p.palette : null;
+    const PIX_IMG = p.match === 'pixel' && !follow && (p.pixRelief === 'image' || !!PAL);
+    const imgE = PIX_IMG ? new Float32Array(w * H) : null, imgCellE = PIX_IMG ? new Float32Array(bx * by) : null, imgT = PIX_IMG ? new Float32Array(bx * by * 3) : null;
     const rawT = p.match === 'hue' ? new Float32Array(bx * by * 3) : null; // targets without the carrier's tint, see nearestHue
     let hueCell = -1;
     const pixY = new Float32Array(w * H), tone3 = [0, 0, 0];
@@ -350,6 +422,11 @@
       const bj = (j / mB) | 0;
       for (let i = 0; i < w; i++) {
         const q = (j * w + i) * 3, b = bj * bx + ((i / mB) | 0);
+        if (PIX_IMG) {
+          const e = E * (1 - (0.299 * CL.linToSrgb(data[q]) + 0.587 * CL.linToSrgb(data[q + 1]) + 0.114 * CL.linToSrgb(data[q + 2])));
+          imgE[j * w + i] = e > 0 ? (e < E ? e : E) : 0; imgCellE[b] += imgE[j * w + i];
+          imgT[b * 3] += data[q]; imgT[b * 3 + 1] += data[q + 1]; imgT[b * 3 + 2] += data[q + 2];
+        }
         CL.tone(K, data[q], data[q + 1], data[q + 2], tone3, 0);
         if (rawT) { rawT[b * 3] += tone3[0]; rawT[b * 3 + 1] += tone3[1]; rawT[b * 3 + 2] += tone3[2]; }
         if (adapt) adapt(tone3, 0);
@@ -665,13 +742,97 @@
     // The stack is rated as it is, without the relief (p.pixL: weight of the lightness, 1 without it): a tone
     // between the bare carrier and a far stronger stack (skin, a pale shirt) then goes to the stack of its hue
     // instead of staying white, and a dark tone gets the many layers that make it dark.
+    // A tone with hardly any color of its own (gray, beige, fur: Oklab chroma below p.pixGray0, fading out up to
+    // p.pixGray1) is rated the other way: every stack under the relief that brings it to the tone's brightness.
+    // A gray then stays on the bare carrier and gets its darkness from the relief, a black gets the dark
+    // stack, and no gray turns into the green or violet stack that happens to be as light as it. That is what
+    // the files of the maker's own lithophane tool show: the white above one and the same stack is thin
+    // where the image is light and thick where it is dark.
+    const PIX_G0 = p.pixGray0 >= 0 ? p.pixGray0 : 0.03, PIX_G1 = p.pixGray1 > PIX_G0 ? p.pixGray1 : PIX_G0 + 0.02;
     const pT = [0, 0, 0], pK = [0, 0, 0], PIX_L = p.pixL >= 0 ? p.pixL : 1, pixLab = PIXEL ? new Float64Array(nc * 3) : null;
     if (PIXEL) for (let k = 0; k < nc; k++) { okl(cand[k * 3], cand[k * 3 + 1], cand[k * 3 + 2], pK); pixLab[k * 3] = pK[0]; pixLab[k * 3 + 1] = pK[1]; pixLab[k * 3 + 2] = pK[2]; }
-    const nearestPixel = function (tr, tg, tb) {
+    // the stack whose color under e mm of carrier is nearest to the color itself
+    const nearestUnder = function (tr, tg, tb, e) {
       okl(tr, tg, tb, pT);
+      const w0 = Math.exp(-aW[0] * e), w1 = Math.exp(-aW[1] * e), w2 = Math.exp(-aW[2] * e);
       let best = 0, bd = Infinity;
       for (let k = 0; k < nc; k++) {
-        const dL = pixLab[k * 3] - pT[0], dA = pixLab[k * 3 + 1] - pT[1], dB = pixLab[k * 3 + 2] - pT[2], d = PIX_L * dL * dL + dA * dA + dB * dB + 2e-6 * pixLayers[k];
+        okl(cand[k * 3] * w0, cand[k * 3 + 1] * w1, cand[k * 3 + 2] * w2, pK);
+        const dL = pK[0] - pT[0], dA = pK[1] - pT[1], dB = pK[2] - pT[2], d = PIX_L * dL * dL + dA * dA + dB * dB + 2e-6 * pixLayers[k];
+        if (d < bd) { bd = d; best = k; }
+      }
+      return best;
+    };
+    // palette entries whose stack is among the candidates (fewer color layers allowed: the others are left out)
+    let palK = null;
+    if (PAL) {
+      const at = {};
+      for (let k = 0; k < nc; k++) { let key = 0, rest = 0; for (let q = 0; q < nb; q++) { if (q < 3) key = key * 16 + digits[k * nb + q]; else rest += digits[k * nb + q]; } if (!rest) at[key] = k; }
+      palK = new Int32Array(PAL.length / 6);
+      for (let i = 0; i < palK.length; i++) { const k = at[(PAL[i * 6 + 3] * 16 + PAL[i * 6 + 4]) * 16 + PAL[i * 6 + 5]]; palK[i] = k === undefined ? -1 : k; }
+    }
+    const labF = function (t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; };
+    // the palette's entry for a color: the smallest delta E 94; -1 without one
+    const nearestEntry = function (r, g, b) {
+      const x = labF((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047), y = labF(r * 0.2126 + g * 0.7152 + b * 0.0722), z = labF((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883);
+      const L = 116 * y - 16, A = 500 * (x - y), B = 200 * (y - z), c1 = Math.sqrt(A * A + B * B), sc = 1 + 0.045 * c1, sh = 1 + 0.015 * c1;
+      let best = -1, bd = Infinity;
+      for (let i = 0; i < palK.length; i++) {
+        if (palK[i] < 0) continue;
+        const dL = L - PAL[i * 6], dA = A - PAL[i * 6 + 1], dB = B - PAL[i * 6 + 2], dC = c1 - Math.sqrt(PAL[i * 6 + 1] * PAL[i * 6 + 1] + PAL[i * 6 + 2] * PAL[i * 6 + 2]);
+        const dH2 = Math.max(0, dA * dA + dB * dB - dC * dC), d = dL * dL + (dC / sc) * (dC / sc) + dH2 / (sh * sh);
+        if (d < bd) { bd = d; best = i; }
+      }
+      return best;
+    };
+    // p.paletteLin (linear r, g, b per entry: the stack as measured against the light, relative to white): the
+    // preview shows every cell as its entry under the relief above it, turned into a picture color by CL.viewLin.
+    // So the table that chooses the stack also draws it.
+    const VIEW = PAL && p.paletteLin && p.paletteLin.length === PAL.length / 2 ? p.paletteLin : null, entryOf = VIEW ? new Int16Array(bx * by) : null, view3 = [0, 0, 0];
+    // With such a table every stack stands for several picture colors: itself, and itself under more white, in
+    // VIEW_LV steps up to p.paletteSpan of the relief range (a maker's table lists a stack several times the same
+    // way). A cell gets the stack of the nearest of all these colors (delta E 94), and the preview shows that
+    // color; the relief follows the image's brightness. p.paletteBare: true knows each stack once, bare.
+    const VIEW_LV = VIEW && p.paletteBare !== true ? 9 : 1, VIEW_SPAN = isFinite(p.paletteSpan) ? Math.max(0, Math.min(1, p.paletteSpan)) : 0.75, viewLab = VIEW ? new Float32Array(VIEW_LV * palK.length * 3) : null, lvOf = VIEW ? new Uint8Array(bx * by) : null, lvW = new Float32Array(VIEW_LV * 3);
+    for (let lv = 0; lv < VIEW_LV; lv++) { const e = VIEW_LV > 1 ? E * VIEW_SPAN * lv / (VIEW_LV - 1) : 0; lvW[lv * 3] = Math.exp(-aW[0] * e); lvW[lv * 3 + 1] = Math.exp(-aW[1] * e); lvW[lv * 3 + 2] = Math.exp(-aW[2] * e); }
+    if (viewLab) for (let lv = 0; lv < VIEW_LV; lv++) for (let i = 0; i < palK.length; i++) { CL.viewLab(VIEW[i * 3] * lvW[lv * 3], VIEW[i * 3 + 1] * lvW[lv * 3 + 1], VIEW[i * 3 + 2] * lvW[lv * 3 + 2], view3); const o = (lv * palK.length + i) * 3; viewLab[o] = view3[0]; viewLab[o + 1] = view3[1]; viewLab[o + 2] = view3[2]; }
+    // the nearest of all stacks and levels: level * entries + entry; -1 without one. Photos repeat their colors,
+    // so the answer is kept per color (8 bits a channel of the square root, finer than the photo's own steps).
+    const viewSeen = new Map();
+    const nearestView = function (r, g, b) {
+      const key = (Math.round(Math.sqrt(r) * 255) << 16) | (Math.round(Math.sqrt(g) * 255) << 8) | Math.round(Math.sqrt(b) * 255), seen = viewSeen.get(key);
+      if (seen !== undefined) return seen;
+      const hit = nearestViewRaw(r, g, b); viewSeen.set(key, hit); return hit;
+    };
+    const nearestViewRaw = function (r, g, b) {
+      const x = labF((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047), y = labF(r * 0.2126 + g * 0.7152 + b * 0.0722), z = labF((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883);
+      const L = 116 * y - 16, A = 500 * (x - y), B = 200 * (y - z), c1 = Math.sqrt(A * A + B * B), sc = 1 + 0.045 * c1, sh = 1 + 0.015 * c1;
+      let best = -1, bd = Infinity;
+      for (let lv = 0; lv < VIEW_LV; lv++) for (let i = 0; i < palK.length; i++) {
+        if (palK[i] < 0) continue;
+        const o = (lv * palK.length + i) * 3, dL = L - viewLab[o], dA = A - viewLab[o + 1], dB = B - viewLab[o + 2], dC = c1 - Math.sqrt(viewLab[o + 1] * viewLab[o + 1] + viewLab[o + 2] * viewLab[o + 2]);
+        const dH2 = Math.max(0, dA * dA + dB * dB - dC * dC), d = dL * dL + (dC / sc) * (dC / sc) + dH2 / (sh * sh) + 1e-4 * (PAL[i * 6 + 3] + PAL[i * 6 + 4] + PAL[i * 6 + 5]);
+        if (d < bd) { bd = d; best = lv * palK.length + i; }
+      }
+      return best;
+    };
+    const nearestPixel = function (tr, tg, tb) {
+      okl(tr, tg, tb, pT);
+      const tL = pT[0], tA = pT[1], tB = pT[2], ch = Math.sqrt(tA * tA + tB * tB);
+      // share of the rating "stack as it is"; the rest rates the stack under the relief that matches the brightness
+      const wB = ch >= PIX_G1 ? 1 : ch <= PIX_G0 ? 0 : (ch - PIX_G0) / (PIX_G1 - PIX_G0), lY = wB < 1 ? Math.log(LR * tr + LG * tg + LB * tb) : 0;
+      let best = 0, bd = Infinity;
+      for (let k = 0; k < nc; k++) {
+        const dL = pixLab[k * 3] - tL, dA = pixLab[k * 3 + 1] - tA, dB = pixLab[k * 3 + 2] - tB;
+        let d = PIX_L * dL * dL + dA * dA + dB * dB;
+        if (wB < 1) {
+          let e = eOf(Math.log(candY[k]) - lY);
+          if (!(e > 0)) e = 0; else if (e > E) e = E;
+          okl(cand[k * 3] * Math.exp(-aW[0] * e), cand[k * 3 + 1] * Math.exp(-aW[1] * e), cand[k * 3 + 2] * Math.exp(-aW[2] * e), pK);
+          const eL = pK[0] - tL, eA = pK[1] - tA, eB = pK[2] - tB;
+          d = wB * d + (1 - wB) * (eL * eL + eA * eA + eB * eB);
+        }
+        d += 2e-6 * pixLayers[k];
         if (d < bd) { bd = d; best = k; }
       }
       return best;
@@ -680,6 +841,8 @@
     for (let bj = 0; bj < by; bj++) for (let bi = 0; bi < bx; bi++) {
       const b = bj * bx + bi;
       const r0 = Math.max(1e-4, tgt[b * 3]), g0 = Math.max(1e-4, tgt[b * 3 + 1]), b0 = Math.max(1e-4, tgt[b * 3 + 2]);
+      if (PAL) { const n1 = 1 / Math.max(1, cnt[b]), r1 = Math.min(1, imgT[b * 3] * n1), g1 = Math.min(1, imgT[b * 3 + 1] * n1), b1 = Math.min(1, imgT[b * 3 + 2] * n1), hit = viewLab ? nearestView(r1, g1, b1) : nearestEntry(r1, g1, b1), en = hit < 0 ? -1 : hit % palK.length; choice[b] = en < 0 ? 0 : palK[en]; if (entryOf) { entryOf[b] = en; lvOf[b] = hit < 0 ? 0 : (hit / palK.length) | 0; } continue; }
+      if (PIX_IMG) { const n1 = 1 / Math.max(1, cnt[b]); choice[b] = nearestUnder(Math.max(1e-4, imgT[b * 3] * n1), Math.max(1e-4, imgT[b * 3 + 1] * n1), Math.max(1e-4, imgT[b * 3 + 2] * n1), p.pixBare === true ? 0 : imgCellE[b] * n1); continue; }
       if (PIXEL) { choice[b] = nearestPixel(r0, g0, b0); continue; }
       if (follow) {
         hueCell = b;
@@ -944,7 +1107,7 @@
         const x1 = x0 < bx - 1 ? x0 + 1 : x0, y1 = y0 < by - 1 ? y0 + 1 : y0;
         const tx = Math.min(1, fx - x0), ty = Math.min(1, fy - y0);
         const zy = zoneY[y0 * bx + x0] * (1 - tx) * (1 - ty) + zoneY[y0 * bx + x1] * tx * (1 - ty) + zoneY[y1 * bx + x0] * (1 - tx) * ty + zoneY[y1 * bx + x1] * tx * ty;
-        let e = eOf(zy - Math.log(Math.max(1e-5, pixY[j * w + i])));
+        let e = PIX_IMG ? imgE[j * w + i] : eOf(zy - Math.log(Math.max(1e-5, pixY[j * w + i])));
         if (follow) {
           // The layers were chosen under the relief of the image; the relief then makes up what they leave
           // too light or too dark, pixel by pixel. Without that every cell whose stack is a little off shows
@@ -1016,6 +1179,9 @@
       for (let q = 0; q < relief.length; q++) if (relief[q] > open[q] + rise) relief[q] = open[q] + rise;
     }
 
+    // the frame is the carrier at full thickness
+    let lookFrame = null;
+    if (VIEW) lookFrame = CL.viewLin(Math.exp(-aW[0] * E), Math.exp(-aW[1] * E), Math.exp(-aW[2] * E), [0, 0, 0]);
     // Simulation per pixel
     for (let j = 0; j < H; j++) {
       const bj = (j / mB) | 0;
@@ -1036,6 +1202,15 @@
         let cbl = cand[k00 + 2] * w00 + cand[k10 + 2] * w10 + cand[k01 + 2] * w01 + cand[k11 + 2] * w11;
         const e = relief[q];
         relief[q] = p.tmin + e;
+        if (VIEW) {
+          // each cell as the color its stack was chosen for; between the cell centers they run into each other
+          const e00 = entryOf[y0 * bx + x0], e10 = entryOf[y0 * bx + x1], e01 = entryOf[y1 * bx + x0], e11 = entryOf[y1 * bx + x1];
+          if (e00 >= 0 && e10 >= 0 && e01 >= 0 && e11 >= 0) {
+            const c00 = y0 * bx + x0, c10 = y0 * bx + x1, c01 = y1 * bx + x0, c11 = y1 * bx + x1, l00 = lvOf[c00] * 3, l10 = lvOf[c10] * 3, l01 = lvOf[c01] * 3, l11 = lvOf[c11] * 3;
+            const vr = VIEW[e00 * 3] * lvW[l00] * w00 + VIEW[e10 * 3] * lvW[l10] * w10 + VIEW[e01 * 3] * lvW[l01] * w01 + VIEW[e11 * 3] * lvW[l11] * w11, vg = VIEW[e00 * 3 + 1] * lvW[l00 + 1] * w00 + VIEW[e10 * 3 + 1] * lvW[l10 + 1] * w10 + VIEW[e01 * 3 + 1] * lvW[l01 + 1] * w01 + VIEW[e11 * 3 + 1] * lvW[l11 + 1] * w11, vb = VIEW[e00 * 3 + 2] * lvW[l00 + 2] * w00 + VIEW[e10 * 3 + 2] * lvW[l10 + 2] * w10 + VIEW[e01 * 3 + 2] * lvW[l01 + 2] * w01 + VIEW[e11 * 3 + 2] * lvW[l11 + 2] * w11;
+            CL.viewLin(vr, vg, vb, view3); sim[q * 3] = view3[0]; sim[q * 3 + 1] = view3[1]; sim[q * 3 + 2] = view3[2]; continue;
+          }
+        }
         if (scatterOn) {
           // blur radius in cells for this pixel, blended between the precomputed levels 0..3
           let rho = p.scatter * (p.tmin + e) / p.cell;
@@ -1054,7 +1229,7 @@
     return {
       w: w, h: H, bx: bx, by: by, m: mB, mix: mix, counts: counts, lo: lo, hi: hi, zoneLayers: zoneLayers,
       relief: relief, sim: sim, contrast: 1 / K, toned: !!adapt,
-      frameSim: [Math.exp(-aW[0] * E), Math.exp(-aW[1] * E), Math.exp(-aW[2] * E)],
+      frameSim: lookFrame || [Math.exp(-aW[0] * E), Math.exp(-aW[1] * E), Math.exp(-aW[2] * E)],
     };
   };
 
