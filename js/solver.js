@@ -1198,7 +1198,7 @@
     // FRAME_EDGE (red, green, blue) is what the photos of the printed test plate show (three lamps, frame against the
     // white shirt on the same photo: 0.30 / 0.25 / 0.19 at 1.5 mm) divided by what the white lets through at that depth.
     const FRAME_EDGE = [0.54, 0.47, 0.55];
-    const lookFrame = VIEW ? FRAME_EDGE.map(function (x, c) { return x * Math.exp(-aW[c] * E); }) : null;
+    const frameSim = FRAME_EDGE.map(function (x, c) { return x * Math.exp(-aW[c] * E); });
     // Simulation per pixel. The picture color of every stack and level is worked out once (hitLin).
     const hitLin = viewLab ? new Float64Array(viewLab.length) : null, hitDone = viewLab ? new Uint8Array(viewLab.length / 3) : null;
     for (let j = 0; j < H; j++) {
@@ -1259,7 +1259,7 @@
     return {
       w: w, h: H, bx: bx, by: by, m: mB, mix: mix, counts: counts, lo: lo, hi: hi, zoneLayers: zoneLayers,
       relief: relief, sim: sim, contrast: 1 / K, toned: !!adapt,
-      frameSim: lookFrame || [Math.exp(-aW[0] * E), Math.exp(-aW[1] * E), Math.exp(-aW[2] * E)],
+      frameSim: frameSim,
     };
   };
 
