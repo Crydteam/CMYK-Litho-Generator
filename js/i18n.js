@@ -124,6 +124,8 @@
     'kit.buy': ['Buy this set', 'Dieses Set kaufen'],
     'kit.ad': ['(affiliate link)', '(Affiliate-Link)'],
     'kit.custom': ['Chosen individually', 'Einzeln gewählt'],
+    'kit.own': ['Generic (your own filaments)', 'Generisch (eigene Filamente)'],
+    'kit.own.hint': ['Enter color and TD of your filaments below. Preview and print are calculated from these values.', 'Trag unten Farbe und TD deiner Filamente ein. Vorschau und Druck werden aus diesen Werten berechnet.'],
     'kit.generic': ['Generic (starting values)', 'Generisch (Startwerte)'],
     'generic': ['Generic', 'Generisch'],
     'custom.values': ['Custom values', 'Eigene Werte'],

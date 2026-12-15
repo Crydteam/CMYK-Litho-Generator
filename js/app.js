@@ -19,6 +19,7 @@
     // slicer slot per filament; counted through the filaments in use, see syncSlots()
     white_slot: 1, cyan_slot: 2, magenta_slot: 3, yellow_slot: 4, grey_slot: 5, black_slot: 6,
     swap: 60, // seconds per filament change, only for the time estimate
+    own_fil: false, // pro mode: "Generic" is chosen as the set, see ownOn()
     white_db: 'generic-white', grey_db: 'generic-grey', black_db: 'generic-black', cyan_db: 'generic-cyan', magenta_db: 'generic-magenta', yellow_db: 'generic-yellow',
     white_on: true, white_hex: '#ffffff', white_name: 'White', white_td: 4.0,
     grey_on: false, grey_hex: '#8c8c8c', grey_name: 'Gray', grey_td: 2.0,
@@ -80,6 +81,11 @@
     apply(all);
   }
   function apply(v) {
+    // which filaments the lists offer depends on these two: first they, then the lists, then what is selected in them
+    if ('own_fil' in v || 'pro' in v) {
+      ['own_fil', 'pro'].forEach(function (k) { if (k in v) document.querySelector('[data-p="' + k + '"]').checked = !!v[k]; });
+      relabelLists();
+    }
     inputs.forEach(function (el) {
       const k = el.dataset.p;
       if (!(k in v)) return;
@@ -233,6 +239,10 @@
   // from single filament values: for working on a set whose measuring cards are not read yet, and for the tests.
   const ALL_SETS = /[?&]sets=all(&|$)/.test(String(location.search || ''));
   const READY = Object.keys(KITS).filter(function (k) { return kitReady(k) && (CL.FILAMENTS || []).some(function (e) { return e.kit === k; }); });
+  // "Generic" is offered in pro mode only: color and TD of every filament are the user's own entries and the stacks
+  // are calculated from them. The choice is a setting of its own (own_fil), because the starting values are the
+  // generic ones as well and lead to the first offered set.
+  const ownOn = function () { return !ALL_SETS && document.querySelector('[data-p="pro"]').checked && $('own_fil').checked; };
   // Skin tones as fine lines: level 0 to 5 (0 = off, 3 = as calculated). The portrait test card prints all six
   // levels side by side, numbered; the level whose skin looks best is entered as skin_lvl.
   const SKIN_GAIN = [0, 0.5, 0.75, 1, 1.5, 2];
@@ -267,6 +277,7 @@
     DB.filter(function (e) { return e.kit === kitSel.value; }).forEach(function (e) {
       a[e.role + '_db'] = e.id; a[e.role + '_hex'] = e.hex; a[e.role + '_td'] = e.td; a[e.role + '_name'] = partName(e);
     });
+    if (!ALL_SETS) a.own_fil = kitSel.value === 'generic';
     Object.keys(a).forEach(function (k) { old[k] = cur[k]; });
     // What the set replaces and no list brings back: a color or TD value entered by hand, a part name typed in
     const lost = ROLES.some(function (r) {
@@ -289,10 +300,12 @@
     document.querySelectorAll('select[data-role]').forEach(function (sel) {
       // a color that an offered set brings is chosen from those sets; the others (gray, black) keep the whole list
       const role = sel.dataset.role, own = DB.filter(function (e) { return e.role === role && READY.indexOf(e.kit) >= 0; });
-      fill(sel, own.length && !ALL_SETS ? own.map(function (e) { return [e.id, dbName(e)]; }) : [['', t('custom.values')]].concat(DB.filter(function (e) { return e.role === role; }).map(function (e) { return [e.id, dbName(e)]; })));
+      fill(sel, own.length && ownOn() ? [['', t('custom.values')]].concat(DB.filter(function (e) { return e.role === role && (isGeneric(e) || READY.indexOf(e.kit) >= 0); }).map(function (e) { return [e.id, dbName(e)]; })) :
+        own.length && !ALL_SETS ? own.map(function (e) { return [e.id, dbName(e)]; }) : [['', t('custom.values')]].concat(DB.filter(function (e) { return e.role === role; }).map(function (e) { return [e.id, dbName(e)]; })));
     });
     fill(kitSel, ALL_SETS ? [['', t('kit.custom')]].concat(Object.keys(KITS).filter(function (k) { return DB.some(function (e) { return e.kit === k; }); })
       .map(function (k) { return [k, k === 'generic' ? t('kit.generic') : KITS[k]]; })) : READY.map(function (k) { return [k, KITS[k]]; })
+      .concat(document.querySelector('[data-p="pro"]').checked ? [['generic', t('kit.own')]] : [])
       // the sets that are not offered yet: listed and grayed out, they cannot be chosen
       .concat(Object.keys(KITS).filter(function (k) { return k !== 'generic' && !kitReady(k) && DB.some(function (e) { return e.kit === k; }); }).map(function (k) { return [k, KITS[k] + ' – ' + t('res.soon'), true]; })));
     document.querySelectorAll('#nozzle option').forEach(function (o) { o.textContent = dec(o.value); });
@@ -323,12 +336,17 @@
       if (es.length > size && es.every(function (e) { return cur(e.role) === e.id; })) { found = k; size = es.length; }
     });
     // anything else (starting values, a set that is not offered yet, colors mixed from several sets) becomes the first offered set
-    if (!ALL_SETS && !kitReady(found) && READY.length) {
-      const a = {}; found = READY[0];
+    // except in pro mode with "Generic": there any values stand
+    if (!ALL_SETS && !kitReady(found) && ownOn()) found = 'generic';
+    else if (!ALL_SETS && !kitReady(found) && READY.length) {
+      const a = { own_fil: false }; found = READY[0];
       DB.filter(function (e) { return e.kit === found; }).forEach(function (e) { a[e.role + '_db'] = e.id; a[e.role + '_hex'] = e.hex; a[e.role + '_td'] = e.td; a[e.role + '_name'] = partName(e); });
       apply(a);
     }
+    // all four picked from one offered set: that is the set
+    if (found !== 'generic' && $('own_fil').checked) apply({ own_fil: false });
     kitSel.value = found;
+    $('kitOwn').hidden = ALL_SETS || found !== 'generic';
     // a set with a stack table starts on the values of its measuring card: nothing to optimize
     document.body.classList.toggle('table-set', kitReady(found));
     $('stackSrcRow').hidden = !(CL.KIT_PALETTES || {})[found] || !!(CL.KIT_PALETTE_ONLY || {})[found];
@@ -648,7 +666,9 @@
   // keeps those values under a key of their own, and the switch back to pro returns them. Which values: the keys
   // autoSettings() returns, so the two cannot drift apart. With nothing kept (first switch to pro, storage
   // blocked or full) the automatic values stay in the fields.
+  // The filaments entered under "Generic", which beginner mode does not offer, are kept and returned the same way.
   const PRO_KEPT = STORE + '.pro';
+  const OWN_KEYS = [].concat.apply(['own_fil'], ROLES.map(function (r) { return [r + '_db', r + '_hex', r + '_td', r + '_name']; }));
   function proKeptDrop() { try { localStorage.removeItem(PRO_KEPT); } catch (e) { /* nothing was kept then */ } }
   function proKeptSave(keep) {
     if (wiped) return;
@@ -661,7 +681,7 @@
     try { d = JSON.parse(localStorage.getItem(PRO_KEPT) || 'null'); } catch (e) { d = null; }
     if (!d || typeof d !== 'object') return null;
     const take = {};
-    Object.keys(autoSettings(v)).forEach(function (k) {
+    Object.keys(autoSettings(v)).concat(d.own_fil === true ? OWN_KEYS : []).forEach(function (k) {
       const x = d[k];
       if (typeof x !== typeof v[k] || (typeof x === 'number' && !isFinite(x)) || (typeof x === 'string' && x.length > 200)) return;
       take[k] = x;
@@ -675,13 +695,15 @@
     if (!v.pro) {
       // compute() has not run yet: the fields still hold the pro values
       const keep = {};
-      Object.keys(autoSettings(v)).forEach(function (k) { keep[k] = v[k]; });
+      Object.keys(autoSettings(v)).concat(v.own_fil ? OWN_KEYS : []).forEach(function (k) { keep[k] = v[k]; });
       proKeptSave(keep);
+      relabelLists(); syncKit(); cardStatus(); calFilaments();
       return;
     }
+    relabelLists();
     const kept = proKeptRead(v);
     if (kept) {
-      apply(kept);
+      apply(kept.own_fil ? checkDb(kept) : kept);
       const now = read(); // saved at once, before the kept copy goes
       // The list of suggestions marks one as applied. It stays only if color zone and relief are back at that one;
       // after a run in beginner mode they are not, and the button "Optimize" offers a run for the pro settings.
@@ -689,6 +711,7 @@
       if (e && (e.zone !== now.zone || Math.abs(e.tmaxField - now.tmax) > 1e-6)) { dropAlt(); optSig = null; optNote(''); }
     }
     proKeptDrop();
+    syncKit(); cardStatus(); calFilaments();
     // compute() follows from the listener every setting has (see Events)
   });
   // In pro mode a new nozzle sets the color cell (see Events). The kept cell follows as well, or the switch back

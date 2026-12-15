@@ -48,6 +48,30 @@ S.offered = async function () {
   ok(mine.val('autolevel') === true, 'Offered sets: automatic contrast switched on after that stays on');
 };
 
+// ---------- "Generic" in pro mode: the user's own filaments ----------
+S.generic = async function () {
+  const at = { location: { search: '' } }, e = page(at), has = function (p) { return Array.prototype.some.call(p.$('kit').options, function (o) { return o.value === 'generic'; }); }, ready = Object.keys(e.CL.KIT_STACKS)[0];
+  const none = has(e); e.input('[data-p="pro"]', true); await e.sleep(250);
+  ok(!none && has(e) && e.$('kit').value === ready && e.$('kitOwn').hidden, 'Generic: offered in pro mode only, the chosen set stays');
+  e.loadImage('photo.jpg', 900, 600); await e.sleep(400);
+  e.input('kit', 'generic'); await e.sleep(400);
+  ok(e.$('kit').value === 'generic' && e.val('cyan_db') === 'generic-cyan' && !e.document.body.classList.contains('table-set') && !e.$('kitOwn').hidden && !e.CL.peek().carrier.stacks, 'Generic: choosing it brings the starting values and the calculation from single filaments');
+  e.input('[data-p="cyan_td"]', 3.3); e.input('[data-p="cyan_hex"]', '#1188cc'); await e.sleep(400);
+  ok(e.$('kit').value === 'generic' && e.val('cyan_db') === '' && e.CL.peek().bands[0].td === 3.3 && e.CL.peek().bands[0].hex === '#1188cc', 'Generic: color and TD entered by hand stand and are computed with');
+  const again = page({ location: { search: '' }, preset: { [STORE]: e.store[STORE] } });
+  ok(again.$('kit').value === 'generic' && Number(again.val('cyan_td')) === 3.3 && again.val('cyan_hex') === '#1188cc' && again.val('magenta_db') === 'generic-magenta', 'Generic: own filaments are there again on the next visit');
+  e.input('[data-p="pro"]', false); await e.sleep(400);
+  const plain = e.$('kit').value === ready && !has(e) && e.val('cyan_db').indexOf('bambu') === 0 && e.document.body.classList.contains('table-set');
+  e.input('[data-p="pro"]', true); await e.sleep(400);
+  ok(plain && e.$('kit').value === 'generic' && Number(e.val('cyan_td')) === 3.3 && e.val('cyan_hex') === '#1188cc' && e.val('yellow_db') === 'generic-yellow', 'Generic: beginner mode works with the offered set, back in pro mode the own filaments return');
+  e.input('kit', ready); await e.sleep(400);
+  ok(e.$('kit').value === ready && e.val('own_fil') === false && e.document.body.classList.contains('table-set') && !!e.CL.peek().carrier.stacks && !!e.$('kitMsg').querySelector('button[data-undo]'), 'Generic: back to an offered set uses its table again and offers to undo');
+  e.click(e.$('kitMsg').querySelector('button[data-undo]')); await e.sleep(400);
+  ok(e.$('kit').value === 'generic' && Number(e.val('cyan_td')) === 3.3 && e.val('cyan_hex') === '#1188cc', 'Generic: undo brings the own filaments back');
+  e.input('[data-p="pro"]', false); await e.sleep(250); e.input('[data-p="pro"]', true); e.input('kit', ready); e.input('[data-p="pro"]', false); await e.sleep(250); e.input('[data-p="pro"]', true); await e.sleep(250);
+  ok(e.$('kit').value === ready && e.val('cyan_db').indexOf('bambu') === 0, 'Generic: with an offered set the mode switch leaves the set alone');
+};
+
 // ---------- start and stored settings ----------
 S.start = async function () {
   const e = page();

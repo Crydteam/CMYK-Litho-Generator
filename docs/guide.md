@@ -154,8 +154,9 @@ stacks and the colors Bambu Lab's own tool names for them. On a test photo 71 % 
 the same stack as from Bambu Lab's table and 91 % a stack at most one layer off.
 
 The earlier calculation from single filament values (TD, light let through per layer) with its
-optimization is still in the code for the sets whose measuring cards are not read yet. Adding
-`?sets=all` to the page's address offers those sets and custom values again.
+optimization is used for your own filaments: in pro mode choose “Generic” as the filament set and enter
+color and TD of each filament. Adding `?sets=all` to the page's address also offers the sets whose
+measuring cards are not read yet.
 
 ## Local server (optional)
 
