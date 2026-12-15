@@ -120,6 +120,14 @@ S.mode = async function () {
 };
 
 // ---------- color window ----------
+S.sizeLimits = async function () {
+  const e = page(), set = function (id, v) { e.input(id, v); e.$(id).dispatchEvent({ type: 'change', bubbles: true, target: e.$(id) }); return e.val('width') + 'x' + e.val('height') + (e.$('sizeNote').hidden ? '' : '!'); };
+  e.loadImage('portrait.jpg', 800, 1200); await e.sleep(400);
+  const a = set('width', '9999'), b = set('width', '5'), c = set('height', '90'), d = set('width', '');
+  ok(a === '266.7x400!' && b === '20x30!' && c === '60x90' && d === '100x150!', 'Size: a width or height outside the limits changes to the one that is used, keeps the shape of the photo and says which range there is (' + [a, b, c, d].join(', ') + ')');
+  e.input('lock', false); const f = set('width', '9999');
+  ok(/^400x150!$/.test(f), 'Size: without the fixed aspect ratio only the typed side changes (' + f + ')');
+};
 S.colorWindow = async function () {
   const cw = page(); cw.input('kit', 'esun-pla-plus-cmyk'); await cw.sleep(250);
   // the color window: hex and RGB side by side, both going into the color field
@@ -321,7 +329,17 @@ S.results = async function () {
   e.input('helpWhat', 'green'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   const h1 = e.$('helpOut').innerHTML;
   ok(h1.indexOf('data-kit="esun-pla-plus-cmyk"') >= 0 && h1.indexOf('sunlu') < 0 && h1.indexOf(T['res.good.esun-pla-plus-cmyk'][0].split('|')[0]) >= 0, 'Set helper: a landscape suggests the set whose statement names greens, with that statement, and not the set that is weak there');
-  ok(h1.indexOf('href="' + e.CL.FILAMENT_LINKS['esun-pla-plus-cmyk'].replace(/&/g, '&amp;') + '"') >= 0 && h1.indexOf('rel="sponsored noopener"') >= 0 && h1.indexOf(e.CL.t('kit.ad')) >= 0, 'Set helper: a suggested set with a shop link shows it, marked as an affiliate link');
+  ok(h1.indexOf('href=') < 0 && h1.indexOf(e.CL.t('help.fits')) >= 0 && h1.indexOf(e.CL.t('res.soon')) >= 0, 'Set helper: a set that is still to come is marked as such and has no shop link');
+  e.input('helpWhat', 'color'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
+  const h2 = e.$('helpOut').innerHTML, bl = e.CL.FILAMENT_LINKS['bambu-pla-basic-cmyk'];
+  ok(h2.indexOf('data-kit="bambu-pla-basic-cmyk"') >= 0 && (h2.indexOf('data-kit="bavaria') < 0 || h2.indexOf('data-kit="bambu') < h2.indexOf('data-kit="bavaria')) && h2.indexOf(e.CL.t('help.pick')) >= 0, 'Set helper: a set that can be used comes before one that is still to come');
+  ok(!bl || (h2.indexOf('href="' + bl.replace(/&/g, '&amp;') + '"') >= 0 && h2.indexOf('rel="sponsored noopener"') >= 0 && h2.indexOf(e.CL.t('kit.ad')) >= 0), 'Set helper: a usable set with a shop link shows it, marked as an affiliate link');
+  e.input('helpWhat', 'face'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
+  const h3 = e.$('helpOut').innerHTML;
+  ok(h3.indexOf(e.CL.t('help.ready')) >= 0 && h3.indexOf('class="bad"') >= 0 && h3.indexOf('data-kit="bambu') < h3.indexOf('data-kit="extrudr'), 'Set helper: without a usable set that fits, the usable one is shown with what it is weak at');
+  const ready = kits.filter(function (k) { return e.CL.KIT_STACKS[k]; }), fold = html.indexOf('id="resLater"');
+  ok(fold > 0 && kits.every(function (k) { const at = html.indexOf('id="res_' + k + '"'); return ready.includes(k) ? at < fold : at > fold; }), 'Filament sets tab: usable sets first, the coming ones folded below');
+  ok(html.indexOf('<figcaption>calibration-') < 0 && html.indexOf('<figcaption>' + e.CL.t('res.card', { n: 1 })) >= 0, 'Filament sets tab: the measuring cards have a caption instead of their file name');
   e.input('helpWish', 'lamp'); e.$('helpWish').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWish') });
   e.input('helpWhat', 'gray'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   ok(e.$('helpOut').innerHTML.indexOf('data-kit="extrudr-pla-litho"') >= 0 && e.$('helpOut').innerHTML.indexOf('snapmaker') < 0, 'Set helper: a wish that a set is weak at keeps that set out');

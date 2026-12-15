@@ -247,7 +247,11 @@ body.noimage #splitRow { display: none; }
 /* Progress note while the optimization runs: over the preview, where one looks, without blocking anything */
 #busy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center;
   min-width: 240px; max-width: calc(100% - 28px); padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
-#busy[hidden] { display: none; }
+#busy[hidden], #wait[hidden] { display: none; }
+#wait { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; display: grid; gap: 6px; min-width: 200px; max-width: calc(100% - 28px); padding: 10px 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+#wait progress { width: 100%; height: 6px; accent-color: var(--accent); }
+#resLater > summary { max-width: 1100px; margin: 0 auto; cursor: pointer; padding: 12px 0; font-size: 15px; font-weight: 600; }
 #busy progress { grid-column: 1 / 3; width: 100%; height: 6px; accent-color: var(--accent); }
 /* Said for a moment when the wheel was turned over the preview without Ctrl where the wheel scrolls the page */
 #zoomNote { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; margin: 0; max-width: calc(100% - 28px); padding: 7px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; text-align: center; pointer-events: none; }

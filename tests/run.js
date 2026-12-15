@@ -1696,6 +1696,8 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   const fs2 = CL.solve({ w: w, h: h, data: fd }, Object.assign({}, base, { viewFine: true })), fq = 4 * w + 5, fn = 4 * w + 4;
   ok(fs2.m === 2 && [0, 1, 2].every(function (c) { return Math.abs(fs2.sim[fq * 3 + c] - fd[fq * 3 + c]) < 2e-3 && Math.abs(fs2.sim[fn * 3 + c] - fd[fn * 3 + c]) < 2e-3; }), 'Card table: with cells as wide as the nozzle the preview still shows every pixel in its own table color');
   ok(off === 0, 'Card table: the bare picture color of a stack gets that stack (' + off + ' layers off)');
+  const rim = sol.frameSim.map(function (x) { return Math.round(CL.linToSrgb(x) * 255); });
+  ok(Math.abs(rim[0] - 149) < 4 && Math.abs(rim[1] - 137) < 4 && Math.abs(rim[2] - 121) < 4, 'Card table: the frame is as dark as on the photos of the printed plate (' + rim.join(', ') + ')');
   ok(look === 0, 'Card table: the preview shows the color a stack was chosen for (' + look + ' values off)');
   ok(grayOk, 'Card table: a light gray is white under more white, without color layers, and shown as that gray');
 })();

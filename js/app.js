@@ -849,6 +849,8 @@
   // which solves here and now. Without workers every change does.
   // later: a change waits for its debounce; job: a solve is on its way in the worker ({ id }); solveW: the
   // worker, kept between solves (a busy one is stopped and replaced, an idle one is used again).
+  // waitT: after half a second the note over the preview says that it is being computed.
+  let waitT = 0;
   let later = false, job = null, jobSeq = 0, solveUrl = null, solveW = null, solveOff = false;
   function solveWorkerMain() {
     self.onmessage = function (ev) {
@@ -859,6 +861,7 @@
   function jobDrop() {
     if (job) { solveW.onmessage = solveW.onerror = null; solveW.terminate(); solveW = null; job = null; }
     document.body.classList.remove('solving');
+    clearTimeout(waitT); $('wait').hidden = true;
   }
   /** What schedule() leads to: compute() at once if nothing has to be solved, otherwise solve in the worker first. */
   function computeLater() {
@@ -885,6 +888,7 @@
       };
       solveW.postMessage({ id: mine.id, img: { w: inp.g.iw, h: inp.g.ih, data: data }, p: inp.p });
       document.body.classList.add('solving');
+      waitT = setTimeout(function () { if (job === mine && $('busy').hidden) $('wait').hidden = false; }, 500);
     } catch (e) {
       solveOff = true; compute();
     }
@@ -2537,6 +2541,7 @@
   }
   $('format').addEventListener('input', function () {
     const wh = $('format').value.split('x');
+    $('sizeNote').hidden = true;
     if (wh.length !== 2) {
       // "Free": back to the format of the photo at the width that is set. Without a photo the ratio of the
       // starting values, so that no fixed format matches any more and the first photo sets its own.
@@ -2553,6 +2558,27 @@
   });
   $('height').addEventListener('input', function () {
     if ($('lock').checked) { if (numOf('height') > 0) apply({ width: Math.round(numOf('height') / aspect * 10) / 10 }); } else syncAspect();
+  });
+  // A number outside its limits is not what gets computed (see values()). On leaving the field it changes to the
+  // value that is used, and a line below says which range there is. With the aspect ratio kept, width and height are
+  // brought into their limits together, so the photo keeps its shape.
+  document.addEventListener('change', function (ev) {
+    const el = ev.target;
+    if (!el || el.type !== 'number' || !el.dataset || !el.dataset.p || !el.min || !el.max) return;
+    const p = el.dataset.p, lo = parseFloat(el.min), hi = parseFloat(el.max), size = p === 'width' || p === 'height';
+    const typed = parseFloat(el.value), n = isFinite(typed) ? Math.max(lo, Math.min(hi, typed)) : DEFAULTS[p];
+    let off = n !== typed;
+    if (size && $('lock').checked && aspect > 0) {
+      const w0 = p === 'width' ? n : n / aspect, wLo = Math.max(lo, lo / aspect), wHi = Math.min(hi, hi / aspect);
+      // a photo so narrow that no size has both sides within the limits is left to values()
+      const w = wLo <= wHi ? Math.max(wLo, Math.min(wHi, w0)) : w0;
+      if (Math.abs(w - w0) > 0.05) off = true;
+      if (off) apply(p === 'width' ? { width: Math.round(w * 10) / 10, height: Math.round(w * aspect * 10) / 10 } : { height: Math.round(w * aspect * 10) / 10, width: Math.round(w * 10) / 10 });
+    } else if (off) { const o = {}; o[p] = n; apply(o); if (size) syncAspect(); }
+    const note = size ? $('sizeNote') : null;
+    if (note) { note.hidden = !off; note.textContent = off ? t('size.limit', { a: com(lo), b: com(hi) }) : ''; }
+    else if (off) el.title = t('size.limit.any', { a: com(lo), b: com(hi) });
+    if (off) schedule();
   });
   $('fit').addEventListener('click', function () { fitToImage(); compute(); });
   (function () {
@@ -2974,7 +3000,9 @@
   });
   if ($('zoomDlg')) $('zoomDlg').addEventListener('click', function () { $('zoomDlg').close(); });
   function resDraw(lib) {
-    const kits = Object.keys(CL.FILAMENT_KITS).filter(function (k) { return k !== 'generic'; });
+    // sets that can be used come first, the others follow folded up
+    const all = Object.keys(CL.FILAMENT_KITS).filter(function (k) { return k !== 'generic'; }), soon = all.filter(function (k) { return !kitReady(k); });
+    const kits = all.filter(kitReady).concat(soon);
     const url = function (k, f) { return 'img/results/' + encodeURIComponent(k) + '/' + encodeURIComponent(f); };
     const fig = function (k, p, cap) {
       const u = esc(url(k, p.file)), img = '<img src="' + u + '" alt="' + esc(cap) + '" loading="lazy">';
@@ -2984,7 +3012,13 @@
     const block = function (k, head, list, wide, cap) {
       return list.length ? '<h3>' + esc(head) + '</h3><div class="resgrid' + (wide === true ? ' wide' : wide ? ' ' + wide : '') + '">' + list.map(function (p) { return fig(k, p, cap(p)); }).join('') + '</div>' : '';
     };
-    const plain = function (p) { return p.file.replace(/\.[a-z]+$/i, ''); };
+    // caption of a photo without a test picture of its own: the measuring cards by name, any other from its file name
+    const plain = function (p) {
+      const n = p.file.replace(/\.[a-z]+$/i, ''), card = /^calibration-measuring-card-(\d+)(-long-exposure)?$/i.exec(n);
+      if (card) return t(card[2] ? 'res.card.long' : 'res.card', { n: card[1] });
+      const words = n.replace(/^calibration\b/i, t('res.cal')).replace(/[-_]+/g, ' ').trim();
+      return words.charAt(0).toUpperCase() + words.slice(1);
+    };
     // A plate photo whose name lists its test pictures (plate-macaws-lake-family-pets.jpg, row by row) is
     // shown next to those originals, laid out the same way.
     const plateIds = function (file) {
@@ -3028,7 +3062,8 @@
       const cur = list.length, print = printFig(k, list) || '<figure><div class="refnone">' + esc(t('res.ref.none')) + '</div><figcaption>' + esc(t('res.print')) + '</figcaption></figure>';
       return '<h3>' + esc(t('res.ref')) + '</h3><div class="refpair">' + orig + print + '</div>' + (cur ? '<p class="resnone refnote">' + esc(t('res.ref.note')) + '</p>' : '');
     };
-    $('results').innerHTML = kits.map(function (k) {
+    const open = $('resLater') && $('resLater').open; // a redraw (language) leaves the folded part as it is
+    const article = function (k) {
       const s = resSort(lib[k] || []), n = (lib[k] || []).length;
       const fils = CL.FILAMENTS.filter(function (f) { return f.kit === k; });
       const has = function (key) { return t(key) !== key; };
@@ -3049,7 +3084,9 @@
         '<div class="rescols"><div>' + (use || '<p class="resnone">' + esc(t('res.nouse')) + '</p>') + '</div><div>' + table + '</div></div>' +
         pair(k, s.ref) + block(k, t('res.photos'), s.photos, false, function (p) { return t('plate.img.' + p.id); }) + plates(k, s.plate) +
           block(k, t('res.cal'), s.cal, 'thumbs', plain) + block(k, t('res.more'), s.more, false, plain) + '</article>';
-    }).join('');
+    };
+    $('results').innerHTML = all.filter(kitReady).map(article).join('') +
+      (soon.length ? '<details id="resLater"' + (open || soon.length === all.length ? ' open' : '') + '><summary>' + esc(t('res.later', { n: soon.length })) + '</summary>' + soon.map(article).join('') + '</details>' : '');
     $('resNav').innerHTML = kits.map(function (k) { return '<button type="button" data-kit="' + esc(k) + '">' + esc(CL.FILAMENT_KITS[k]) + ' <small>· ' + esc(kitReady(k) ? t('res.count', { n: (lib[k] || []).length }) : t('res.soon')) + '</small></button>'; }).join('');
   }
   /**
@@ -3081,20 +3118,29 @@
   function resHelp() {
     const what = $('helpWhat').value, wish = $('helpWish').value, out = $('helpOut');
     if (!what && !wish) { out.textContent = ''; return; }
-    const fit = resFit(what, wish).filter(function (f) { return f.score > 0; }).slice(0, 2);
+    // First the sets that can be used: those that fit or, if none does, every one that has something to say about
+    // the choice, with what it is weak at. Then the best fit among the coming ones, without a shop link.
+    const list = resFit(what, wish), good = list.filter(function (f) { return f.score > 0; }), now = good.filter(function (f) { return kitReady(f.kit); });
+    const use = (now.length ? now : list.filter(function (f) { return kitReady(f.kit) && f.lines.length; })).slice(0, 2);
+    const fit = use.concat(good.filter(function (f) { return !kitReady(f.kit); }).slice(0, 1));
     out.innerHTML = fit.length ? fit.map(function (f, i) {
-      return '<div class="helpkit' + (i ? '' : ' first') + '"><small>' + esc(t(i ? 'help.also' : 'help.pick')) + '</small><b>' + esc(CL.FILAMENT_KITS[f.kit]) + '</b>' + (kitReady(f.kit) ? '' : ' <small class="soon">' + esc(t('res.soon')) + '</small>') + '<ul>' +
+      const head = !kitReady(f.kit) ? 'help.fits' : f.score <= 0 ? 'help.ready' : i ? 'help.also' : 'help.pick';
+      return '<div class="helpkit' + (i ? '' : ' first') + '"><small>' + esc(t(head)) + '</small><b>' + esc(CL.FILAMENT_KITS[f.kit]) + '</b>' + (kitReady(f.kit) ? '' : ' <small class="soon">' + esc(t('res.soon')) + '</small>') + '<ul>' +
         f.lines.map(function (l) { return '<li class="' + (l.good ? 'good' : 'bad') + '">' + esc(l.text) + '</li>'; }).join('') + '</ul>' +
         '<button type="button" class="link" data-kit="' + esc(f.kit) + '">' + esc(t('help.show')) + '</button>' +
         // the shop link of the set, marked as what it is; it has no part in which set is suggested
-        ((CL.FILAMENT_LINKS || {})[f.kit] ? '<p class="helpbuy"><a href="' + esc(CL.FILAMENT_LINKS[f.kit]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</div>';
+        (kitReady(f.kit) && (CL.FILAMENT_LINKS || {})[f.kit] ? '<p class="helpbuy"><a href="' + esc(CL.FILAMENT_LINKS[f.kit]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</div>';
     }).join('') : '<p class="resnone">' + esc(t('help.nomatch')) + '</p>';
   }
   ['helpWhat', 'helpWish'].forEach(function (id) { $(id).addEventListener('change', resHelp); });
-  $('helpOut').addEventListener('click', function (ev) {
+  /** Scrolls to the set of a button; a set in the folded part is opened first. */
+  function resJump(ev) {
     const b = ev.target.closest('button[data-kit]'), el = b && document.getElementById('res_' + b.dataset.kit);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+    if (!el) return;
+    if ($('resLater') && $('resLater').contains(el)) $('resLater').open = true;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('helpOut').addEventListener('click', resJump);
   function resShow() {
     resList().then(function (lib) { resDraw(lib); resHelp(); }, function () { $('results').innerHTML = '<p class="resnone">' + esc(t('res.fail')) + '</p>'; $('resNav').textContent = ''; });
   }
@@ -3119,10 +3165,7 @@
       });
     }
   });
-  $('resNav').addEventListener('click', function (ev) {
-    const b = ev.target.closest('button[data-kit]'), el = b && document.getElementById('res_' + b.dataset.kit);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  $('resNav').addEventListener('click', resJump);
   // The test card is an image like any other, but the user stays on this tab: the preview shows the card,
   // and the button below the level exports it (the same export as on the first tab).
   $('skinTest').addEventListener('click', function () { loadSkinTest(); plateView(false); });

@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- The icon is part of the page (an SVG as data URL): no extra file, no request -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161514'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%23ffdca8'/%3E%3Ccircle cx='16' cy='12.5' r='5.5' fill='%2300a3ff' fill-opacity='.8'/%3E%3Ccircle cx='12' cy='19' r='5.5' fill='%23ec008c' fill-opacity='.8'/%3E%3Ccircle cx='20' cy='19' r='5.5' fill='%23f4d000' fill-opacity='.8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=1.1.5">
+<link rel="stylesheet" href="css/style.css?v=1.1.6">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -92,6 +92,7 @@
       <p class="hint tip" id="h_format" data-i18n="h.format" hidden>Fixed sizes for LED backlight panels that plug together from 48 × 145 mm strips: 2 panels give 3:2, 3 panels 1:1, 4 panels 4:3. The sizes are those of the lit area and apply to the whole part including the frame. For a single 155 × 120 mm panel the print is 156 × 121 mm, half a millimeter more on each side, so no light gets past its edge. The image is cropped to the format; you move the crop in the preview. If your frame needs a different outer size, enter width and height by hand.</p>
       <div class="row"><span class="lab"><label for="width" data-i18n="lab.width">Width</label></span><input type="number" id="width" autocomplete="off" data-p="width" min="20" max="400" step="1"><span class="unit">mm</span></div>
       <div class="row"><span class="lab"><label for="height" data-i18n="lab.height">Height</label></span><input type="number" id="height" autocomplete="off" data-p="height" min="20" max="400" step="0.1"><span class="unit">mm</span></div>
+      <p id="sizeNote" class="hint" role="status" hidden></p>
       <div class="checkrow"><label class="check"><input type="checkbox" id="lock" autocomplete="off" data-p="lock"> <span data-i18n="lab.lock">Keep aspect ratio</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_lock" data-i18n-aria="explain:lab.lock.short" aria-label="Explanation: Aspect ratio">?</button></div>
       <p class="hint tip" id="h_lock" data-i18n="h.lock" hidden>When off, width and height can be entered freely; the image is then cropped to fit.</p>
       <div class="row"><span class="lab"><label for="nozzle" data-i18n="lab.nozzle">Nozzle</label><button type="button" class="q" aria-expanded="false" aria-controls="h_nozzle" data-i18n-aria="explain:lab.nozzle" aria-label="Explanation: Nozzle">?</button></span><select id="nozzle" autocomplete="off" data-p="nozzle"><option value="0.2">0.2</option><option value="0.4">0.4</option><option value="0.6">0.6</option><option value="0.8">0.8</option></select><span class="unit">mm</span></div>
@@ -328,6 +329,7 @@
     <p id="missNote" class="hint" data-i18n-html="view.miss.note" hidden></p>
     <div id="canvasWrap">
       <div id="busy" hidden><span id="busyText"></span><progress id="busyBar" max="100" value="0" data-i18n-aria="opt.bar.aria" aria-label="Progress of the optimization"></progress><button type="button" id="busyCancel" class="link" data-i18n="opt.cancel">Cancel</button></div>
+      <div id="wait" role="status" hidden><span data-i18n="wait.text">Computing the preview …</span><progress data-i18n-aria="wait.text" aria-label="Computing the preview …"></progress></div>
       <canvas id="view" role="img" data-i18n-aria="canvas.aria" aria-label="Preview of the lithophane. The mouse wheel magnifies the view (with Ctrl held where the page itself scrolls), dragging moves it."></canvas>
       <p id="zoomNote" role="status" hidden></p></div>
     <div id="info"></div>
@@ -403,15 +405,15 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=1.1.5"></script>
-<script src="data/palettes.js?v=1.1.5"></script>
-<script src="js/i18n.js?v=1.1.5"></script>
-<script src="js/color.js?v=1.1.5"></script>
-<script src="js/solver.js?v=1.1.5"></script>
-<script src="js/mesh.js?v=1.1.5"></script>
-<script src="js/zip.js?v=1.1.5"></script>
-<script src="js/threemf.js?v=1.1.5"></script>
-<script src="js/calib.js?v=1.1.5"></script>
-<script src="js/app.js?v=1.1.5"></script>
+<script src="data/filaments.js?v=1.1.6"></script>
+<script src="data/palettes.js?v=1.1.6"></script>
+<script src="js/i18n.js?v=1.1.6"></script>
+<script src="js/color.js?v=1.1.6"></script>
+<script src="js/solver.js?v=1.1.6"></script>
+<script src="js/mesh.js?v=1.1.6"></script>
+<script src="js/zip.js?v=1.1.6"></script>
+<script src="js/threemf.js?v=1.1.6"></script>
+<script src="js/calib.js?v=1.1.6"></script>
+<script src="js/app.js?v=1.1.6"></script>
 </body>
 </html>

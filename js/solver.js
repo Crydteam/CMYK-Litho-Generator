@@ -796,6 +796,13 @@
     const VIEW_LV = VIEW && p.paletteBare !== true ? 9 : 1, VIEW_SPAN = isFinite(p.paletteSpan) ? Math.max(0, Math.min(1, p.paletteSpan)) : 0.75, viewLab = VIEW ? new Float32Array(VIEW_LV * palK.length * 3) : null, lvOf = VIEW ? new Uint8Array(bx * by) : null, lvW = new Float32Array(VIEW_LV * 3);
     for (let lv = 0; lv < VIEW_LV; lv++) { const e = VIEW_LV > 1 ? E * VIEW_SPAN * lv / (VIEW_LV - 1) : 0; lvW[lv * 3] = Math.exp(-aW[0] * e); lvW[lv * 3 + 1] = Math.exp(-aW[1] * e); lvW[lv * 3 + 2] = Math.exp(-aW[2] * e); }
     if (viewLab) for (let lv = 0; lv < VIEW_LV; lv++) for (let i = 0; i < palK.length; i++) { CL.viewLab(VIEW[i * 3] * lvW[lv * 3], VIEW[i * 3 + 1] * lvW[lv * 3 + 1], VIEW[i * 3 + 2] * lvW[lv * 3 + 2], view3); const o = (lv * palK.length + i) * 3; viewLab[o] = view3[0]; viewLab[o + 1] = view3[1]; viewLab[o + 2] = view3[2]; }
+    // the same colors sorted by lightness, for the search below: number, L, a, b, chroma and a trace of the layer count
+    const viewOrd = [];
+    if (viewLab) for (let q = 0; q < VIEW_LV * palK.length; q++) if (palK[q % palK.length] >= 0) viewOrd.push(q);
+    viewOrd.sort(function (x, y) { return viewLab[x * 3] - viewLab[y * 3] || x - y; });
+    const viewL = Float64Array.from(viewOrd, function (q) { return viewLab[q * 3]; }), viewA = Float64Array.from(viewOrd, function (q) { return viewLab[q * 3 + 1]; }), viewB = Float64Array.from(viewOrd, function (q) { return viewLab[q * 3 + 2]; });
+    const viewC = Float64Array.from(viewOrd, function (q) { return Math.sqrt(viewLab[q * 3 + 1] * viewLab[q * 3 + 1] + viewLab[q * 3 + 2] * viewLab[q * 3 + 2]); });
+    const viewN = Float64Array.from(viewOrd, function (q) { const i = q % palK.length; return 1e-4 * (PAL[i * 6 + 3] + PAL[i * 6 + 4] + PAL[i * 6 + 5]); });
     // the nearest of all stacks and levels: level * entries + entry; -1 without one. Photos repeat their colors,
     // so the answer is kept per color (8 bits a channel of the square root, finer than the photo's own steps).
     const viewSeen = new Map();
@@ -807,12 +814,20 @@
     const nearestViewRaw = function (r, g, b) {
       const x = labF((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047), y = labF(r * 0.2126 + g * 0.7152 + b * 0.0722), z = labF((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883);
       const L = 116 * y - 16, A = 500 * (x - y), B = 200 * (y - z), c1 = Math.sqrt(A * A + B * B), sc = 1 + 0.045 * c1, sh = 1 + 0.015 * c1;
-      let best = -1, bd = Infinity;
-      for (let lv = 0; lv < VIEW_LV; lv++) for (let i = 0; i < palK.length; i++) {
-        if (palK[i] < 0) continue;
-        const o = (lv * palK.length + i) * 3, dL = L - viewLab[o], dA = A - viewLab[o + 1], dB = B - viewLab[o + 2], dC = c1 - Math.sqrt(viewLab[o + 1] * viewLab[o + 1] + viewLab[o + 2] * viewLab[o + 2]);
-        const dH2 = Math.max(0, dA * dA + dB * dB - dC * dC), d = dL * dL + (dC / sc) * (dC / sc) + dH2 / (sh * sh) + 1e-4 * (PAL[i * 6 + 3] + PAL[i * 6 + 4] + PAL[i * 6 + 5]);
-        if (d < bd) { bd = d; best = lv * palK.length + i; }
+      // The entries stand sorted by lightness (viewOrd). The search starts at the color's own lightness and goes
+      // outward on both sides; once the difference in lightness alone is larger than the best distance so far,
+      // nothing further out can be nearer. Of equally near entries the first of the table wins.
+      const n = viewOrd.length;
+      let best = -1, bd = Infinity, hi = 0, top = n;
+      while (hi < top) { const mid = (hi + top) >> 1; if (viewL[mid] < L) hi = mid + 1; else top = mid; }
+      let lo = hi - 1;
+      while (lo >= 0 || hi < n) {
+        const dl = lo >= 0 ? L - viewL[lo] : Infinity, dh = hi < n ? viewL[hi] - L : Infinity;
+        const s = dl < dh ? lo-- : hi++, dL = dl < dh ? dl : dh;
+        if (dL * dL > bd) break;
+        const dA = A - viewA[s], dB = B - viewB[s], dC = c1 - viewC[s];
+        const dH2 = Math.max(0, dA * dA + dB * dB - dC * dC), d = dL * dL + (dC / sc) * (dC / sc) + dH2 / (sh * sh) + viewN[s];
+        if (d < bd || (d === bd && viewOrd[s] < best)) { bd = d; best = viewOrd[s]; }
       }
       return best;
     };
@@ -1179,10 +1194,13 @@
       for (let q = 0; q < relief.length; q++) if (relief[q] > open[q] + rise) relief[q] = open[q] + rise;
     }
 
-    // the frame is the carrier at full thickness
-    let lookFrame = null;
-    if (VIEW) lookFrame = CL.viewLin(Math.exp(-aW[0] * E), Math.exp(-aW[1] * E), Math.exp(-aW[2] * E), [0, 0, 0]);
-    // Simulation per pixel
+    // The frame is the carrier at full thickness. A narrow rim loses about half of its light through its side:
+    // FRAME_EDGE (red, green, blue) is what the photos of the printed test plate show (three lamps, frame against the
+    // white shirt on the same photo: 0.30 / 0.25 / 0.19 at 1.5 mm) divided by what the white lets through at that depth.
+    const FRAME_EDGE = [0.54, 0.47, 0.55];
+    const lookFrame = VIEW ? FRAME_EDGE.map(function (x, c) { return x * Math.exp(-aW[c] * E); }) : null;
+    // Simulation per pixel. The picture color of every stack and level is worked out once (hitLin).
+    const hitLin = viewLab ? new Float64Array(viewLab.length) : null, hitDone = viewLab ? new Uint8Array(viewLab.length / 3) : null;
     for (let j = 0; j < H; j++) {
       const bj = (j / mB) | 0;
       for (let i = 0; i < w; i++) {
@@ -1207,8 +1225,11 @@
           // the table color nearest to its own color
           const hit = nearestView(Math.min(1, data[q * 3]), Math.min(1, data[q * 3 + 1]), Math.min(1, data[q * 3 + 2]));
           if (hit >= 0) {
-            const en = (hit % palK.length) * 3, l = ((hit / palK.length) | 0) * 3;
-            CL.viewLin(VIEW[en] * lvW[l], VIEW[en + 1] * lvW[l + 1], VIEW[en + 2] * lvW[l + 2], view3); sim[q * 3] = view3[0]; sim[q * 3 + 1] = view3[1]; sim[q * 3 + 2] = view3[2]; continue;
+            if (!hitDone[hit]) {
+              const en = (hit % palK.length) * 3, l = ((hit / palK.length) | 0) * 3;
+              CL.viewLin(VIEW[en] * lvW[l], VIEW[en + 1] * lvW[l + 1], VIEW[en + 2] * lvW[l + 2], view3); hitLin[hit * 3] = view3[0]; hitLin[hit * 3 + 1] = view3[1]; hitLin[hit * 3 + 2] = view3[2]; hitDone[hit] = 1;
+            }
+            sim[q * 3] = hitLin[hit * 3]; sim[q * 3 + 1] = hitLin[hit * 3 + 1]; sim[q * 3 + 2] = hitLin[hit * 3 + 2]; continue;
           }
         }
         if (VIEW) {
