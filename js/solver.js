@@ -185,8 +185,8 @@
    * a print of it is taken for: the eye adapts to the lamp. CL.VIEW_RULE turns one into the other in L, a, b
    * (constant, linear and second-order terms per channel). It was fitted on the one set where both are known
    * for 120 stacks, the measuring card of Bambu Lab PLA Basic and the colors Bambu's own tool names for the
-   * same stacks (median difference 4 delta E 94; held out half 4). Whether it carries to other filaments is
-   * not known yet.
+   * same stacks (median difference 4 delta E 94; held out half 4). Tried on the cards of Snapmaker SnapSpeed
+   * PLA: without the rule both sets pick too few layers in the same way, with it that is gone for cyan and magenta.
    * CL.viewLab(r, g, b, out) gives L, a, b; CL.viewLin(r, g, b, out) the same as linear sRGB, clipped to 0..1.
    */
   CL.VIEW_RULE = [[5.05018,1.4321,-0.21883,-0.216926,-0.00552037,0.000160171,-0.000505042,0.00133142,0.00178156,-0.000673168],[9.17077,-0.667258,1.19673,-0.029232,0.0059856,-0.00116446,-0.00211976,-0.00449546,0.00168491,0.000535938],[12.8535,-0.20671,-0.550482,1.33275,0.000439177,0.00289047,0.00305728,0.00219563,-0.00808574,-0.00233947]];

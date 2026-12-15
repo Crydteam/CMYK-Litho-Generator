@@ -4,7 +4,7 @@
  * L, a, b, cyan layers, magenta layers, yellow layers (0.1 mm each, cyan lowest, yellow on top). A picture's
  * color gets the entry with the smallest delta E 94. The entries are the colors of two probe pictures with the
  * stack the tool printed for each (Snapmaker: 298 colors). A set with a stack table from its own measuring
- * cards (CL.KIT_STACKS in data/filaments.js) has no entry here.
+ * cards (CL.KIT_STACKS in data/filaments.js) uses that one; the maker's is then only a choice in pro mode.
  *
  * CL.KIT_PALETTE_ONLY[kit]: sets that always use their maker's table, they have no other stack colors to choose from.
  * CL.KIT_PALETTE_START[kit]: color layers and relief range that go with the palette (the tool's own build).

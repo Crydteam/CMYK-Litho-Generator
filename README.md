@@ -31,7 +31,8 @@ tested in OrcaSlicer and Creality Print.
 | Set | |
 | --- | --- |
 | Bambu Lab PLA Basic CMYK | ready |
-| eSUN PLA+, SUNLU PLA+, Snapmaker SnapSpeed, Bavaria Filaments, Bambu Lab PLA Palette, Extrudr PLA Litho | coming soon |
+| Snapmaker SnapSpeed PLA CMYK | ready |
+| eSUN PLA+, SUNLU PLA+, Bavaria Filaments, Bambu Lab PLA Palette, Extrudr PLA Litho | coming soon |
 
 Every set gets its colors from its own printed measuring cards. You can help:
 [print the cards, photograph them and send the photos as a pull request](CONTRIBUTING.md).

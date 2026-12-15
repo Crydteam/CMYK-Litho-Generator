@@ -26,7 +26,7 @@ The short version is in the [README](../README.md).
    the printer, choose the slicer slot for each filament under “Slot”. A click on a
    color takes RGB values or a hex code; with a color table it only changes what the slicer shows.
 6. **Layers:** Nothing to do. A set brings the color layers and the relief of its measuring
-   cards (Bambu Lab PLA Basic CMYK: 7 color layers of 0.1 mm, 1.5 mm relief).
+   cards (7 color layers of 0.1 mm, 1.5 mm relief).
 7. **Export:** Click **Download 3MF** and open the file in the slicer. A window then lists
    everything to set in the slicer; you can save it as a text file.
    The same window offers a
@@ -151,7 +151,7 @@ which rewrites the list `data/results.js`; the tests report when that step is mi
 
 The rule of step 2 was fitted on Bambu Lab PLA Basic CMYK, where both are known: the measured
 stacks and the colors Bambu Lab's own tool names for them. On a test photo 71 % of the pixels get
-the same stack as from Bambu Lab's table and 91 % a stack at most one layer off.
+the same stack as from Bambu Lab's table and 91 % a stack at most one layer off. The same rule is used for every set.
 
 The earlier calculation from single filament values (TD, light let through per layer) with its
 optimization is used for your own filaments: in pro mode choose “Generic” as the filament set and enter

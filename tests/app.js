@@ -58,12 +58,8 @@ S.generic = async function () {
   ok(e.$('kit').value === 'generic' && e.val('cyan_db') === 'generic-cyan' && !e.document.body.classList.contains('table-set') && !e.$('kitOwn').hidden && !e.CL.peek().carrier.stacks, 'Generic: choosing it brings the starting values and the calculation from single filaments');
   e.input('[data-p="cyan_td"]', 3.3); e.input('[data-p="cyan_hex"]', '#1188cc'); await e.sleep(400);
   ok(e.$('kit').value === 'generic' && e.val('cyan_db') === '' && e.CL.peek().bands[0].td === 3.3 && e.CL.peek().bands[0].hex === '#1188cc', 'Generic: color and TD entered by hand stand and are computed with');
-<<<<<<< Updated upstream
   // the next visit is checked at the end: page() replaces the globals the page before still uses
   const saved = e.store[STORE];
-=======
-  const left = e.store[STORE];
->>>>>>> Stashed changes
   e.input('[data-p="pro"]', false); await e.sleep(400);
   const plain = e.$('kit').value === ready && !has(e) && e.val('cyan_db').indexOf('bambu') === 0 && e.document.body.classList.contains('table-set');
   e.input('[data-p="pro"]', true); await e.sleep(400);
@@ -74,13 +70,19 @@ S.generic = async function () {
   ok(e.$('kit').value === 'generic' && Number(e.val('cyan_td')) === 3.3 && e.val('cyan_hex') === '#1188cc', 'Generic: undo brings the own filaments back');
   e.input('[data-p="pro"]', false); await e.sleep(250); e.input('[data-p="pro"]', true); e.input('kit', ready); e.input('[data-p="pro"]', false); await e.sleep(250); e.input('[data-p="pro"]', true); await e.sleep(250);
   ok(e.$('kit').value === ready && e.val('cyan_db').indexOf('bambu') === 0, 'Generic: with an offered set the mode switch leaves the set alone');
-<<<<<<< Updated upstream
   const again = page({ location: { search: '' }, preset: { [STORE]: saved } });
-=======
-  // last: a second page takes over the globals of the first
-  const again = page({ location: { search: '' }, preset: { [STORE]: left } });
->>>>>>> Stashed changes
   ok(again.$('kit').value === 'generic' && Number(again.val('cyan_td')) === 3.3 && again.val('cyan_hex') === '#1188cc' && again.val('magenta_db') === 'generic-magenta', 'Generic: own filaments are there again on the next visit');
+};
+
+// ---------- every offered set with its card table ----------
+S.tables = async function () {
+  const at = { location: { search: '' } }, e = page(at), ready = Object.keys(e.CL.KIT_STACKS);
+  ok(ready.length >= 2 && e.$('kit').value === 'bambu-pla-basic-cmyk', 'Card tables: ' + ready.length + ' sets offered, a first visit starts with Bambu Lab PLA Basic');
+  e.loadImage('photo.jpg', 900, 600); await e.sleep(400);
+  for (const k of ready.slice(1).concat(ready[0])) { // a change of the set brings its start values
+    e.input('kit', k); for (let i = 0; i < 40 && !(Number(e.val('auto_zone')) && e.CL.peek().carrier.stacks === e.CL.KIT_STACKS[k]); i++) await e.sleep(150);
+    ok(e.$('kit').value === k && Number(e.val('auto_zone')) === 7 && Math.abs(Number(e.val('auto_range')) - 1.5) < 1e-6 && e.CL.peek().carrier.stacks === e.CL.KIT_STACKS[k], 'Card tables: ' + k + ' starts with 7 color layers, 1.5 mm relief and its own table (' + e.val('auto_zone') + ', ' + e.val('auto_range') + ')');
+  }
 };
 
 // ---------- start and stored settings ----------
@@ -377,7 +379,7 @@ S.results = async function () {
   ok(html.indexOf('<figcaption>calibration-') < 0 && html.indexOf('<figcaption>' + e.CL.t('res.card', { n: 1 })) >= 0, 'Filament sets tab: the measuring cards have a caption instead of their file name');
   e.input('helpWish', 'lamp'); e.$('helpWish').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWish') });
   e.input('helpWhat', 'gray'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
-  ok(e.$('helpOut').innerHTML.indexOf('data-kit="extrudr-pla-litho"') >= 0 && e.$('helpOut').innerHTML.indexOf('snapmaker') < 0, 'Set helper: a wish that a set is weak at keeps that set out');
+  ok(e.$('helpOut').innerHTML.indexOf('data-kit="extrudr-pla-litho"') >= 0 && e.$('helpOut').innerHTML.indexOf('sunlu') < 0 && e.$('helpOut').innerHTML.indexOf(e.CL.t('help.pick')) < 0, 'Set helper: a wish that a set is weak at keeps that set out, the usable ones are shown with their weakness');
   e.input('helpWhat', ''); e.input('helpWish', 'lamp'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   ok(e.$('helpOut').innerHTML.indexOf('data-kit="bavaria-pla-cmyk-lithophane"') >= 0 && e.$('helpOut').innerHTML.indexOf('sunlu') < 0, 'Set helper: a wish alone gives a suggestion too');
   e.input('helpWish', ''); e.$('helpWish').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWish') });

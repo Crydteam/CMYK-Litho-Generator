@@ -1,19 +1,50 @@
 # Snapmaker SnapSpeed PLA CMYK
 
-> **Coming soon in the generator.** Since version 1.1 a set needs a color table from its own measuring
-> cards; this set's cards are not read yet. Until then it is not in the list "Filament set". What follows
-> describes the earlier calculation from single filament values (address with `?sets=all`).
-
 | | |
 | --- | --- |
-| Status | Measured with the color card, not validated by a print |
+| Status | In the generator since version 1.1.10, with a color table from its own measuring cards |
 | Set id | `snapmaker-snapspeed-pla-cmyk` in `data/filaments.js` |
-| Solver tuning | `default` |
+| Color table | `CL.KIT_STACKS['snapmaker-snapspeed-pla-cmyk']`: 120 stacks of up to 7 layers of 0.1 mm |
+| Start values | 7 color layers, 1.5 mm relief |
 
-## Measured values
+## The color table
 
-From a printed color card (0.1 mm layers, photographed backlit). The values were read off the tool as
-whole percent, so they are coarse.
+Read on 2026-12-15 from measuring card 1, measuring card 2 and the white plate, photographed on an LED
+panel with its edge covered: raw photos, 50 mm, f/8, ISO 100, each card at 1/100 s, 1/50 s and 1/15 s.
+
+- **Cyan and magenta were exchanged on the printed cards.** A field meant as 3 cyan + 1 magenta is
+  3 magenta + 1 cyan. The cards hold every mix up to 7 layers, so no stack is missing; the table names what
+  is really there. On these cards magenta lies below cyan, the generator prints cyan below magenta.
+- All 272 fields of a card were found on the short exposures.
+- The green of the white plate's photos is blown out (1/50 s). The fall-off of the lamp (to 80 %) comes
+  from their red and blue and from the cards. Without the white plate the table changes by about 2 %.
+- A value of the table is uncertain by 1.0 % in the middle, by less than 2.3 % for nine of ten values, by
+  5 % at most. The two copies of a stack on one card differ by 4.8 %, card 1 and card 2 by 7.3 %.
+- 67 of the 360 values are darker than the camera could tell and are set to 0.002.
+
+## Compared with Snapmaker's and Bambu Lab's own tables
+
+| | Bambu Lab PLA Basic | Snapmaker SnapSpeed PLA |
+| --- | --- | --- |
+| Lightness, measured minus maker's table | -13.7 | -13.9 |
+| Same stack picked, measured colors as they are | 23 % | 24 % |
+| Same stack picked, with the rule of the generator | 59 % | 32 % |
+| At most one layer off, with the rule | 88 % | 61 % |
+
+- The two makers' tables are far apart (median delta E 94 of 13 for the same stacks), the two measurements
+  are close (3.7).
+- Both sets are measured darker than their maker's table by the same amount. The rule from measured color to
+  picture color takes that out.
+- The camera measures brightness evenly: twice the exposure gives 2.00 times the reading, from the
+  lightest to the darkest fields. So the shared darkness is not an error of its brightness scale. An error in how
+  it sees strong colors cannot be told from these photos.
+- A rule fitted on Snapmaker's table picks Snapmaker's stacks more often (44 % the same, 80 % at most one
+  layer off, on entries it was not fitted on), but turns grays brown and a pink sweater gray on the test
+  pictures. The generator keeps one rule for all sets.
+
+## Single filament values
+
+From an earlier color card, kept for the list and for the relief:
 
 | Filament | TD | Light let through (red / green / blue) |
 | --- | --- | --- |
@@ -22,13 +53,9 @@ whole percent, so they are coarse.
 | Magenta | 2.2 | 99 / 15 / 52 % per 0.1 mm layer |
 | Yellow | 4.6 | 100 / 100 / 18 % per 0.1 mm layer |
 
-## What follows from this
+With the color table only the white's values are used. The white is dense: 2 mm of it let through about
+28 / 19 / 12 %, so a picture has much contrast and needs a bright lamp.
 
-The three colors are strong: one layer takes most of its own color. The magenta lets about half
-of the blue through, which helps purple and pink.
+## Open
 
-The white is dense: 2 mm of it let through about 28 / 19 / 12 %. The relief therefore gives dark
-shadows and much contrast, and the whole picture needs a bright lamp. It is also warm, so thick
-relief shifts toward yellow-red.
-
-These statements come from the measurement and the calculation. No print has confirmed them yet.
+- No test plate has been printed with this table yet.

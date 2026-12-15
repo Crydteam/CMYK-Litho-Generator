@@ -238,7 +238,8 @@
   // "?sets=all" in the page's address offers every set of the list and custom values again, with the calculation
   // from single filament values: for working on a set whose measuring cards are not read yet, and for the tests.
   const ALL_SETS = /[?&]sets=all(&|$)/.test(String(location.search || ''));
-  const READY = Object.keys(KITS).filter(function (k) { return kitReady(k) && (CL.FILAMENTS || []).some(function (e) { return e.kit === k; }); });
+  // In the order of CL.KIT_STACKS: the first one is the set a first visit starts with.
+  const READY = Object.keys(CL.KIT_STACKS || {}).filter(function (k) { return KITS[k] && (CL.FILAMENTS || []).some(function (e) { return e.kit === k; }); });
   // "Generic" is offered in pro mode only: color and TD of every filament are the user's own entries and the stacks
   // are calculated from them. The choice is a setting of its own (own_fil), because the starting values are the
   // generic ones as well and lead to the first offered set.
@@ -2082,10 +2083,12 @@
   // Start values of a measured set (CL.KIT_START) stand in for the automatic run in beginner mode, until the
   // user asks for a fit to the picture (fitWanted, until the next picture or set).
   const TABLE_START = { zone: 7, range: 1.5 }; // a set with a stack table and no start values of its own: the measuring card's 7 color layers
+  /** Start values that go with the stack table in use: the maker's own ones only with the maker's table; null without a table. */
+  function tableStart() { const tab = stackTable(); return !tab ? null : !tab.lin && (CL.KIT_PALETTE_START || {})[kitSel.value] || TABLE_START; }
   let fitWanted = false, startOnly = false;
   let optUndo = null; // the layer settings as they were before the last optimization, for the button "Undo"
   function startValues() {
-    const s = makerPalette() ? (CL.KIT_PALETTE_START || {})[kitSel.value] || TABLE_START : (CL.KIT_START || {})[kitSel.value];
+    const s = tableStart() || (CL.KIT_START || {})[kitSel.value];
     return s && s.zone >= 2 && s.range >= RANGE_MIN && simple() && !fitWanted && !skinTest ? s : null;
   }
   function applyStart(s) {
@@ -2865,7 +2868,7 @@
         zoomReset(); syncAspect(); compute();
         // a set whose stacks come from its measured table (stack choice "pixel") is not fitted photo by photo:
         // the table decides, every photo gets the start values of the set
-        const fixed = makerPalette() ? (CL.KIT_PALETTE_START || {})[kitSel.value] || TABLE_START : CL.tuningFor(kitSel.value).match === 'pixel' && (CL.KIT_START || {})[kitSel.value];
+        const fixed = tableStart() || CL.tuningFor(kitSel.value).match === 'pixel' && (CL.KIT_START || {})[kitSel.value];
         plateFixed = !!fixed;
         if (fixed) { startOnly = false; applyStart(fixed); } else await optimise();
         if (run.cancel || !state) break;
@@ -3118,7 +3121,7 @@
    */
   CL.RES_FIT = {
     'esun-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], fast: ['good', 2, 2], contrast: ['good', 3, 1], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1], warm: ['bad', 3, 1] },
-    'snapmaker-snapspeed-pla-cmyk': { warm: ['good', 0, 2], fast: ['good', 1, 2], color: ['good', 2, 1], face: ['bad', 0, 1], fur: ['bad', 1, 1], lamp: ['bad', 2, 2], soft: ['bad', 3, 1], contrast: ['bad', 4, 1] },
+    'snapmaker-snapspeed-pla-cmyk': { warm: ['good', 0, 2], color: ['good', 1, 1], face: ['bad', 0, 1], fur: ['bad', 1, 1], lamp: ['bad', 2, 2], soft: ['bad', 3, 1], contrast: ['bad', 4, 1] },
     'sunlu-pla-plus-cmyk': { warm: ['good', 0, 1], fast: ['good', 1, 2], green: ['bad', 0, 2], face: ['bad', 1, 1], lamp: ['bad', 2, 2] },
     'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], warm: ['good', 1, 2], lamp: ['good', 2, 1], fast: ['bad', 0, 2], contrast: ['bad', 1, 1], gray: ['bad', 2, 1], fur: ['bad', 3, 1] },
     'extrudr-pla-litho': { face: ['good', 0, 2], soft: ['good', 1, 2], gray: ['good', 2, 2], lamp: ['good', 3, 1], fur: ['bad', 0, 1], warm: ['bad', 1, 1], contrast: ['bad', 2, 1], fast: ['bad', 3, 1] },
