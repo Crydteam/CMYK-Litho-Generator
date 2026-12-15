@@ -142,8 +142,88 @@
   // Whoever changes color or TD by hand has "Custom values". Not the part name: it is a label for the slicer,
   // so its field carries no data-role and leaves the list entry, the set and the optimization alone.
   document.querySelectorAll('input[data-role]').forEach(function (el) {
-    el.addEventListener('input', function () { const a = {}; a[el.dataset.role + '_db'] = ''; apply(a); });
+    el.addEventListener('input', function () {
+      // A set with a color table mixes by its table: there the color is only what the slicer shows, and the set stays.
+      if (el.type === 'color' && document.body.classList.contains('table-set')) return;
+      const a = {}; a[el.dataset.role + '_db'] = ''; apply(a);
+    });
   });
+  // ---------- Color window ----------
+  // The browser's own color window shows RGB or hex, depending on the browser, so a click on a color field opens
+  // this one with both. Every change goes into the color field at once, which then does the rest.
+  (function () {
+    const dlg = $('colorDlg'), area = $('colorArea'), hue = $('colorHue'), hex = $('colorHex'), rgb = [$('colorR'), $('colorG'), $('colorB')];
+    let field = null, H = 0, S = 0, V = 0; // hue 0-360, saturation and value 0-1; kept apart so gray does not lose its hue
+    const toHex = function (c) { return '#' + c.map(function (x) { return ('0' + Math.round(x).toString(16)).slice(-2); }).join(''); };
+    const toRgb = function (h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); };
+    const mix = function (h, s, v) { return [5, 3, 1].map(function (n) { const k = (n + h / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); }); };
+    const split = function (c) {
+      const hi = Math.max(c[0], c[1], c[2]), d = hi - Math.min(c[0], c[1], c[2]);
+      if (d) H = 60 * (hi === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : hi === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4);
+      if (hi) S = d / hi;
+      V = hi / 255;
+    };
+    /** Shows color h everywhere except in the field being typed in, and hands it on. */
+    const show = function (h, send) {
+      const c = toRgb(h), on = document.activeElement;
+      rgb.forEach(function (el, i) { if (el !== on || !send) el.value = c[i]; });
+      if (hex !== on || !send) hex.value = h.toUpperCase();
+      hue.value = Math.round(H);
+      area.style.backgroundColor = toHex(mix(H, 1, 1));
+      $('colorDot').style.left = S * 100 + '%'; $('colorDot').style.top = (1 - V) * 100 + '%';
+      $('colorNow').style.background = h;
+      if (send && field && field.value.toLowerCase() !== h) { field.value = h; field.dispatchEvent(new Event('input', { bubbles: true })); }
+    };
+    const set = function (h) { split(toRgb(h)); show(h, true); };
+    const mixed = function () { show(toHex(mix(H, S, V)), true); };
+    /** The typed code as #rrggbb, or ''. Three digits count only once the field is left: they are also the start of six. */
+    const typed = function (short) {
+      let h = hex.value.trim().replace(/^#/, '').toLowerCase();
+      if (short && /^[0-9a-f]{3}$/.test(h)) h = h.replace(/./g, '$&$&');
+      return /^[0-9a-f]{6}$/.test(h) ? '#' + h : '';
+    };
+    const listed = function () { const e = field && dbEntry(document.querySelector('select[data-p="' + field.dataset.role + '_db"]').value); return e ? e.hex.toLowerCase() : ''; };
+    hex.addEventListener('input', function () { const h = typed(false); if (h) set(h); });
+    hex.addEventListener('change', function () { const h = typed(true); if (h) set(h); hex.value = field.value.toUpperCase(); });
+    rgb.forEach(function (el) {
+      el.addEventListener('input', function () {
+        const c = rgb.map(function (x) { return parseFloat(x.value); });
+        if (c.every(function (x) { return x >= 0 && x <= 255; })) set(toHex(c));
+      });
+      el.addEventListener('change', function () { show(field.value.toLowerCase(), false); });
+    });
+    hue.addEventListener('input', function () { H = parseFloat(hue.value); mixed(); });
+    const at = function (ev) {
+      const b = area.getBoundingClientRect(), unit = function (n) { return Math.max(0, Math.min(1, n)); };
+      S = unit((ev.clientX - b.left) / b.width); V = 1 - unit((ev.clientY - b.top) / b.height); mixed();
+    };
+    area.addEventListener('pointerdown', function (ev) { area.setPointerCapture(ev.pointerId); at(ev); });
+    area.addEventListener('pointermove', function (ev) { if (ev.buttons) at(ev); });
+    area.addEventListener('keydown', function (ev) {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[ev.key];
+      if (!d) return;
+      ev.preventDefault();
+      S = Math.max(0, Math.min(1, S + d[0] / 50)); V = Math.max(0, Math.min(1, V + d[1] / 50)); mixed();
+    });
+    $('colorReset').addEventListener('click', function () { const h = listed(); if (h) set(h); });
+    $('colorClose').addEventListener('click', function () { dlg.close(); });
+    dlg.addEventListener('click', function (ev) { if (ev.target === dlg) dlg.close(); }); // beside the window
+    document.querySelectorAll('input[type="color"]').forEach(function (el) {
+      el.addEventListener('click', function (ev) {
+        ev.preventDefault(); // not the browser's window
+        field = el; H = S = 0;
+        $('colorTitle').textContent = label(el.dataset.role);
+        $('colorReset').hidden = !listed();
+        split(toRgb(el.value)); show(el.value.toLowerCase(), false);
+        dlg.showModal();
+        // below the color field, moved as far as needed to stay in the window
+        const b = el.getBoundingClientRect(), d = dlg.getBoundingClientRect();
+        dlg.style.left = Math.max(8, Math.min(b.left, window.innerWidth - d.width - 8)) + 'px';
+        dlg.style.top = Math.max(8, Math.min(b.bottom + 6, window.innerHeight - d.height - 8)) + 'px';
+        hex.focus(); hex.select();
+      });
+    });
+  })();
   // Sets: one click applies all filaments of a set
   const KITS = CL.FILAMENT_KITS || {}, kitSel = $('kit');
   // The generator offers the sets that have a stack table from their own measuring cards (CL.KIT_STACKS). The
@@ -269,7 +349,7 @@
   function checkDb(v) {
     ROLES.forEach(function (r) {
       const e = dbEntry(v[r + '_db']);
-      if (!e || String(e.hex).toLowerCase() !== String(v[r + '_hex']).toLowerCase() || Math.abs(e.td - parseFloat(v[r + '_td'])) > 1e-6) v[r + '_db'] = '';
+      if (!e || (!kitReady(e.kit) && String(e.hex).toLowerCase() !== String(v[r + '_hex']).toLowerCase()) || Math.abs(e.td - parseFloat(v[r + '_td'])) > 1e-6) v[r + '_db'] = '';
     });
     return v;
   }
@@ -812,10 +892,19 @@
   /** A change is still waiting to be computed (debounce or worker): compute it now. For everything that reads the result. */
   function settle() { if (later || job) compute(); }
 
+  /** A closed section says in its heading what is set, so nobody has to open it to check. */
+  function nowShow(v) {
+    $('nowSize').textContent = t('now.size', { w: com(v.width), h: com(v.height) });
+    const o = Array.prototype.filter.call($('kit').options, function (x) { return x.value === $('kit').value; })[0];
+    $('nowKit').textContent = o ? o.textContent : '';
+    // a view that only pro mode offers is left when pro mode is
+    if (!v.pro && (view === 'miss' || (view === 'unlit' && !v.cover_on))) document.querySelector('#views [data-view="sim"]').click();
+  }
   /** Computes the print for the current settings. solved: what the preview worker returned, see computeLater(). */
   function compute(solved) {
     clearTimeout(timer); later = false; jobDrop();
     const v = read();
+    nowShow(v);
     const modeChanged = document.body.classList.contains('pro') !== v.pro;
     document.body.classList.toggle('pro', v.pro);
     if (!v.pro) { const a = autoSettings(v); Object.assign(v, a); apply(a); }
@@ -1040,7 +1129,7 @@
         fact(t('info.cover'), t('info.cover.v', { t: com(g.cover), name: esc(state.carrier.name), side: t(g.coverRelief ? 'side.relief' : 'side.base'), p: Math.round(keep * 100) }), 'wide pro-only');
     }
     // which values the colors are calculated with, so a calibration can be seen to be in use
-    html += fact(t('cal.title'), calLines([state.carrier].concat(state.bands), state.v), 'wide');
+    html += fact(t('cal.title'), calLines([state.carrier].concat(state.bands), state.v), 'wide pro-only');
     // Details for pro mode
     html += fact(t('info.relief'), t('info.relief.v', { a: mm(g.tmin), b: mm(g.tmax), x: g.X, y: g.Y }), 'pro-only') +
       fact(t('info.cells'), t('info.cells.v', { x: sol.bx, y: sol.by, s: dec(Math.round(sol.m * g.res * 100) / 100) }), 'pro-only') +
@@ -1050,7 +1139,7 @@
     layerPlan().forEach(function (r) {
       plan += '<span class="chip" style="background:' + esc(r[0].hex) + '"></span>' + r[1] + (r[2] > r[1] ? '–' + r[2] : '') + ' ' + esc(r[0].name) + ' <small>' + esc(r[3]) + '</small> ';
     });
-    html += '<span class="fact wide"><small>' + t('cut.label') + '</small>' + crossSection() + '</span>';
+    html += '<span class="fact wide pro-only"><small>' + t('cut.label') + '</small>' + crossSection() + '</span>';
     ['cyan', 'magenta', 'yellow'].forEach(function (name, i) {
       const chip = document.querySelector('#views [data-view="' + name + '"] .chip');
       if (chip && state.bands[i]) chip.style.background = state.bands[i].hex;

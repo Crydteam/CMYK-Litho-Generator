@@ -20,13 +20,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- The icon is part of the page (an SVG as data URL): no extra file, no request -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161514'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%23ffdca8'/%3E%3Ccircle cx='16' cy='12.5' r='5.5' fill='%2300a3ff' fill-opacity='.8'/%3E%3Ccircle cx='12' cy='19' r='5.5' fill='%23ec008c' fill-opacity='.8'/%3E%3Ccircle cx='20' cy='19' r='5.5' fill='%23f4d000' fill-opacity='.8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=1.1.4">
+<link rel="stylesheet" href="css/style.css?v=1.1.5">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
 <header>
   <h1>LithoChroma <span class="ver" id="ver"></span> <a class="by" data-i18n="by" data-i18n-href="by.url" target="_blank" rel="noopener">by CrydTeam</a></h1>
-  <span class="support" data-i18n-title="support.title" title="LithoChroma is free. Here you can support the work on it."><span data-i18n="support">Support:</span> <a href="https://www.patreon.com/cw/crydteamprint" target="_blank" rel="noopener">Patreon</a> · <a href="https://www.paypal.com/donate/?hosted_button_id=Z2EUB7JP9LQ6Q" target="_blank" rel="noopener">PayPal</a></span>
+  <span class="support" data-i18n-title="support.title" title="LithoChroma is free. Here you can support the work on it."><span data-i18n="yt.sub">Subscribe on YouTube:</span> <a class="yt" href="https://www.youtube.com/@crydteamprinting?sub_confirmation=1" target="_blank" rel="noopener" data-i18n="yt.en">English</a> · <a class="yt" href="https://www.youtube.com/@Crydteam3D-Druck?sub_confirmation=1" target="_blank" rel="noopener" data-i18n="yt.de">German</a><span class="gap"></span><span data-i18n="support">Support:</span> <a href="https://www.patreon.com/cw/crydteamprint" target="_blank" rel="noopener">Patreon</a> · <a href="https://www.paypal.com/donate/?hosted_button_id=Z2EUB7JP9LQ6Q" target="_blank" rel="noopener">PayPal</a></span>
   <p class="privacy"><span data-i18n="privacy">Privacy: your photo stays in your browser and is never uploaded.</span> <a href="datenschutz.html?lang=en" data-i18n="legal.privacy" data-i18n-href="legal.privacy.url">Privacy policy</a> · <a href="impressum.html?lang=en" data-i18n="legal.imprint" data-i18n-href="legal.imprint.url">Legal notice</a></p>
   <div class="lang" role="group" data-i18n-aria="lang.aria" aria-label="Language">
     <button type="button" data-lang="en" lang="en" title="English" aria-pressed="true">EN</button>
@@ -51,18 +51,18 @@
         <strong data-i18n="drop.strong">Drop an image here</strong><span data-i18n="drop.rest"> or click</span>
         <small id="fileName">No image loaded yet</small>
       </label>
-      <div class="row"><span class="lab"><label for="zoom" data-i18n="lab.zoom">Magnifier</label></span><input type="range" id="zoom" autocomplete="off" min="1" max="8" step="0.05" value="1"><output></output></div>
-      <div class="row"><span class="lab"><label for="rot" data-i18n="lab.rot">Rotate</label></span><input type="number" id="rot" autocomplete="off" data-p="rot" min="-180" max="180" step="1"><span class="unit">°</span></div>
       <input type="number" class="hidden" id="offX" autocomplete="off" data-p="offX" min="-1" max="1" step="any" aria-hidden="true" tabindex="-1"><input type="number" class="hidden" id="offY" autocomplete="off" data-p="offY" min="-1" max="1" step="any" aria-hidden="true" tabindex="-1">
-      <button id="fit" class="link" type="button" data-i18n="fit">Show whole image</button>
-      <div class="checkrow"><label class="check"><input type="checkbox" id="autolevel" autocomplete="off" data-p="autolevel"> <span data-i18n="lab.autolevel">Automatic contrast</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_autolevel" data-i18n-aria="explain:lab.autolevel" aria-label="Explanation: Automatic contrast">?</button></div>
-      <p class="hint tip" id="h_autolevel" data-i18n="h.autolevel" hidden></p>
       <div class="row pick"><span class="lab"><label for="lamp" data-i18n="lab.lamp">Lamp</label><button type="button" class="q" aria-expanded="false" aria-controls="h_lamp" data-i18n-aria="explain:lab.lamp" aria-label="Explanation: Lamp">?</button></span><select id="lamp" autocomplete="off" data-p="lamp"><option value="6500" data-i18n="lamp.cold">Cool white</option><option value="4000" data-i18n="lamp.neutral">Neutral white</option><option value="3000" data-i18n="lamp.warm">Warm white</option></select></div>
       <p class="hint tip" id="h_lamp" data-i18n="h.lamp" hidden></p>
       <div class="checkrow pro-only"><label class="check"><input type="checkbox" autocomplete="off" data-p="mirror"> <span data-i18n="lab.mirror">Mirror</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_mirror" data-i18n-aria="explain:lab.mirror" aria-label="Explanation: Mirror">?</button></div>
       <p class="hint tip pro-only" id="h_mirror" data-i18n="h.mirror" hidden>Turn on if the smooth underside will face the viewer.</p>
       <details class="adjust">
       <summary data-i18n="img.adjust">Adjust image</summary>
+      <div class="row"><span class="lab"><label for="zoom" data-i18n="lab.zoom">Magnifier</label></span><input type="range" id="zoom" autocomplete="off" min="1" max="8" step="0.05" value="1"><output></output></div>
+      <div class="row"><span class="lab"><label for="rot" data-i18n="lab.rot">Rotate</label></span><input type="number" id="rot" autocomplete="off" data-p="rot" min="-180" max="180" step="1"><span class="unit">°</span></div>
+      <button id="fit" class="link" type="button" data-i18n="fit">Show whole image</button>
+      <div class="checkrow"><label class="check"><input type="checkbox" id="autolevel" autocomplete="off" data-p="autolevel"> <span data-i18n="lab.autolevel">Automatic contrast</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_autolevel" data-i18n-aria="explain:lab.autolevel" aria-label="Explanation: Automatic contrast">?</button></div>
+      <p class="hint tip" id="h_autolevel" data-i18n="h.autolevel" hidden></p>
       <div class="row"><span class="lab"><label for="ev" data-i18n="lab.ev">Brightness</label><button type="button" class="rst" data-reset="ev" data-i18n-aria="reset.x:lab.ev" aria-label="Reset Brightness" data-i18n-title="reset.title" title="Reset" hidden>↺</button></span><input type="range" id="ev" autocomplete="off" data-p="ev" min="-1.5" max="1.5" step="0.05"><output></output></div>
       <div class="row"><span class="lab"><label for="contrast" data-i18n="lab.contrast">Contrast</label><button type="button" class="rst" data-reset="contrast" data-i18n-aria="reset.x:lab.contrast" aria-label="Reset Contrast" data-i18n-title="reset.title" title="Reset" hidden>↺</button></span><input type="range" id="contrast" autocomplete="off" data-p="contrast" min="0.5" max="1.6" step="0.05"><output></output></div>
       <div class="row"><span class="lab"><label for="hi" data-i18n="lab.hi">Highlights</label><button type="button" class="rst" data-reset="hi" data-i18n-aria="reset.x:lab.hi" aria-label="Reset Highlights" data-i18n-title="reset.title" title="Reset" hidden>↺</button></span><input type="range" id="hi" autocomplete="off" data-p="hi" min="-1" max="1" step="0.05"><output></output></div>
@@ -73,8 +73,8 @@
       </details>
     </section>
 
-    <section class="fold closed">
-      <h2><span class="step"></span> <span data-i18n="sec.size">Size</span> <button type="button" class="foldbtn" aria-expanded="false" data-i18n-aria="fold:sec.size" aria-label="Show or hide"></button></h2>
+    <section class="fold">
+      <h2><span class="step"></span> <span data-i18n="sec.size">Size</span> <span class="now" id="nowSize"></span> <button type="button" class="foldbtn" aria-expanded="true" data-i18n-aria="fold:sec.size" aria-label="Show or hide"></button></h2>
       <div class="row pick"><span class="lab"><label for="format" data-i18n="lab.format">Format</label><button type="button" class="q" aria-expanded="false" aria-controls="h_format" data-i18n-aria="explain:lab.format" aria-label="Explanation: Format">?</button></span><select id="format" autocomplete="off">
         <option value="" data-i18n="fmt.free">Free</option>
         <optgroup data-i18n-label="fmt.group" label="LED panels 48 × 145 mm">
@@ -105,7 +105,7 @@
     </section>
 
     <section class="fold closed">
-      <h2><span class="step"></span> <span data-i18n="sec.fil">Filaments</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_fil" data-i18n-aria="explain:sec.fil" aria-label="Explanation: Filaments">?</button> <button type="button" class="foldbtn" aria-expanded="false" data-i18n-aria="fold:sec.fil" aria-label="Show or hide"></button></h2>
+      <h2><span class="step"></span> <span data-i18n="sec.fil">Filaments</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_fil" data-i18n-aria="explain:sec.fil" aria-label="Explanation: Filaments">?</button> <span class="now" id="nowKit"></span> <button type="button" class="foldbtn" aria-expanded="false" data-i18n-aria="fold:sec.fil" aria-label="Show or hide"></button></h2>
       <p class="hint tip" id="h_fil" data-i18n-html="h.fil" hidden>Pick a filament from the list or enter your own color and TD (transmission distance, in mm). The color mix is calculated from these. The list comes from <code>data/filaments.js</code>; please add new filaments by pull request.</p>
       <div class="lab stacked"><label for="kit" data-i18n="lab.kit">Filament set</label><button type="button" class="q" aria-expanded="false" aria-controls="h_kit" data-i18n-aria="explain:lab.kit" aria-label="Explanation: Filament set">?</button></div>
       <select id="kit" autocomplete="off"></select>
@@ -116,8 +116,8 @@
       <p class="hint tip" id="h_stackSrc" data-i18n="h.stackSrc" hidden>Measured values: the stacks are calculated from the measured values of your filaments, and the relief makes up the remaining brightness. Maker's table: colors and stacks as in the maker's own lithophane tool, and the relief follows the brightness of the image alone.</p>
       </div>
       <p class="hint" id="kitBuy" hidden><a id="kitBuyLink" href="#" target="_blank" rel="sponsored noopener" data-i18n="kit.buy">Buy this set</a> <span data-i18n="kit.ad">(affiliate link: the project gets a small commission)</span></p>
-      <div class="checkrow"><label class="check"><input type="checkbox" id="swap_on" autocomplete="off" data-p="swap_on"> <span data-i18n="lab.swapOn">Suggest a better filament</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_swap" data-i18n-aria="explain:lab.swapOn" aria-label="Explanation: Suggest a better filament">?</button></div>
-      <p class="hint tip" id="h_swap" data-i18n="h.swap" hidden>After each result the tool calculates your image again with one filament replaced at a time: by the measured filaments of other makers in the list, by a filament half as strong, and by the other complete sets. If a swap clearly lowers the color error, it is listed below the preview. This takes a few seconds and is a calculation, not a print.</p>
+      <div class="checkrow pro-only"><label class="check"><input type="checkbox" id="swap_on" autocomplete="off" data-p="swap_on"> <span data-i18n="lab.swapOn">Suggest a better filament</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_swap" data-i18n-aria="explain:lab.swapOn" aria-label="Explanation: Suggest a better filament">?</button></div>
+      <p class="hint tip pro-only" id="h_swap" data-i18n="h.swap" hidden>After each result the tool calculates your image again with one filament replaced at a time: by the measured filaments of other makers in the list, by a filament half as strong, and by the other complete sets. If a swap clearly lowers the color error, it is listed below the preview. This takes a few seconds and is a calculation, not a print.</p>
       <p class="hint tip" id="h_kit" data-i18n="h.kit" hidden>A set applies all of its colors at once. You can still swap individual filaments below.</p>
       <h3><span data-i18n="lab.keys">Key filaments</span> <button type="button" class="q" aria-expanded="false" aria-controls="h_key" data-i18n-aria="explain:lab.keys" aria-label="Explanation: Key filaments">?</button></h3>
       <p class="hint tip" id="h_key" data-i18n="h.key" hidden></p>
@@ -281,7 +281,9 @@
       <button id="exportZip" class="wide pro-only" type="button" data-i18n="exp.zip">Separate STL files (.zip)</button>
       <p id="exportMsg" class="hint" role="status"></p>
     </section>
+    <details class="panelfiles"><summary data-i18n="foot.files">Save and load</summary>
     <div class="panelfoot"><button id="setSave" class="link" type="button" data-i18n="set.save">Save settings</button><button id="projSave" class="link" type="button" data-i18n="proj.save">Save project (with photo)</button><button id="setLoad" class="link" type="button" data-i18n="set.load">Load settings or project</button><button id="reset" class="link" type="button" data-i18n="reset.all">Reset settings</button><button id="wipe" class="link" type="button" data-i18n="wipe">Delete saved data</button><input type="file" id="setFileIn" class="hidden" accept=".json,application/json" aria-hidden="true" tabindex="-1"><p id="setMsg" class="hint" role="status"></p></div>
+    </details>
     <section class="restab">
       <h2 data-i18n="help.head">What do you want to print?</h2>
       <div class="row pick"><span class="lab"><label for="helpWhat" data-i18n="help.what">Picture</label></span><select id="helpWhat" autocomplete="off"><option value="" data-i18n="help.w.none"></option><option value="face" data-i18n="help.w.face"></option><option value="green" data-i18n="help.w.green"></option><option value="fur" data-i18n="help.w.fur"></option><option value="color" data-i18n="help.w.color"></option><option value="warm" data-i18n="help.w.warm"></option><option value="soft" data-i18n="help.w.soft"></option><option value="gray" data-i18n="help.w.gray"></option></select></div>
@@ -305,29 +307,21 @@
       <button type="button" id="emptyPick" class="primary" data-i18n="empty.pick">Choose a photo</button>
       <button type="button" id="emptyExample" data-i18n="empty.example">Load the reference photo</button>
       <ol>
-        <li data-i18n-html="empty.s1"></li>
-        <li data-i18n-html="empty.s2"></li>
-        <li data-i18n-html="empty.s3"></li>
-        <li data-i18n-html="empty.s4"></li>
-        <li data-i18n-html="empty.s5"></li>
+        <li data-i18n="empty.s1">Choose a photo</li>
+        <li data-i18n="empty.s2">Set the size</li>
+        <li data-i18n="empty.s3">Download the 3MF and open it in the slicer</li>
       </ol>
-      <p class="hint" data-i18n="empty.need">You need a multi-color printer with white, cyan, magenta and yellow filament.</p>
-      <div class="why">
-        <h3 data-i18n="empty.kits.title">Which filament set?</h3>
-        <div data-i18n-html="empty.kits"></div>
-      </div>
-      <div class="why">
-        <h3 data-i18n="empty.why.title">Why the preview can look milky</h3>
-        <p data-i18n="empty.why">The preview shows what your filaments can do by the calculation, not the photo itself. White filament always lets some light through, so black becomes dark gray, and a few thin color layers tint the light less strongly than a screen does. Gray or black as an additional key filament gives deeper darks; the goal “As color-accurate as possible” allows a thicker print with more contrast.</p>
-      </div>
+      <details class="qa" name="qa"><summary data-i18n="empty.need.title">What do I need?</summary><p data-i18n="empty.need">A multi-color printer and a filament set of white, cyan, magenta and yellow.</p></details>
+      <details class="qa" name="qa"><summary data-i18n="empty.kits.title">Which filament set?</summary><div data-i18n-html="empty.kits"></div></details>
+      <details class="qa" name="qa"><summary data-i18n="empty.why.title">Why does the preview look paler than my photo?</summary><p data-i18n="empty.why"></p></details>
     </div>
     <div id="plateView" hidden><p class="hint" id="plateViewNote"></p><canvas id="plateCanvas" role="img" data-i18n-aria="plate.view.aria" aria-label="Preview of the test plate"></canvas><button type="button" class="link" id="plateViewClose" data-i18n="plate.view.close">Back to the single image</button></div>
     <div id="views" role="group" data-i18n-aria="views.aria" aria-label="View">
-      <button type="button" data-view="sim" class="on" aria-pressed="true" data-i18n="view.sim">Preview (backlit)</button>
+      <button type="button" data-view="sim" class="on" aria-pressed="true" data-i18n="view.sim">Preview</button>
       <button type="button" data-view="orig" aria-pressed="false" data-i18n="view.orig">Original</button>
       <button type="button" data-view="compare" aria-pressed="false" data-i18n="view.compare">Compare</button>
       <button type="button" data-view="unlit" aria-pressed="false" data-i18n="view.unlit">Without light (estimate)</button>
-      <button type="button" data-view="miss" aria-pressed="false" data-i18n="view.miss">Deviation (calculated)</button>
+      <button type="button" class="pro-only" data-view="miss" aria-pressed="false" data-i18n="view.miss">Deviation (calculated)</button>
     </div>
     <div id="optRow"><button type="button" id="optNow" disabled data-i18n="opt.now">Optimize</button><button type="button" id="optUndo" class="ghost" disabled data-i18n="opt.undo">Undo</button><span class="hint" id="optNowHint" role="status"></span></div>
     <div id="splitRow" hidden><span data-i18n="view.orig">Original</span><input type="range" id="split" autocomplete="off" min="0" max="100" step="1" value="50" data-i18n-aria="split.aria" aria-label="Dividing line between original and preview"><span data-i18n="split.sim">Preview</span></div>
@@ -346,7 +340,7 @@
   <h2 id="slicerTitle" data-i18n="dlg.title">Slicer settings</h2>
   <div id="slicerBody"></div>
   <p id="standMsg" class="hint" role="status"></p>
-  <p class="dlgsupport"><span data-i18n="support.dlg">LithoChroma is free. If it helped you, you can support the work on it:</span><br><a href="https://www.patreon.com/cw/crydteamprint" target="_blank" rel="noopener">Patreon</a> <a href="https://www.paypal.com/donate/?hosted_button_id=Z2EUB7JP9LQ6Q" target="_blank" rel="noopener">PayPal</a></p>
+  <p class="dlgsupport"><span data-i18n="support.dlg">LithoChroma is free. If it helped you, you can support the work on it:</span><br><a class="yt" href="https://www.youtube.com/@crydteamprinting?sub_confirmation=1" target="_blank" rel="noopener" data-i18n="yt.dlg.en">Subscribe: English</a> <a class="yt" href="https://www.youtube.com/@Crydteam3D-Druck?sub_confirmation=1" target="_blank" rel="noopener" data-i18n="yt.dlg.de">Subscribe: German</a> <a href="https://www.patreon.com/cw/crydteamprint" target="_blank" rel="noopener">Patreon</a> <a href="https://www.paypal.com/donate/?hosted_button_id=Z2EUB7JP9LQ6Q" target="_blank" rel="noopener">PayPal</a></p>
   <div class="dlgbtns">
     <button type="button" id="slicerStand" data-i18n="stand.btn" hidden>Download a stand (3MF)</button>
     <button type="button" id="slicerSave" data-i18n="dlg.save">Save as text file</button>
@@ -355,6 +349,13 @@
 </dialog>
 
 <dialog id="zoomDlg" class="zoom"><img id="zoomImg" alt=""></dialog>
+<dialog id="colorDlg" aria-labelledby="colorTitle">
+  <h2 id="colorTitle"></h2>
+  <div id="colorArea" tabindex="0" role="application" data-i18n-aria="pick.area" aria-label="Saturation and brightness, arrow keys move the point"><i id="colorDot"></i></div>
+  <input type="range" id="colorHue" autocomplete="off" min="0" max="360" step="1" data-i18n-aria="lab.hue" aria-label="Hue">
+  <div class="colorvals"><i id="colorNow"></i><label>R<input type="number" id="colorR" autocomplete="off" min="0" max="255" step="1"></label><label>G<input type="number" id="colorG" autocomplete="off" min="0" max="255" step="1"></label><label>B<input type="number" id="colorB" autocomplete="off" min="0" max="255" step="1"></label><label>Hex<input type="text" id="colorHex" autocomplete="off" spellcheck="false" maxlength="7"></label></div>
+  <div class="dlgbtns"><button type="button" id="colorReset" data-i18n="pick.reset">Color from the list</button><button type="button" id="colorClose" class="primary" data-i18n="pick.done">Done</button></div>
+</dialog>
 <dialog id="cardDlg" aria-labelledby="cardTitle">
   <h2 id="cardTitle" data-i18n="card.open">Calibrate colors with a test print</h2>
   <ol id="cardSteps"><li data-i18n="card.s1">Print</li><li data-i18n="card.s2">Photograph</li><li data-i18n="card.s3">Apply</li></ol>
@@ -402,15 +403,15 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=1.1.4"></script>
-<script src="data/palettes.js?v=1.1.4"></script>
-<script src="js/i18n.js?v=1.1.4"></script>
-<script src="js/color.js?v=1.1.4"></script>
-<script src="js/solver.js?v=1.1.4"></script>
-<script src="js/mesh.js?v=1.1.4"></script>
-<script src="js/zip.js?v=1.1.4"></script>
-<script src="js/threemf.js?v=1.1.4"></script>
-<script src="js/calib.js?v=1.1.4"></script>
-<script src="js/app.js?v=1.1.4"></script>
+<script src="data/filaments.js?v=1.1.5"></script>
+<script src="data/palettes.js?v=1.1.5"></script>
+<script src="js/i18n.js?v=1.1.5"></script>
+<script src="js/color.js?v=1.1.5"></script>
+<script src="js/solver.js?v=1.1.5"></script>
+<script src="js/mesh.js?v=1.1.5"></script>
+<script src="js/zip.js?v=1.1.5"></script>
+<script src="js/threemf.js?v=1.1.5"></script>
+<script src="js/calib.js?v=1.1.5"></script>
+<script src="js/app.js?v=1.1.5"></script>
 </body>
 </html>

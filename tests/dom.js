@@ -116,7 +116,7 @@ function boot(repo, opts) {
       if (this.tagName === 'A' && this.download) { const d = { name: this.download, href: this.href, blob: env.blobs[this.href] || null }; env.downloads.push(d); return; }
       this.dispatchEvent({ type: 'click', bubbles: true, clientX: 0, clientY: 0 });
     }
-    focus() { if (!this.disabled) document.activeElement = this; } blur() {} scrollIntoView() {} setPointerCapture() {} releasePointerCapture() {}
+    select() {} focus() { if (!this.disabled) document.activeElement = this; } blur() {} scrollIntoView() {} setPointerCapture() {} releasePointerCapture() {}
     getClientRects() { let n = this; while (n) { if (n.hidden) return []; n = n.parentElement; } return [{}]; }
     contains(el) { while (el) { if (el === this) return true; el = el.parentElement; } return false; }
     get isConnected() { let n = this; while (n.parentElement) n = n.parentElement; return n === top; }

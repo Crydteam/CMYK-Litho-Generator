@@ -119,6 +119,34 @@ S.mode = async function () {
   ok(again.val('pro') && Number(again.val('nozzle')) === 0.8 && Number(again.val('tmax')) === 2.4 && Number(again.val('zone')) === 7, 'Reset undone: every value is back');
 };
 
+// ---------- color window ----------
+S.colorWindow = async function () {
+  const cw = page(); cw.input('kit', 'esun-pla-plus-cmyk'); await cw.sleep(250);
+  // the color window: hex and RGB side by side, both going into the color field
+  const sw = cw.q('[data-p="cyan_hex"]'), fire = function (id, v, type) { cw.$(id).value = v; cw.$(id).dispatchEvent({ type: type, bubbles: true, target: cw.$(id) }); };
+  const rgbNow = function () { return ['colorR', 'colorG', 'colorB'].map(function (id) { return Number(cw.$(id).value); }).join(); };
+  cw.click(sw);
+  const at0 = [cw.$('colorDlg').open, cw.$('colorHex').value, rgbNow()].join('|');
+  fire('colorHex', '12ab', 'input'); const halfHex = cw.val('cyan_hex');
+  fire('colorHex', '12aBcd', 'input'); const fullHex = cw.val('cyan_hex') + '|' + rgbNow();
+  fire('colorHex', '#0f8', 'change'); const shortHex = cw.val('cyan_hex');
+  fire('colorHex', 'blue', 'change'); const badHex = cw.val('cyan_hex') + cw.$('colorHex').value;
+  cw.$('colorR').focus(); fire('colorR', '255', 'input'); const viaRgb = cw.val('cyan_hex');
+  ok(at0 === 'true|#00A3FF|0,163,255' && halfHex === '#00a3ff' && fullHex === '#12abcd|18,171,205' && shortHex === '#00ff88' && badHex === '#00ff88#00FF88' && viaRgb === '#ffff88' && cw.$('colorHex').value === '#FFFF88',
+    'Color window: opens at the color field with its color, takes a hex code (six digits, or three on leaving the field) or RGB, and refuses anything else');
+  cw.click('colorClose');
+  cw.input('kit', 'esun-pla-plus-cmyk'); await cw.sleep(250);
+  ok(!cw.$('colorDlg').open && cw.val('cyan_hex') === '#00a3ff', 'Color window: closes, and choosing a set brings its colors back');
+  // in a set with a color table an own color stays, and so does the set
+  const tb = page(); tb.input('kit', 'bambu-pla-basic-cmyk'); await tb.sleep(250);
+  tb.click(tb.q('[data-p="cyan_hex"]')); tb.input('colorHex', '12abcd'); await tb.sleep(350);
+  const reload = page({ preset: Object.assign({}, tb.store) });
+  ok(tb.val('cyan_hex') === '#12abcd' && tb.$('kit').value === 'bambu-pla-basic-cmyk' && reload.val('cyan_hex') === '#12abcd' && reload.$('kit').value === 'bambu-pla-basic-cmyk',
+    'Color window: in a set with a color table the own color stays, also after a reload, and the set stays selected');
+  tb.click('colorReset');
+  ok(tb.val('cyan_hex') === '#0086d6', 'Color window: "Color from the list" brings the color of the set back');
+};
+
 // ---------- filaments: sets, part names, slots ----------
 S.filaments = async function () {
   const e = page();
@@ -246,7 +274,7 @@ S.photo = async function () {
   const dl = e.downloads[0], buf = dl && dl.blob ? Buffer.from(await dl.blob.arrayBuffer()) : Buffer.alloc(0);
   ok(dl && dl.name === 'lithochroma_30x20mm.3mf' && buf.readUInt32LE(0) === 0x04034b50 && buf.indexOf('3D/3dmodel.model') > 0 && buf.indexOf('[Content_Types].xml') > 0,
     'Export: lithochroma_30x20mm.3mf, a zip with the model in it (' + buf.length + ' bytes)');
-  ok(e.$('slicerDlg').open && /triangles/.test(e.$('exportMsg').textContent), 'Export: the window with the slicer settings opens, the status line names slots and triangles');
+  ok(e.$('slicerDlg').open && /Filament slots: \d/.test(e.$('exportMsg').textContent), 'Export: the window with the slicer settings opens, the status line names the slots');
   e.click('slicerClose');
   // language: the same solution, the texts in German
   e.click(e.q('.lang button[data-lang="de"]')); await e.sleep(300);

@@ -19,6 +19,9 @@ Reference print under several lamps: put the color temperature into the name, fo
 to all sets.
 
 Several photos of the same kind get an ending: `plate-1.jpg`, `plate-2.jpg`, `calibration-1.png`.
+The test plate photos of the Bambu Lab set are straightened and sharpened: the print itself scatters light, which
+softens its edges in a photo. Colors are as photographed.
+
 
 ## After adding photos
 
