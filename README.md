@@ -98,6 +98,14 @@ Set the values from the window that opens after the export. In beginner mode the
 layer height, 0.2 mm first layer and 100% infill; pro mode also lists them below the preview
 under “Set in the slicer”. Print the part flat on the bed.
 
+## Relief with 0.2 mm layers
+
+“Relief with 0.2 mm layers (faster)” under “Layers” prints the white relief above the color layers
+with 0.2 mm layers; the color layers keep their height. The relief needs half as many layers. In
+return the brightness has half as many steps, and soft gradients in light areas get a little
+coarser. The 3MF carries the height range for OrcaSlicer and Bambu Studio; the window after the
+export names the values, so you can add the range by hand if your slicer does not take it.
+
 ## Hiding colors without light
 
 If the colors of your print show through even without light, turn on “Hide colors without light”
@@ -168,12 +176,13 @@ which rewrites the list `data/results.js`; the tests report when that step is mi
 2. **Picture colors.** A fixed rule turns a measured color into the color of a photo it stands
    for (a print against a lamp is darker and more saturated than a screen). Every stack stands
    for several such colors: itself, and itself under more white.
-3. **Stack per pixel.** Every pixel of the photo (0.2 mm) gets the stack whose color is nearest
-   (delta E 94). A light gray is white under more white and gets no color layers.
+3. **Stack per cell.** A color cell is as wide as the nozzle (0.4 mm with a 0.4 mm nozzle, 0.2 mm
+   with a 0.2 mm nozzle). Every cell gets the stack whose color is nearest (delta E 94). A light
+   gray is white under more white and gets no color layers.
 4. **Relief.** The white relief above the color layers follows the brightness of the photo, as
    in a plain lithophane.
-5. **Preview.** It shows the color each stack was chosen for. A 0.4 mm nozzle prints this
-   coarser than the preview shows, a 0.2 mm nozzle finer.
+5. **Preview.** It shows every pixel of the photo (0.2 mm) in its table color, so with a 0.4 mm
+   nozzle it is finer than the print.
 
 The rule of step 2 was fitted on Bambu Lab PLA Basic CMYK, where both are known: the measured
 stacks and the colors Bambu Lab's own tool names for them. On a test photo 71 % of the pixels get

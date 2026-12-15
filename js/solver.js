@@ -1202,6 +1202,15 @@
         let cbl = cand[k00 + 2] * w00 + cand[k10 + 2] * w10 + cand[k01 + 2] * w01 + cand[k11 + 2] * w11;
         const e = relief[q];
         relief[q] = p.tmin + e;
+        if (VIEW && viewLab && p.viewFine === true && mB > 1) {
+          // p.viewFine: the cells are as wide as the nozzle, the preview stays as fine as the photo: every pixel as
+          // the table color nearest to its own color
+          const hit = nearestView(Math.min(1, data[q * 3]), Math.min(1, data[q * 3 + 1]), Math.min(1, data[q * 3 + 2]));
+          if (hit >= 0) {
+            const en = (hit % palK.length) * 3, l = ((hit / palK.length) | 0) * 3;
+            CL.viewLin(VIEW[en] * lvW[l], VIEW[en + 1] * lvW[l + 1], VIEW[en + 2] * lvW[l + 2], view3); sim[q * 3] = view3[0]; sim[q * 3 + 1] = view3[1]; sim[q * 3 + 2] = view3[2]; continue;
+          }
+        }
         if (VIEW) {
           // each cell as the color its stack was chosen for; between the cell centers they run into each other
           const e00 = entryOf[y0 * bx + x0], e10 = entryOf[y0 * bx + x1], e01 = entryOf[y1 * bx + x0], e11 = entryOf[y1 * bx + x1];

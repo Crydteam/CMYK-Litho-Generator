@@ -1691,6 +1691,10 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   for (let q = 0; q < w * h; q++) for (let c = 0; c < 3; c++) gd[q * 3 + c] = gray[c];
   const gs = CL.solve({ w: w, h: h, data: gd }, base), gq = 4 * w + 12, gc = ((4 / gs.m) | 0) * gs.bx + ((12 / gs.m) | 0);
   const grayOk = gs.counts[0][gc] + gs.counts[1][gc] + gs.counts[2][gc] === 0 && [0, 1, 2].every(function (c) { return Math.abs(gs.sim[gq * 3 + c] - gray[c]) < 0.02; });
+  // cells as wide as the nozzle, preview as fine as the photo: two colors inside one cell are both shown
+  const fd = new Float32Array(data); const fo = [0, 0, 0]; CL.viewLin(tab.lin[36 * 3], tab.lin[36 * 3 + 1], tab.lin[36 * 3 + 2], fo); for (let c = 0; c < 3; c++) fd[(4 * w + 5) * 3 + c] = fo[c];
+  const fs2 = CL.solve({ w: w, h: h, data: fd }, Object.assign({}, base, { viewFine: true })), fq = 4 * w + 5, fn = 4 * w + 4;
+  ok(fs2.m === 2 && [0, 1, 2].every(function (c) { return Math.abs(fs2.sim[fq * 3 + c] - fd[fq * 3 + c]) < 2e-3 && Math.abs(fs2.sim[fn * 3 + c] - fd[fn * 3 + c]) < 2e-3; }), 'Card table: with cells as wide as the nozzle the preview still shows every pixel in its own table color');
   ok(off === 0, 'Card table: the bare picture color of a stack gets that stack (' + off + ' layers off)');
   ok(look === 0, 'Card table: the preview shows the color a stack was chosen for (' + look + ' values off)');
   ok(grayOk, 'Card table: a light gray is white under more white, without color layers, and shown as that gray');

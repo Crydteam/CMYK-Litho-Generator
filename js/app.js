@@ -32,7 +32,7 @@
     // Phone photos exaggerate saturation, so this is a rough fit (plausible range about 4 to 8).
     tau: 1, power: 5,
     width: 100, frame: 2, res: 0.2, cell: 0.4,
-    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6, skin_lvl: 0, stack_src: 'measured', swap_on: false, lamp: 6500,
+    layer: 0.1, first: 0.2, baseLayers: 1, tmin: 0.2, tmax: 1.8, fine: false, cover_on: false, cover: 0.6, skin_lvl: 0, relief2: false, stack_src: 'measured', swap_on: false, lamp: 6500,
     slots: 0,       // filament slots on the printer; 0 = not set, nothing is checked
     stand_gap: 0.3, // play of the print in the slot of the stand (mm, both sides together)
   };
@@ -619,6 +619,9 @@
     if (kept && 'cell' in kept) { kept.cell = autoSettings(v).cell; proKeptSave(kept); }
   });
   // ---------- Computation ----------
+  // Relief with thicker layers: the white relief above the color layers prints with 0.2 mm layers (a height range in the 3MF)
+  const RELIEF2 = 0.2;
+  function relief2On(v, g) { return !!(v && v.relief2) && g.h < RELIEF2 - 0.01; }
   function geometry(v) {
     let res = v.res, warn = '';
     const estY = v.height;
@@ -641,8 +644,8 @@
     const tmax = Math.max(tmin + h, Math.round(v.tmax / h) * h + coverRelief);
     return {
       X: X, Y: ih + 2 * F, F: F, iw: iw, ih: ih, res: res, warn: warn,
-      // with a stack table every pixel gets its own stack, as in the makers' tools; otherwise a cell is as wide as the nozzle
-      m: stackTable() ? 1 : CL.cellPixels(v.cell, res), h: h, hz: v.fine ? Math.min(h, Math.max(h / 2, MIN_LAYER)) : h, zone: Math.max(1, Math.round(v.zone)),
+      // a color cell is as wide as the nozzle; with a stack table the preview stays as fine as the photo (viewFine)
+      m: CL.cellPixels(v.cell, res), h: h, hz: v.fine ? Math.min(h, Math.max(h / 2, MIN_LAYER)) : h, zone: Math.max(1, Math.round(v.zone)),
       base: v.first + (Math.round(v.baseLayers) - 1) * h + coverBase, baseLayers: Math.round(v.baseLayers) + Math.round(coverBase / h),
       cover: cover, coverRelief: coverRelief,
       tmin: tmin, tmax: tmax,
@@ -745,7 +748,7 @@
    * tune: tuning() (handed in, because a run of the optimization reads it once for all its variants).
    */
   function solveParams(v, g, f, zone, tmax, tune) {
-    return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: tmax, m: g.m, cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER, thin: g.m * g.res, ...tune };
+    return { carrier: f.carrier, bands: f.bands, zone: zone, tau: v.tau / 100, k: v.power, h: g.hz, tmin: g.tmin, tmax: tmax, m: g.m, viewFine: g.m > 1 && !!stackTable(), cell: g.m * g.res, scatter: v.mirror ? 0 : SCATTER, thin: g.m * g.res, ...tune };
   }
   /** Everything compute() and optimise() derive from the settings v (v: as read, with the automatic values in beginner mode). */
   function inputsOf(v) {
@@ -1733,7 +1736,7 @@
     const L = [t('pi.title'), '',
       t('pi.size', { w: (g.X * g.res).toFixed(1), h: (g.Y * g.res).toFixed(1), t: (state.zFlat + g.tmax).toFixed(2) }),
       t('pi.layer', { h: g.h, f: v.first }),
-    ].concat(g.hz < g.h ? [t('pi.fine', { a: n2(g.base), b: n2(state.zFlat), h: n2(g.hz) })] : []).concat([
+    ].concat(g.hz < g.h ? [t('pi.fine', { a: n2(g.base), b: n2(state.zFlat), h: n2(g.hz) })] : []).concat(relief2On(v, g) ? [t('pi.relief2', { a: n2(state.zFlat) })] : []).concat([
       t('pi.fill'),
       t('pi.changes', { c: state.changes.changes, l: state.changes.layers, m: state.changes.most }), '',
       t('pi.load'),
@@ -1860,7 +1863,8 @@
         if (kind === '3mf' || cal) {
           const pl = list.map(function (p) { return { name: p.fil.name, hex: p.fil.hex, tris: p.tris, slot: p.fil.slot, group: p.group, groupName: p.groupName, groupSet: p.groupSet }; });
           // Fine color zone: pass along the height range with half the layer height for OrcaSlicer / Bambu Studio
-          const fine = !cal && g.hz < g.h ? CL.ranges3mf([{ min: g.base, max: state.zFlat, layer: g.hz }]) : null;
+          const rl = cal ? [] : (g.hz < g.h ? [{ min: g.base, max: state.zFlat, layer: g.hz }] : []).concat(relief2On(state.v, g) ? [{ min: state.zFlat, max: state.zFlat + g.tmax, layer: RELIEF2 }] : []);
+          const fine = rl.length ? CL.ranges3mf(rl) : null;
           // Print settings travel with the object, so the slicer does not need to be set by hand
           const settings = Object.assign({ layer_height: cal ? 0.1 : Math.round(g.h * 1000) / 1000 }, SLICER_PRESET);
           // The model text is written and deflated piece by piece: in one piece it does not fit into memory for a full plate
@@ -1883,7 +1887,7 @@
           msg.textContent = t('exp.done.cal', { sum: mix ? c.summary || mixSummary(c) : tdSummary(c), tris: tris.toLocaleString(CL.locale()) });
         } else {
           msg.textContent = t('exp.done', { slots: list.map(function (p) { return p.fil.slot + ' = ' + p.fil.name; }).join(', '), tris: tris.toLocaleString(CL.locale()) }) +
-            (g.hz < g.h ? t('exp.fine', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) }) : '') + (skipped.length ? t('exp.skipped', { names: skipped.join(', ') }) : '');
+            (g.hz < g.h ? t('exp.fine', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) }) : '') + (relief2On(state.v, g) ? t('exp.relief2', { a: com(state.zFlat) }) : '') + (skipped.length ? t('exp.skipped', { names: skipped.join(', ') }) : '');
         }
         showSlicer(cal ? slicerSections({ first: 0.2, layer: 0.1, slots: mix ? stairs.list.filter(function (p, i, a) { return a.findIndex(function (q) { return q.fil.slot === p.fil.slot; }) === i; }) : null, range: '', is3mf: true }) : printRows(list, kind === '3mf'), stem, !cal && !skinTest);
       } catch (e) {
@@ -2759,7 +2763,8 @@
       const pl = [];
       tiles.forEach(function (tl, ti) { tl.parts.forEach(function (p) { pl.push({ name: p.fil.name, hex: p.fil.hex, tris: p.tris, slot: p.fil.slot, group: ti, groupName: tl.name }); }); });
       const stem = 'lithochroma_' + (anyOwn ? 'plate_' : 'testplate_') + n + 'x' + n;
-      const fine = hz < hLayer ? CL.ranges3mf(tiles.map(function (tl) { return [{ min: base, max: tl.zFlat, layer: hz }]; })) : null;
+      const r2 = !!read().relief2 && hLayer < RELIEF2 - 0.01;
+      const fine = hz < hLayer || r2 ? CL.ranges3mf(tiles.map(function (tl) { return (hz < hLayer ? [{ min: base, max: tl.zFlat, layer: hz }] : []).concat(r2 ? [{ min: tl.zFlat, max: tl.zFlat + 5, layer: RELIEF2 }] : []); })) : null;
       const settings = Object.assign({ layer_height: Math.round(hLayer * 1000) / 1000 }, SLICER_PRESET);
       // overview: all photos side by side as they will lie on the plate
       let tile = 0;

@@ -56,7 +56,7 @@ white gets one layer of magenta and one of yellow here.
 
 ## Open
 
-- Nothing has been printed with this stack choice yet.
+- The test plate (lake, family, pets, macaws) is printed; its photos under three lamps are in the "Which filament?" tab.
 - The rule from measured color to picture color was fitted on this set alone.
 - The earlier photos of test prints of this set were made with the earlier calculation; they are in
   `img/results/bambu-pla-basic-cmyk/archive/` and not shown on the page.

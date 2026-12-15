@@ -7,7 +7,7 @@
     'sunlu-pla-plus-cmyk': [],
     'snapmaker-snapspeed-pla-cmyk': [],
     'bavaria-pla-cmyk-lithophane': [],
-    'bambu-pla-basic-cmyk': ["calibration-measuring-card-1-long-exposure.jpg","calibration-measuring-card-1.jpg","calibration-measuring-card-2-long-exposure.jpg","calibration-measuring-card-2.jpg"],
+    'bambu-pla-basic-cmyk': ["calibration-measuring-card-1-long-exposure.jpg","calibration-measuring-card-1.jpg","calibration-measuring-card-2-long-exposure.jpg","calibration-measuring-card-2.jpg","plate-lake-family-pets-macaws-2900k.jpg","plate-lake-family-pets-macaws-4100k.jpg","plate-lake-family-pets-macaws-7100k.jpg"],
     'bambu-pla-palette': [],
     'extrudr-pla-litho': [],
   };
