@@ -21,6 +21,8 @@ panel with its edge covered: raw photos, 50 mm, f/8, ISO 100, each card at 1/100
 - A value of the table is uncertain by 1.0 % in the middle, by less than 2.3 % for nine of ten values, by
   5 % at most. The two copies of a stack on one card differ by 4.8 %, card 1 and card 2 by 7.3 %.
 - 67 of the 360 values are darker than the camera could tell and are set to 0.002.
+- The photos of both cards are in the "Which filament?" tab, straightened, colors as photographed. They show the
+  exchanged order: the first row starts with magenta.
 
 ## Compared with Snapmaker's and Bambu Lab's own tables
 
@@ -48,13 +50,13 @@ From an earlier color card, kept for the list and for the relief:
 
 | Filament | TD | Light let through (red / green / blue) |
 | --- | --- | --- |
-| White | 5.0 | 53 / 43 / 35 % per mm |
-| Cyan | 1.5 | 20 / 49 / 65 % per 0.1 mm layer |
-| Magenta | 2.2 | 99 / 15 / 52 % per 0.1 mm layer |
-| Yellow | 4.6 | 100 / 100 / 18 % per 0.1 mm layer |
+| White | 5.0 | 53 / 47 / 35 % per mm |
+| Cyan | 1.5 | 15 / 51 / 81 % per 0.1 mm layer |
+| Magenta | 2.2 | 80 / 12 / 54 % per 0.1 mm layer |
+| Yellow | 4.6 | 93 / 94 / 5 % per 0.1 mm layer |
 
 With the color table only the white's values are used. The white is dense: 2 mm of it let through about
-28 / 19 / 12 %, so a picture has much contrast and needs a bright lamp.
+28 / 22 / 12 %, so a picture has much contrast and needs a bright lamp.
 
 ## Open
 
