@@ -3119,17 +3119,17 @@
     const what = $('helpWhat').value, wish = $('helpWish').value, out = $('helpOut');
     if (!what && !wish) { out.textContent = ''; return; }
     // First the sets that can be used: those that fit or, if none does, every one that has something to say about
-    // the choice, with what it is weak at. Then the best fit among the coming ones, without a shop link.
+    // the choice, with what it is weak at. Then the best fit among the coming ones. Only a usable set that fits has a shop link.
     const list = resFit(what, wish), good = list.filter(function (f) { return f.score > 0; }), now = good.filter(function (f) { return kitReady(f.kit); });
     const use = (now.length ? now : list.filter(function (f) { return kitReady(f.kit) && f.lines.length; })).slice(0, 2);
     const fit = use.concat(good.filter(function (f) { return !kitReady(f.kit); }).slice(0, 1));
     out.innerHTML = fit.length ? fit.map(function (f, i) {
       const head = !kitReady(f.kit) ? 'help.fits' : f.score <= 0 ? 'help.ready' : i ? 'help.also' : 'help.pick';
-      return '<div class="helpkit' + (i ? '' : ' first') + '"><small>' + esc(t(head)) + '</small><b>' + esc(CL.FILAMENT_KITS[f.kit]) + '</b>' + (kitReady(f.kit) ? '' : ' <small class="soon">' + esc(t('res.soon')) + '</small>') + '<ul>' +
+      return '<div class="helpkit' + (head === 'help.pick' ? ' first' : '') + '"><small>' + esc(t(head)) + '</small><b>' + esc(CL.FILAMENT_KITS[f.kit]) + '</b>' + (kitReady(f.kit) ? '' : ' <small class="soon">' + esc(t('res.soon')) + '</small>') + '<ul>' +
         f.lines.map(function (l) { return '<li class="' + (l.good ? 'good' : 'bad') + '">' + esc(l.text) + '</li>'; }).join('') + '</ul>' +
         '<button type="button" class="link" data-kit="' + esc(f.kit) + '">' + esc(t('help.show')) + '</button>' +
         // the shop link of the set, marked as what it is; it has no part in which set is suggested
-        (kitReady(f.kit) && (CL.FILAMENT_LINKS || {})[f.kit] ? '<p class="helpbuy"><a href="' + esc(CL.FILAMENT_LINKS[f.kit]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</div>';
+        (kitReady(f.kit) && f.score > 0 && (CL.FILAMENT_LINKS || {})[f.kit] ? '<p class="helpbuy"><a href="' + esc(CL.FILAMENT_LINKS[f.kit]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</div>';
     }).join('') : '<p class="resnone">' + esc(t('help.nomatch')) + '</p>';
   }
   ['helpWhat', 'helpWish'].forEach(function (id) { $(id).addEventListener('change', resHelp); });

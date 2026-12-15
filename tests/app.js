@@ -121,7 +121,7 @@ S.mode = async function () {
 
 // ---------- color window ----------
 S.sizeLimits = async function () {
-  const e = page(), set = function (id, v) { e.input(id, v); e.$(id).dispatchEvent({ type: 'change', bubbles: true, target: e.$(id) }); return e.val('width') + 'x' + e.val('height') + (e.$('sizeNote').hidden ? '' : '!'); };
+  const e = page(), set = function (id, v) { e.input(id, v); return e.val('width') + 'x' + e.val('height') + (e.$('sizeNote').hidden ? '' : '!'); };
   e.loadImage('portrait.jpg', 800, 1200); await e.sleep(400);
   const a = set('width', '9999'), b = set('width', '5'), c = set('height', '90'), d = set('width', '');
   ok(a === '266.7x400!' && b === '20x30!' && c === '60x90' && d === '100x150!', 'Size: a width or height outside the limits changes to the one that is used, keeps the shape of the photo and says which range there is (' + [a, b, c, d].join(', ') + ')');
@@ -336,7 +336,7 @@ S.results = async function () {
   ok(!bl || (h2.indexOf('href="' + bl.replace(/&/g, '&amp;') + '"') >= 0 && h2.indexOf('rel="sponsored noopener"') >= 0 && h2.indexOf(e.CL.t('kit.ad')) >= 0), 'Set helper: a usable set with a shop link shows it, marked as an affiliate link');
   e.input('helpWhat', 'face'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   const h3 = e.$('helpOut').innerHTML;
-  ok(h3.indexOf(e.CL.t('help.ready')) >= 0 && h3.indexOf('class="bad"') >= 0 && h3.indexOf('data-kit="bambu') < h3.indexOf('data-kit="extrudr'), 'Set helper: without a usable set that fits, the usable one is shown with what it is weak at');
+  ok(h3.indexOf(e.CL.t('help.ready')) >= 0 && h3.indexOf('class="bad"') >= 0 && h3.indexOf('href=') < 0 && h3.indexOf('data-kit="bambu') < h3.indexOf('data-kit="extrudr'), 'Set helper: without a usable set that fits, the usable one is shown with what it is weak at and without a shop link');
   const ready = kits.filter(function (k) { return e.CL.KIT_STACKS[k]; }), fold = html.indexOf('id="resLater"');
   ok(fold > 0 && kits.every(function (k) { const at = html.indexOf('id="res_' + k + '"'); return ready.includes(k) ? at < fold : at > fold; }), 'Filament sets tab: usable sets first, the coming ones folded below');
   ok(html.indexOf('<figcaption>calibration-') < 0 && html.indexOf('<figcaption>' + e.CL.t('res.card', { n: 1 })) >= 0, 'Filament sets tab: the measuring cards have a caption instead of their file name');
