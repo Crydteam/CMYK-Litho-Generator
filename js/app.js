@@ -3109,6 +3109,8 @@
       return '<article id="res_' + esc(k) + '"><header><h2>' + esc(CL.FILAMENT_KITS[k]) + (kitReady(k) ? '' : ' <small class="soon">' + esc(t('res.soon')) + '</small>') + '</h2>' + ((CL.FILAMENT_LINKS || {})[k] ? '<p class="resbuy"><a href="' + esc(CL.FILAMENT_LINKS[k]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</header>' +
         '<div class="rescols"><div>' + (use || '<p class="resnone">' + esc(t('res.nouse')) + '</p>') + '</div><div>' + table + '</div></div>' +
         pair(k, s.ref) + block(k, t('res.photos'), s.photos, false, function (p) { return t('plate.img.' + p.id); }) + plates(k, s.plate) +
+          // the nozzle of the prints; the note of the reference photo names it already
+          (!s.ref.length && s.photos.length + s.plate.length ? '<p class="resnone">' + esc(t('res.nozzle')) + '</p>' : '') +
           block(k, t('res.cal'), s.cal, 'thumbs', plain) + block(k, t('res.more'), s.more, false, plain) + '</article>';
     };
     $('results').innerHTML = all.filter(kitReady).map(article).join('') +

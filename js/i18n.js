@@ -253,6 +253,7 @@
     'res.more': ['More photos', 'Weitere Fotos'],
     'res.ref': ['Reference photo: original and print', 'Referenzfoto: Original und Druck'],
     'res.print': ['Print, lit from behind', 'Druck im Durchlicht'],
+    'res.nozzle': ['Printed with a 0.4 mm nozzle. With a 0.2 mm nozzle the color transitions get even finer.', 'Gedruckt mit einer 0,4-mm-Düse. Mit einer 0,2-mm-Düse werden die Farbübergänge noch feiner.'],
     'res.ref.note': ['The photos show the print darker than it looks in front of the lamp: exposed any brighter, the light areas burn out in the photo. The test prints are 100 × 100 mm, printed with a 0.4 mm nozzle. At this size a color area is only a few nozzle widths wide, so color edges can look hard. With a 0.2 mm nozzle the print looks considerably better.', 'Die Fotos zeigen den Druck dunkler, als er vor der Lampe wirkt: Heller belichtet brennen die hellen Stellen im Foto aus. Die Testdrucke sind 100 × 100 mm groß und mit einer 0,4-mm-Düse gedruckt. Bei dieser Größe ist eine Farbfläche nur wenige Düsenbreiten breit, deshalb können Farbkanten hart wirken. Mit einer 0,2-mm-Düse sieht der Druck erheblich besser aus.'],
     'res.lamp': ['Lamp', 'Lampe'],
     'res.shot': ['Photo {n}', 'Foto {n}'],
