@@ -58,8 +58,8 @@ S.generic = async function () {
   ok(e.$('kit').value === 'generic' && e.val('cyan_db') === 'generic-cyan' && !e.document.body.classList.contains('table-set') && !e.$('kitOwn').hidden && !e.CL.peek().carrier.stacks, 'Generic: choosing it brings the starting values and the calculation from single filaments');
   e.input('[data-p="cyan_td"]', 3.3); e.input('[data-p="cyan_hex"]', '#1188cc'); await e.sleep(400);
   ok(e.$('kit').value === 'generic' && e.val('cyan_db') === '' && e.CL.peek().bands[0].td === 3.3 && e.CL.peek().bands[0].hex === '#1188cc', 'Generic: color and TD entered by hand stand and are computed with');
-  const again = page({ location: { search: '' }, preset: { [STORE]: e.store[STORE] } });
-  ok(again.$('kit').value === 'generic' && Number(again.val('cyan_td')) === 3.3 && again.val('cyan_hex') === '#1188cc' && again.val('magenta_db') === 'generic-magenta', 'Generic: own filaments are there again on the next visit');
+  // the next visit is checked at the end: page() replaces the globals the page before still uses
+  const saved = e.store[STORE];
   e.input('[data-p="pro"]', false); await e.sleep(400);
   const plain = e.$('kit').value === ready && !has(e) && e.val('cyan_db').indexOf('bambu') === 0 && e.document.body.classList.contains('table-set');
   e.input('[data-p="pro"]', true); await e.sleep(400);
@@ -70,6 +70,8 @@ S.generic = async function () {
   ok(e.$('kit').value === 'generic' && Number(e.val('cyan_td')) === 3.3 && e.val('cyan_hex') === '#1188cc', 'Generic: undo brings the own filaments back');
   e.input('[data-p="pro"]', false); await e.sleep(250); e.input('[data-p="pro"]', true); e.input('kit', ready); e.input('[data-p="pro"]', false); await e.sleep(250); e.input('[data-p="pro"]', true); await e.sleep(250);
   ok(e.$('kit').value === ready && e.val('cyan_db').indexOf('bambu') === 0, 'Generic: with an offered set the mode switch leaves the set alone');
+  const again = page({ location: { search: '' }, preset: { [STORE]: saved } });
+  ok(again.$('kit').value === 'generic' && Number(again.val('cyan_td')) === 3.3 && again.val('cyan_hex') === '#1188cc' && again.val('magenta_db') === 'generic-magenta', 'Generic: own filaments are there again on the next visit');
 };
 
 // ---------- start and stored settings ----------
