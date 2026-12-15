@@ -1,7 +1,7 @@
 # Filament sets
 
 Since version 1.1 a set works from a color table made from its own measuring cards (see "How the
-colors are chosen" in the [README](../../README.md)). The generator offers the sets that have one.
+colors are chosen" in the [guide](../guide.md)). The generator offers the sets that have one.
 The others are listed in the "Which filament?" tab as coming soon; their pages describe the earlier
 calculation from single filament values.
 
