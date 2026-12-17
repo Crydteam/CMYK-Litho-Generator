@@ -367,7 +367,8 @@ S.results = async function () {
   e.input('helpWhat', 'green'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   const h1 = e.$('helpOut').innerHTML;
   ok(h1.indexOf('data-kit="esun-pla-plus-cmyk"') >= 0 && h1.indexOf('sunlu') < 0 && h1.indexOf(T['res.good.esun-pla-plus-cmyk'][0].split('|')[0]) >= 0, 'Set helper: a landscape suggests the set whose statement names greens, with that statement, and not the set that is weak there');
-  ok(h1.indexOf('href=') < 0 && h1.indexOf(e.CL.t('help.fits')) >= 0 && h1.indexOf(e.CL.t('res.soon')) >= 0, 'Set helper: a set that is still to come is marked as such and has no shop link');
+  const esun = h1.slice(h1.lastIndexOf('<div class="helpkit', h1.indexOf('data-kit="esun-pla-plus-cmyk"')));
+  ok(h1.indexOf('data-kit="snapmaker-snapspeed-pla-cmyk"') >= 0 && esun.indexOf('href=') < 0 && esun.indexOf(e.CL.t('help.fits')) >= 0 && h1.indexOf(e.CL.t('res.soon')) >= 0, 'Set helper: a set that is still to come is marked as such and has no shop link');
   e.input('helpWhat', 'color'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   const h2 = e.$('helpOut').innerHTML, bl = e.CL.FILAMENT_LINKS['bambu-pla-basic-cmyk'];
   ok(h2.indexOf('data-kit="bambu-pla-basic-cmyk"') >= 0 && (h2.indexOf('data-kit="bavaria') < 0 || h2.indexOf('data-kit="bambu') < h2.indexOf('data-kit="bavaria')) && h2.indexOf(e.CL.t('help.pick')) >= 0, 'Set helper: a set that can be used comes before one that is still to come');
