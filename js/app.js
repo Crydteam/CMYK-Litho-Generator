@@ -2083,8 +2083,8 @@
   // Start values of a measured set (CL.KIT_START) stand in for the automatic run in beginner mode, until the
   // user asks for a fit to the picture (fitWanted, until the next picture or set).
   const TABLE_START = { zone: 7, range: 1.5 }; // a set with a stack table and no start values of its own: the measuring card's 7 color layers
-  /** Start values that go with the stack table in use: the maker's own ones only with the maker's table; null without a table. */
-  function tableStart() { const tab = stackTable(); return !tab ? null : !tab.lin && (CL.KIT_PALETTE_START || {})[kitSel.value] || TABLE_START; }
+  /** Start values that go with the stack table in use: the maker's own ones only with the maker's table, those of the card table (start) with that one; null without a table. */
+  function tableStart() { const tab = stackTable(); return !tab ? null : !tab.lin && (CL.KIT_PALETTE_START || {})[kitSel.value] || tab.lin && CL.KIT_STACKS[kitSel.value].start || TABLE_START; }
   let fitWanted = false, startOnly = false;
   let optUndo = null; // the layer settings as they were before the last optimization, for the button "Undo"
   function startValues() {
@@ -3040,8 +3040,8 @@
     };
     // caption of a photo without a test picture of its own: the measuring cards by name, any other from its file name
     const plain = function (p) {
-      const n = p.file.replace(/\.[a-z]+$/i, ''), card = /^calibration-measuring-card-(\d+)(-long-exposure)?$/i.exec(n);
-      if (card) return t(card[2] ? 'res.card.long' : 'res.card', { n: card[1] });
+      const n = p.file.replace(/\.[a-z]+$/i, ''), card = /^calibration-measuring-card-(\d+)$/i.exec(n);
+      if (card) return t('res.card', { n: card[1] });
       const words = n.replace(/^calibration\b/i, t('res.cal')).replace(/[-_]+/g, ' ').trim();
       return words.charAt(0).toUpperCase() + words.slice(1);
     };
@@ -3125,7 +3125,7 @@
     'esun-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], fast: ['good', 2, 2], contrast: ['good', 3, 1], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1], warm: ['bad', 3, 1] },
     'snapmaker-snapspeed-pla-cmyk': { warm: ['good', 0, 2], color: ['good', 1, 1], green: ['good', 2, 1], fur: ['good', 3, 1], contrast: ['good', 4, 1], face: ['bad', 0, 1], lamp: ['bad', 1, 2], soft: ['bad', 2, 1] },
     'sunlu-pla-plus-cmyk': { warm: ['good', 0, 1], fast: ['good', 1, 2], green: ['bad', 0, 2], face: ['bad', 1, 1], lamp: ['bad', 2, 2] },
-    'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], warm: ['good', 1, 2], lamp: ['good', 2, 1], fast: ['bad', 0, 2], contrast: ['bad', 1, 1], gray: ['bad', 2, 1], fur: ['bad', 3, 1] },
+    'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], warm: ['good', 1, 2], lamp: ['good', 2, 1], soft: ['good', 3, 1], fast: ['bad', 0, 2], contrast: ['bad', 1, 1], gray: ['bad', 2, 1] },
     'extrudr-pla-litho': { face: ['good', 0, 2], soft: ['good', 1, 2], gray: ['good', 2, 2], lamp: ['good', 3, 1], fur: ['bad', 0, 1], warm: ['bad', 1, 1], contrast: ['bad', 2, 1], fast: ['bad', 3, 1] },
     'bambu-pla-basic-cmyk': { color: ['good', 0, 2], face: ['bad', 0, 2], soft: ['bad', 1, 1], gray: ['bad', 2, 1] }
   };

@@ -26,7 +26,7 @@ The short version is in the [README](../README.md).
    the printer, choose the slicer slot for each filament under “Slot”. A click on a
    color takes RGB values or a hex code; with a color table it only changes what the slicer shows.
 6. **Layers:** Nothing to do. A set brings the color layers and the relief of its measuring
-   cards (7 color layers of 0.1 mm, 1.5 mm relief).
+   cards (7 color layers of 0.1 mm, 1.5 mm relief; 3 mm with Bavaria Filaments).
 7. **Export:** Click **Download 3MF** and open the file in the slicer. A window then lists
    everything to set in the slicer; you can save it as a text file.
    The same window offers a

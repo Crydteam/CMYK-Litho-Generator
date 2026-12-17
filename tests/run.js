@@ -1479,7 +1479,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
     'esun-pla-plus-cmyk': '951289d1f712/f40d61b33072',
     'sunlu-pla-plus-cmyk': '82ed0eb31f65/57617f512976',
     'snapmaker-snapspeed-pla-cmyk': 'b8189d49004c/13069ca4a117',
-    'bavaria-pla-cmyk-lithophane': '86a7b2c78fe7/f7d7c3b3090d',
+    'bavaria-pla-cmyk-lithophane': '81382393db7b/5c1e856a1fdc',
     'bambu-pla-basic-cmyk': '291d9c3b585f/4210d4187faf',
     'bambu-pla-palette': '5f929cac995e/8539e633e9bf',
     'extrudr-pla-litho': '92b5a3d978f2/21dce053bc21',

@@ -80,8 +80,9 @@ S.tables = async function () {
   ok(ready.length >= 2 && e.$('kit').value === 'bambu-pla-basic-cmyk', 'Card tables: ' + ready.length + ' sets offered, a first visit starts with Bambu Lab PLA Basic');
   e.loadImage('photo.jpg', 900, 600); await e.sleep(400);
   for (const k of ready.slice(1).concat(ready[0])) { // a change of the set brings its start values
-    e.input('kit', k); for (let i = 0; i < 40 && !(Number(e.val('auto_zone')) && e.CL.peek().carrier.stacks === e.CL.KIT_STACKS[k]); i++) await e.sleep(150);
-    ok(e.$('kit').value === k && Number(e.val('auto_zone')) === 7 && Math.abs(Number(e.val('auto_range')) - 1.5) < 1e-6 && e.CL.peek().carrier.stacks === e.CL.KIT_STACKS[k], 'Card tables: ' + k + ' starts with 7 color layers, 1.5 mm relief and its own table (' + e.val('auto_zone') + ', ' + e.val('auto_range') + ')');
+    const range = (e.CL.KIT_STACKS[k].start || { range: 1.5 }).range;
+    e.input('kit', k); for (let i = 0; i < 40 && !(Number(e.val('auto_zone')) && Math.abs(Number(e.val('auto_range')) - range) < 1e-6 && e.CL.peek().carrier.stacks === e.CL.KIT_STACKS[k]); i++) await e.sleep(150);
+    ok(e.$('kit').value === k && Number(e.val('auto_zone')) === 7 && Math.abs(Number(e.val('auto_range')) - range) < 1e-6 && e.CL.peek().carrier.stacks === e.CL.KIT_STACKS[k], 'Card tables: ' + k + ' starts with 7 color layers, its relief and its own table (' + e.val('auto_zone') + ', ' + e.val('auto_range') + ')');
   }
 };
 
@@ -371,7 +372,7 @@ S.results = async function () {
   ok(h1.indexOf('data-kit="snapmaker-snapspeed-pla-cmyk"') >= 0 && esun.indexOf('href=') < 0 && esun.indexOf(e.CL.t('help.fits')) >= 0 && h1.indexOf(e.CL.t('res.soon')) >= 0, 'Set helper: a set that is still to come is marked as such and has no shop link');
   e.input('helpWhat', 'color'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   const h2 = e.$('helpOut').innerHTML, bl = e.CL.FILAMENT_LINKS['bambu-pla-basic-cmyk'];
-  ok(h2.indexOf('data-kit="bambu-pla-basic-cmyk"') >= 0 && (h2.indexOf('data-kit="bavaria') < 0 || h2.indexOf('data-kit="bambu') < h2.indexOf('data-kit="bavaria')) && h2.indexOf(e.CL.t('help.pick')) >= 0, 'Set helper: a set that can be used comes before one that is still to come');
+  ok(h2.indexOf('data-kit="bambu-pla-basic-cmyk"') >= 0 && h2.indexOf('data-kit="bavaria') >= 0 && (h2.indexOf('data-kit="esun') < 0 || h2.indexOf('data-kit="bambu') < h2.indexOf('data-kit="esun')) && h2.indexOf(e.CL.t('help.pick')) >= 0, 'Set helper: a set that can be used comes before one that is still to come');
   ok(!bl || (h2.indexOf('href="' + bl.replace(/&/g, '&amp;') + '"') >= 0 && h2.indexOf('rel="sponsored noopener"') >= 0 && h2.indexOf(e.CL.t('kit.ad')) >= 0), 'Set helper: a usable set with a shop link shows it, marked as an affiliate link');
   e.input('helpWhat', 'face'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   const h3 = e.$('helpOut').innerHTML;

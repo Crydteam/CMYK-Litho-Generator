@@ -1,20 +1,30 @@
 # Bavaria Filaments PLA CMYK Lithophane
 
-> **Coming soon in the generator.** Since version 1.1 a set needs a color table from its own measuring
-> cards; this set's cards are not read yet. Until then it is not in the list "Filament set". What follows
-> describes the earlier calculation from single filament values (address with `?sets=all`).
-
 | | |
 | --- | --- |
-| Status | Measured with the full calibration card on 2026-12-10, not validated by a print |
+| Status | In the generator since version 1.1.14, with a color table from its own measuring cards |
 | Set id | `bavaria-pla-cmyk-lithophane` in `data/filaments.js` |
-| Solver tuning | `default` |
+| Color table | `CL.KIT_STACKS['bavaria-pla-cmyk-lithophane']`: 120 stacks of up to 7 layers of 0.1 mm |
+| Start values | 7 color layers, 3 mm relief |
 
-## Measured values
+## The color table
 
-From one printed full calibration card (30 fields, 0.1 mm layers, 0.4 mm nozzle), photographed three times
-as a raw file on a screen. The photos were read together; they agree within 2 points of light let
-through, except yellow in blue (22 to 28 %).
+Read on 2026-12-18 from measuring card 1, measuring card 2 and a white plate, photographed on an LED panel
+(4100 K, full brightness) with its edge covered: raw photos, 50 mm, f/8, ISO 100, each card at 1/200 s and 1/100 s.
+
+- All 272 fields of a card were found on every one of these photos, none is blown out.
+- The photos at 1/15 s are not used: the darkest field is already well above the camera's black at 1/200 s.
+- The left side of card 2 lifted off the print bed. Its columns 1 to 3 do not differ more from their mirrored
+  copies and from card 1 than the rest. With or without them the table changes by about 0.8 %, so they are in.
+- The lamp falls to 78 % of its brightest value across the card; cards and white plate correct that. Without
+  the plate the table changes by 2 % in red and green and by 4 % in blue.
+- A value of the table is uncertain by 0.7 % in the middle, by less than 1.5 % for nine of ten values, by
+  3 % at most. The two copies of a stack on one card differ by 3.1 %, card 1 and card 2 by 5.6 %.
+- 23 of the 360 values came out below 0.002 and are set to 0.002, 13 above the white and are set to 1.
+
+## Single filament values
+
+From an earlier color card, kept for the list and for the relief:
 
 | Filament | TD | Light let through (red / green / blue) |
 | --- | --- | --- |
@@ -23,45 +33,29 @@ through, except yellow in blue (22 to 28 %).
 | Magenta | 4.2 | 95 / 34 / 72 % per 0.1 mm layer |
 | Yellow | 6.2 | 97 / 99 / 25 % per 0.1 mm layer |
 
-A layer lets the same share through whether it lies alone or in a stack of two or three (cyan
-34 / 36 / 32 %, magenta 32 / 34 / 34 %, yellow 29 / 26 %; three layers of yellow were too dark to read).
+With the color table only the white's values are used. The white steps of the new cards agree with them:
+1.6 mm more white let through 56 / 51 / 41 % before the color conversion, calculated are 54 / 52 / 36 %.
 
-## What follows from this
+## What the table shows
 
-- **Mild colors.** One layer lets about a third of its own color through. Light tones get fine
-  steps, and the set needs several layers: with 2 color layers
-  the calculation reaches a contrast of only 1:2 to 1:3.5, so use at least 3, better 4.
-- **Clean colors.** The cyan lets 69 % of green and 92 % of blue through, the magenta 72 % of
-  blue. The yellow takes almost nothing but blue.
-- **A very clear, warm white.** 2 mm of it still let 46 / 43 / 29 % through.
-  The relief therefore gives little contrast (calculated 1:12 to 1:20 with 4 color layers), dark tones have to come from stacked colors, and thick relief shifts toward yellow.
+- **Mild colors.** One layer of each color is light, so light tones get fine steps. Strong and dark tones need
+  many layers.
+- **A very clear, warm white.** It needs little lamp, gives little contrast, and turns yellowish where it is thick.
+- **Black is the weak point.** On the macaws test picture the dark background comes out dark gray to brown in the
+  preview, although it already uses all three colors (mostly 4 cyan, 2 magenta, 1 yellow).
+  The relief has to be thick, because the white is so clear. Calculated color error (lower is better):
 
-Calculated color error on four test photos (0.4 mm nozzle, relief 1.8 mm, lower is better):
+  | Relief | Family | Lake | Macaws | Pets |
+  | --- | --- | --- | --- | --- |
+  | 2 mm | 0.059 | 0.065 | 0.114 | 0.057 |
+  | 3 mm | 0.065 | 0.071 | 0.101 | 0.058 |
+  | 4 mm | 0.073 | 0.080 | 0.094 | 0.067 |
 
-| Photo | 4 color layers |
-| --- | --- |
-| Family | 0.060 |
-| Dog and cat | 0.054 |
-| Macaws | 0.049 |
-| Mountain lake | 0.063 |
+  With 2 mm the pictures look pale. 3 mm is the start value: shadows get clearly deeper at little cost. From 4 mm on
+  skin and meadow get restless.
 
-With the same three colors and a neutral white that lets 45 % per mm through, the calculation gives
-0.048 for the family and 0.052 for dog and cat: the white is what holds this set back.
+## Open
 
-## What the card showed that the model does not have
-
-- **Stacks with cyan and magenta let more red through than calculated**: C+M 46 % more, C+M+Y 47 % more
-  (and 25 % more blue). C+Y and M+Y fit within a few percent. Printing magenta or yellow onto cyan is
-  the same mechanically, so the cause is in the light or in the measurement: a magenta that glows red
-  under green light, or a camera and screen that do not separate red from green well enough. Not
-  settled.
-- **The order matters.** The same stack upside down differs by about 20 % (Y+M against M+Y: 19 % more
-  red, 26 % more blue; Y+M+C against C+M+Y: 20 % less red).
-- **Rows of color blend.** Under 1 mm of white, rows 0.4 mm wide left 0 to 3 % of stripe contrast in
-  the photo. Rows of magenta + yellow shift the color about 1.4 times as far as their share of the area
-  says.
-
-The solver does not use these three findings yet. Blue, violet and dark neutral tones may therefore
-print redder and lighter than the preview shows.
-
-These statements come from the measurement and the calculation. No print has confirmed them yet.
+- No test plate has been printed with this table yet.
+- The earlier photos of test prints of this set were made with the earlier calculation; they are in
+  `img/results/bavaria-pla-cmyk-lithophane/archive/` and not shown on the page.
