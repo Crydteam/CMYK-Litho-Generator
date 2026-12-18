@@ -1035,7 +1035,7 @@
     const cnt = tint ? sol.counts[vi] : null;
     // Compare: both sides are computed once per result (state is new after every computation), moving the
     // line only copies them. The full loop on every pointer move would stall on large images.
-    if (compare && !state.cmp) state.cmp = [state.data, sol.sim].map(function (src, side) {
+    if (compare && !state.cmp) state.cmp = [state.data, sol.show || sol.sim].map(function (src, side) {
       const m = ctx.createImageData(g.X, g.Y), e = m.data, k = side ? dim : [1, 1, 1];
       for (let j = 0; j < g.Y; j++) for (let i = 0; i < g.X; i++) {
         const o = (j * g.X + i) * 4, ii = i - g.F, jj = j - g.F;
@@ -1051,7 +1051,7 @@
       let r = frame[0], gr = frame[1], b = frame[2];
       if (ii >= 0 && jj >= 0 && ii < g.iw && jj < g.ih) {
         const q = jj * g.iw + ii;
-        if (view === 'sim') { r = to8(sol.sim[q * 3] * dim[0]); gr = to8(sol.sim[q * 3 + 1] * dim[1]); b = to8(sol.sim[q * 3 + 2] * dim[2]); }
+        if (view === 'sim') { const sh = sol.show || sol.sim; r = to8(sh[q * 3] * dim[0]); gr = to8(sh[q * 3 + 1] * dim[1]); b = to8(sh[q * 3 + 2] * dim[2]); }
         else if (view === 'orig') { r = to8(state.data[q * 3]); gr = to8(state.data[q * 3 + 1]); b = to8(state.data[q * 3 + 2]); }
         else if (unlit) {
           const e = sol.relief[q] - g.tmin, cover = state.v.mirror ? g.base : sol.relief[q], px3 = [0, 0, 0];
@@ -2887,7 +2887,7 @@
         });
         CL.check3mf(tris); // too large already: say so now, not after the remaining photos
         // the backlit preview of this photo, for the overview of the whole plate
-        const cv = document.createElement('canvas'), sim = state.sol.sim; cv.width = g.iw; cv.height = g.ih;
+        const cv = document.createElement('canvas'), sim = state.sol.show || state.sol.sim; cv.width = g.iw; cv.height = g.ih;
         const cx = cv.getContext('2d'), id8 = cx.createImageData(g.iw, g.ih);
         for (let q = 0, o = 0; q < g.iw * g.ih; q++, o += 4) { for (let c = 0; c < 3; c++) id8.data[o + c] = Math.round(CL.linToSrgb(Math.max(0, Math.min(1, sim[q * 3 + c]))) * 255); id8.data[o + 3] = 255; }
         cx.putImageData(id8, 0, 0);

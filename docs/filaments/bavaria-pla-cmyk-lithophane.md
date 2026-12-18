@@ -59,13 +59,13 @@ With the color table only the white's values are used. The white steps of the ne
 The test plate (family, macaws, lake, pets) is printed; its photos under three lamps (2900 K, 4100 K, 7100 K, raw,
 1/100 s, f/8, ISO 100) are in the "Which filament?" tab.
 
-- Black comes out darker in the print than in the preview: the dark background of the macaws lets through about
-  4 % of the light of the white shirt in the family picture.
+- The dark background of the macaws lets through about 4 % of the light of the white shirt in the family picture.
+  The preview showed it twice as light. Since version 1.1.16 the preview takes its lightness from the measured light
+  (`CL.showLin` in `js/solver.js`); compared field by field, preview and photo then differ by 3 of 100 in lightness.
 - The lightest parts of the faces are white with a visible edge.
 - The lower right corner of the family picture came off the print bed and is rough there.
 
 ## Open
 
-- The preview shows black areas of this set lighter than they print.
 - The earlier photos of test prints of this set were made with the earlier calculation; they are in
   `img/results/bavaria-pla-cmyk-lithophane/archive/` and not shown on the page.

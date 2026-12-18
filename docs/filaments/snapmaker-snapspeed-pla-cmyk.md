@@ -60,6 +60,8 @@ With the color table only the white's values are used. The white is dense: 2 mm 
 
 ## Open
 
+- Compared field by field, the middle tones of the test plate's photos are darker than calculated (about half the
+  light); the cause is open. The preview is 5 of 100 lighter there than the photo.
 - The test plate (lake, family, pets, macaws) is printed; its photos under three lamps are in the "Which filament?" tab.
   Raw photos of 2026-12-17, f/8, 1/100 s, ISO 100, straightened and sharpened like those of the Bambu Lab set. Black areas
   are as dark as on the Bambu Lab plate, fur looks natural, the lightest skin turns white.

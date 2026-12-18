@@ -206,6 +206,21 @@
     return out;
   };
   /**
+   * The color a stack is shown with in the preview: hue and strength as CL.viewLab gives them, the lightness
+   * of the light measured through it. Photos of the test plates of three sets against the light (Bambu Lab PLA
+   * Basic, Snapmaker SnapSpeed PLA, Bavaria Filaments, 2026-12-18) agree with the picture color in hue and
+   * strength, but dark stacks are darker on them than the picture color (6 to 14 of 100 in lightness in the
+   * middle); with the measured lightness that is 1, 5 and -3. The stacks are still chosen by CL.viewLab.
+   */
+  CL.showLin = function (r, g, b, out) {
+    CL.viewLab(r, g, b, out);
+    let y = r * 0.2126 + g * 0.7152 + b * 0.0722; if (y < 0) y = 0; else if (y > 1) y = 1;
+    const fy = vF(y), X = 0.95047 * vG(fy + out[1] / 500), Z = 1.08883 * vG(fy - out[2] / 200);
+    out[0] = 3.2406 * X - 1.5372 * y - 0.4986 * Z; out[1] = -0.9689 * X + 1.8758 * y + 0.0415 * Z; out[2] = 0.0557 * X - 0.2040 * y + 1.0570 * Z;
+    for (let c = 0; c < 3; c++) out[c] = out[c] < 0 ? 0 : out[c] > 1 ? 1 : out[c];
+    return out;
+  };
+  /**
    * The stack palette of a set from its measured table T (see CL.stackLook): one entry per stack of the table.
    * palette: L, a, b, cyan, magenta, yellow layers per entry (the picture color of the stack, by CL.viewLab),
    * for p.palette; lin: the measured linear r, g, b per entry, for p.paletteLin.
@@ -373,6 +388,7 @@
       for (let q = 0; q < d.length; q++) d[q] = Math.min(1, img.data[q] / T[q % 3]);
       const sol = CL.solve({ w: img.w, h: img.h, data: d }, Object.assign({}, p, { lamp: null }));
       if (sol.sim) for (let q = 0; q < sol.sim.length; q++) sol.sim[q] = Math.min(1, sol.sim[q] * T[q % 3]);
+      if (sol.show) for (let q = 0; q < sol.show.length; q++) sol.show[q] = Math.min(1, sol.show[q] * T[q % 3]);
       sol.lamp = T;
       return sol;
     }
@@ -1113,6 +1129,8 @@
 
     // Relief per pixel: what the smoothed color zone leaves to do for the brightness of the pixel
     const relief = new Float32Array(w * H), sim = new Float32Array(w * H * 3);
+    // show: the preview as it is drawn (CL.showLin); sim stays the color the stacks were chosen for, which all ratings read
+    const show = VIEW ? new Float32Array(w * H * 3).fill(-1) : null, show3 = [0, 0, 0]; // without a table: sim is drawn
     for (let j = 0; j < H; j++) {
       for (let i = 0; i < w; i++) {
         let fx = (i + 0.5) / mB - 0.5, fy = (j + 0.5) / mB - 0.5;
@@ -1200,7 +1218,7 @@
     const FRAME_EDGE = [0.54, 0.47, 0.55];
     const frameSim = FRAME_EDGE.map(function (x, c) { return x * Math.exp(-aW[c] * E); });
     // Simulation per pixel. The picture color of every stack and level is worked out once (hitLin).
-    const hitLin = viewLab ? new Float64Array(viewLab.length) : null, hitDone = viewLab ? new Uint8Array(viewLab.length / 3) : null;
+    const hitShow = viewLab ? new Float64Array(viewLab.length) : null, hitLin = viewLab ? new Float64Array(viewLab.length) : null, hitDone = viewLab ? new Uint8Array(viewLab.length / 3) : null;
     for (let j = 0; j < H; j++) {
       const bj = (j / mB) | 0;
       for (let i = 0; i < w; i++) {
@@ -1228,8 +1246,10 @@
             if (!hitDone[hit]) {
               const en = (hit % palK.length) * 3, l = ((hit / palK.length) | 0) * 3;
               CL.viewLin(VIEW[en] * lvW[l], VIEW[en + 1] * lvW[l + 1], VIEW[en + 2] * lvW[l + 2], view3); hitLin[hit * 3] = view3[0]; hitLin[hit * 3 + 1] = view3[1]; hitLin[hit * 3 + 2] = view3[2]; hitDone[hit] = 1;
+              CL.showLin(VIEW[en] * lvW[l], VIEW[en + 1] * lvW[l + 1], VIEW[en + 2] * lvW[l + 2], show3); hitShow[hit * 3] = show3[0]; hitShow[hit * 3 + 1] = show3[1]; hitShow[hit * 3 + 2] = show3[2];
             }
-            sim[q * 3] = hitLin[hit * 3]; sim[q * 3 + 1] = hitLin[hit * 3 + 1]; sim[q * 3 + 2] = hitLin[hit * 3 + 2]; continue;
+            sim[q * 3] = hitLin[hit * 3]; sim[q * 3 + 1] = hitLin[hit * 3 + 1]; sim[q * 3 + 2] = hitLin[hit * 3 + 2];
+            show[q * 3] = hitShow[hit * 3]; show[q * 3 + 1] = hitShow[hit * 3 + 1]; show[q * 3 + 2] = hitShow[hit * 3 + 2]; continue;
           }
         }
         if (VIEW) {
@@ -1238,7 +1258,8 @@
           if (e00 >= 0 && e10 >= 0 && e01 >= 0 && e11 >= 0) {
             const c00 = y0 * bx + x0, c10 = y0 * bx + x1, c01 = y1 * bx + x0, c11 = y1 * bx + x1, l00 = lvOf[c00] * 3, l10 = lvOf[c10] * 3, l01 = lvOf[c01] * 3, l11 = lvOf[c11] * 3;
             const vr = VIEW[e00 * 3] * lvW[l00] * w00 + VIEW[e10 * 3] * lvW[l10] * w10 + VIEW[e01 * 3] * lvW[l01] * w01 + VIEW[e11 * 3] * lvW[l11] * w11, vg = VIEW[e00 * 3 + 1] * lvW[l00 + 1] * w00 + VIEW[e10 * 3 + 1] * lvW[l10 + 1] * w10 + VIEW[e01 * 3 + 1] * lvW[l01 + 1] * w01 + VIEW[e11 * 3 + 1] * lvW[l11 + 1] * w11, vb = VIEW[e00 * 3 + 2] * lvW[l00 + 2] * w00 + VIEW[e10 * 3 + 2] * lvW[l10 + 2] * w10 + VIEW[e01 * 3 + 2] * lvW[l01 + 2] * w01 + VIEW[e11 * 3 + 2] * lvW[l11 + 2] * w11;
-            CL.viewLin(vr, vg, vb, view3); sim[q * 3] = view3[0]; sim[q * 3 + 1] = view3[1]; sim[q * 3 + 2] = view3[2]; continue;
+            CL.viewLin(vr, vg, vb, view3); sim[q * 3] = view3[0]; sim[q * 3 + 1] = view3[1]; sim[q * 3 + 2] = view3[2];
+            CL.showLin(vr, vg, vb, show3); show[q * 3] = show3[0]; show[q * 3 + 1] = show3[1]; show[q * 3 + 2] = show3[2]; continue;
           }
         }
         if (scatterOn) {
@@ -1256,9 +1277,10 @@
         sim[q * 3 + 2] = cbl * Math.exp(-aW[2] * e);
       }
     }
+    if (show) for (let q = 0; q < show.length; q++) if (show[q] < 0) show[q] = sim[q]; // no table color there: as calculated
     return {
       w: w, h: H, bx: bx, by: by, m: mB, mix: mix, counts: counts, lo: lo, hi: hi, zoneLayers: zoneLayers,
-      relief: relief, sim: sim, contrast: 1 / K, toned: !!adapt,
+      relief: relief, sim: sim, show: show, contrast: 1 / K, toned: !!adapt,
       frameSim: frameSim,
     };
   };
