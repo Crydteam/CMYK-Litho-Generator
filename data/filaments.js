@@ -196,7 +196,7 @@
       [1, 0.941, 0.002],
     ] },
     // two measuring cards and a white plate, seven raw photos on the lamp with its edge covered (1/100 and 1/200 s)
-    // start: the white is very clear, so the relief is thicker than that of the other sets
+    // start: the colors are mild, so the relief is thicker than that of the other sets and carries more of the dark tones
     'bavaria-pla-cmyk-lithophane': { h: 0.1, max: 7, sum: 7, start: { zone: 7, range: 3 }, t: [
       // yellow 0
       [1, 1, 1], [0.222, 0.574, 1], [0.0171, 0.39, 0.995], [0.002, 0.288, 0.929], [0.002, 0.225, 0.868], [0.002, 0.179, 0.844], [0.002, 0.131, 0.802], [0.002, 0.108, 0.765],

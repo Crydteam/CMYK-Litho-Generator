@@ -40,10 +40,12 @@ With the color table only the white's values are used. The white steps of the ne
 
 - **Mild colors.** One layer of each color is light, so light tones get fine steps. Strong and dark tones need
   many layers.
-- **A very clear, warm white.** It needs little lamp, gives little contrast, and turns yellowish where it is thick.
+- **A warm white.** 1 mm lets 68 / 66 / 53 % of the light through (Bambu Lab PLA Basic: 68 / 66 / 49 %); it turns
+  yellowish where it is thick.
 - **Black is the weak point.** On the macaws test picture the dark background comes out dark gray to brown in the
   preview, although it already uses all three colors (mostly 4 cyan, 2 magenta, 1 yellow).
-  The relief has to be thick, because the white is so clear. Calculated color error (lower is better):
+  The colors are mild (the darkest stack of 7 layers lets 6 to 12 % through, with Bambu Lab PLA Basic 2 to 3 %),
+  so the relief has to be thick and carry more of the dark tones. Calculated color error (lower is better):
 
   | Relief | Family | Lake | Macaws | Pets |
   | --- | --- | --- | --- | --- |
