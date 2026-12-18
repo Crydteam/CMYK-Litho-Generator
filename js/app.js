@@ -3122,17 +3122,18 @@
    * [list, number of the statement, weight]. The helper only ever quotes these statements; it has no texts of its own.
    */
   CL.RES_FIT = {
-    'esun-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], fast: ['good', 2, 2], contrast: ['good', 3, 1], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1], warm: ['bad', 3, 1] },
+    'esun-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], contrast: ['good', 2, 1], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1] },
     'snapmaker-snapspeed-pla-cmyk': { warm: ['good', 0, 2], color: ['good', 1, 1], green: ['good', 2, 1], fur: ['good', 3, 1], contrast: ['good', 4, 1], face: ['bad', 0, 1], lamp: ['bad', 1, 2], soft: ['bad', 2, 1] },
     'sunlu-pla-plus-cmyk': { warm: ['good', 0, 1], fast: ['good', 1, 2], green: ['bad', 0, 2], face: ['bad', 1, 1], lamp: ['bad', 2, 2] },
     'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], green: ['good', 1, 1], fur: ['good', 2, 1], contrast: ['good', 3, 1], soft: ['good', 4, 1], face: ['bad', 0, 1], fast: ['bad', 1, 2], gray: ['bad', 2, 1] },
     'extrudr-pla-litho': { face: ['good', 0, 2], soft: ['good', 1, 2], gray: ['good', 2, 2], lamp: ['good', 3, 1], fur: ['bad', 0, 1], warm: ['bad', 1, 1], contrast: ['bad', 2, 1], fast: ['bad', 3, 1] },
     'bambu-pla-basic-cmyk': { color: ['good', 0, 2], green: ['good', 1, 1], contrast: ['good', 2, 1], lamp: ['good', 3, 1], face: ['bad', 0, 2], fur: ['bad', 1, 1], soft: ['bad', 2, 1], gray: ['bad', 3, 1] }
   };
-  /** Only sets with a color table are suggested: their statements come from their measuring cards and test plate. */
+  /** Only sets with a color table and a photo of their test plate are suggested: their statements come from the cards and that plate. */
+  const kitTested = function (k) { return kitReady(k) && ((CL.RESULTS || {})[k] || []).some(function (f) { return /^plate/i.test(f); }); };
   /** The sets that fit a kind of picture and a wish, best first: [{ kit, score, lines: [{ good, text }] }]. The picture counts double. */
   function resFit(what, wish) {
-    return Object.keys(CL.RES_FIT).filter(function (k) { return CL.FILAMENT_KITS[k] && kitReady(k); }).map(function (k, i) {
+    return Object.keys(CL.RES_FIT).filter(function (k) { return CL.FILAMENT_KITS[k] && kitTested(k); }).map(function (k, i) {
       let score = 0; const lines = [];
       [[what, 2], [wish, 1]].forEach(function (c) {
         const f = c[0] && CL.RES_FIT[k][c[0]];

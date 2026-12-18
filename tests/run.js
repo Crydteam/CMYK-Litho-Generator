@@ -1476,7 +1476,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
   // meant, run  node tests/run.js --gold  and enter the lines it prints. A set without a line here is only printed.
   const GOLD = {
     'generic': 'c2aaae6ab041/a73ba635579f',
-    'esun-pla-plus-cmyk': '951289d1f712/f40d61b33072',
+    'esun-pla-plus-cmyk': '70f3c23d5d7f/7efe14a39ae9',
     'sunlu-pla-plus-cmyk': '82ed0eb31f65/57617f512976',
     'snapmaker-snapspeed-pla-cmyk': 'b8189d49004c/13069ca4a117',
     'bavaria-pla-cmyk-lithophane': '81382393db7b/5c1e856a1fdc',
