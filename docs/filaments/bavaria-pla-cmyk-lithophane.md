@@ -54,8 +54,18 @@ With the color table only the white's values are used. The white steps of the ne
   With 2 mm the pictures look pale. 3 mm is the start value: shadows get clearly deeper at little cost. From 4 mm on
   skin and meadow get restless.
 
+## The test plate
+
+The test plate (family, macaws, lake, pets) is printed; its photos under three lamps (2900 K, 4100 K, 7100 K, raw,
+1/100 s, f/8, ISO 100) are in the "Which filament?" tab.
+
+- Black comes out darker in the print than in the preview: the dark background of the macaws lets through about
+  4 % of the light of the white shirt in the family picture.
+- The lightest parts of the faces are white with a visible edge.
+- The lower right corner of the family picture came off the print bed and is rough there.
+
 ## Open
 
-- No test plate has been printed with this table yet.
+- The preview shows black areas of this set lighter than they print.
 - The earlier photos of test prints of this set were made with the earlier calculation; they are in
   `img/results/bavaria-pla-cmyk-lithophane/archive/` and not shown on the page.
