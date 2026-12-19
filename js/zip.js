@@ -35,10 +35,14 @@
    * its deflated form ever exists in one piece. chunks: anything for-of reads, giving strings or Uint8Arrays.
    * Without CompressionStream('deflate-raw') (browsers before 2023) the pieces are stored as they are.
    * Returns { name, crc, usize, size, method, parts: [Uint8Array] }.
+   *
+   * A full plate takes many seconds. So the work pauses about every 40 ms and lets the page draw and answer;
+   * without that the browser sees a page that does not respond. tick(bytes), if given, is called at each
+   * pause with the number of bytes read so far.
    */
-  CL.zipFile = async function (name, chunks) {
+  CL.zipFile = async function (name, chunks, tick) {
     const enc = new TextEncoder(), parts = [];
-    let crc = 0xffffffff, usize = 0, size = 0, cs = null, failed = null;
+    let crc = 0xffffffff, usize = 0, size = 0, cs = null, failed = null, last = Date.now();
     try { cs = typeof CompressionStream === 'undefined' ? null : new CompressionStream('deflate-raw'); } catch (e) { cs = null; }
     const writer = cs && cs.writable.getWriter(), reader = cs && cs.readable.getReader();
     // Take what the deflater gives while it is fed: it stops accepting pieces when nobody reads
@@ -56,6 +60,11 @@
         crc = crcAdd(crc, u8); usize += u8.length;
         if (usize > MAX) throw CL.tooBig(name);
         if (cs) await writer.write(u8); else { parts.push(u8); size += u8.length; }
+        if (Date.now() - last > 40) {
+          if (tick) tick(usize);
+          await new Promise(function (ok) { setTimeout(ok, 0); });
+          last = Date.now();
+        }
       }
       if (cs) { await writer.close(); await drained; }
     } catch (e) {
@@ -106,11 +115,16 @@
 
   /**
    * CL.zipParts with every file deflated. A file gives `data` (Uint8Array) or, when it is too large to
-   * exist in one piece, `chunks` (see CL.zipFile). → parts for a Blob
+   * exist in one piece, `chunks` (see CL.zipFile). tick(bytes): see CL.zipFile, bytes counted over all files.
+   * → parts for a Blob
    */
-  CL.zipPack = async function (files) {
+  CL.zipPack = async function (files, tick) {
     const packed = [];
-    for (const f of files) packed.push(await CL.zipFile(f.name, f.chunks || [f.data]));
+    let done = 0;
+    for (const f of files) {
+      const z = await CL.zipFile(f.name, f.chunks || [f.data], tick && function (n) { tick(done + n); });
+      done += z.usize; packed.push(z);
+    }
     return CL.zipParts(packed);
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -742,6 +742,16 @@ ok(stl.length === 84 + meshes.cyan.length / 9 * 50, 'STL size is correct');
   let threw = false; try { CL.check3mf(7e7); } catch (e) { threw = !!e.tooBig; }
   ok(threw, '3MF: a model past the zip limit is refused with the "too big" mark');
   const fs = require('fs'), fz = require('zlib'), src = fs.readFileSync(path.join(__dirname, '..', 'js', 'i18n.js'), 'utf8'), html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  // a long pack must let the page breathe: pieces that take 30 ms each, a timer of the page has to get its turn in between
+  {
+    const slow = function* () { for (let i = 0; i < 8; i++) { const t0 = Date.now(); while (Date.now() - t0 < 30); yield 'piece ' + i + '\n'; } };
+    let turns = 0, ticks = [], going = true;
+    const beat = function () { if (going) { turns++; setTimeout(beat, 5); } }; setTimeout(beat, 5);
+    waits.push(CL.zipPack([{ name: 'a.txt', data: new TextEncoder().encode('hello') }, { name: 'slow.txt', chunks: slow() }], function (n) { ticks.push(n); }).then(function (zp) {
+      going = false;
+      ok(turns >= 2 && ticks.length >= 2 && ticks.every(function (n, i) { return n >= 5 && n <= 5 + 8 * 8 && (!i || n > ticks[i - 1]); }), 'ZIP: a long pack pauses for the page and reports its progress (' + turns + ' turns of the page, ' + ticks.length + ' reports)');
+    }));
+  }
   waits.push(CL.zipPack([{ name: 'a.txt', data: new TextEncoder().encode('hello') }, { name: 'm.model', chunks: CL.model3mfChunks(two) }]).then(function (zp) {
     const z = Buffer.concat(zp.map(p => Buffer.from(p.buffer, p.byteOffset, p.byteLength)));
     // walk the central directory: sizes, method and CRC of the second file, then inflate it

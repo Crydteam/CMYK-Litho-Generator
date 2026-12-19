@@ -1834,6 +1834,11 @@
     };
   }
   window.LithoChromaDebug = debugReport;
+  // Progress of packing for CL.zipPack: the message with the share done. total: the bytes expected (an estimate
+  // from the triangles), so the share stops at 99 % until the file is there.
+  function packTick(msg, key, total) {
+    return function (bytes) { msg.textContent = t(key) + ' ' + Math.max(1, Math.min(99, Math.round(100 * bytes / Math.max(1, total)))) + ' %'; };
+  }
   function download(blobParts, name, type) {
     const url = URL.createObjectURL(new Blob(blobParts, { type: type })), a = document.createElement('a');
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -1989,7 +1994,7 @@
           const files = CL.files3mf(CL.model3mfChunks(pl, stem), CL.config3mf(pl, stem, settings), fine);
           msg.textContent = t('exp.pack');
           await new Promise(function (ok) { setTimeout(ok, 30); }); // lets the message show before the page is busy
-          download(await CL.zipPack(files), stem + '.3mf', 'model/3mf');
+          download(await CL.zipPack(files, packTick(msg, 'exp.pack', tris * 67)), stem + '.3mf', 'model/3mf');
         } else {
           // Deflated like the 3MF (binary STL shrinks to about a quarter), fed in pieces so the deflater never
           // holds a whole part twice
@@ -1998,7 +2003,7 @@
           files.push({ name: t('pi.file'), data: new TextEncoder().encode(printInfo(list)) });
           msg.textContent = t('exp.packzip');
           await new Promise(function (ok) { setTimeout(ok, 30); }); // lets the message show before the page is busy
-          download(await CL.zipPack(files), stem + '.zip', 'application/zip');
+          download(await CL.zipPack(files, packTick(msg, 'exp.packzip', tris * 50)), stem + '.zip', 'application/zip');
         }
         if (cal) {
           const c = stairs.card;
@@ -2947,7 +2952,9 @@
       const files = CL.files3mf(CL.model3mfChunks(r.pl, r.stem), CL.config3mf(r.pl, r.stem, r.settings), r.fine);
       msg.textContent = t('exp.pack');
       await new Promise(function (ok) { setTimeout(ok, 30); });
-      download(await CL.zipPack(files), r.stem + '.3mf', 'model/3mf');
+      let ptris = 0;
+      r.pl.forEach(function (p) { ptris += p.tris.length / 9; });
+      download(await CL.zipPack(files, packTick(msg, 'exp.pack', ptris * 67)), r.stem + '.3mf', 'model/3mf');
       msg.textContent = t('plate.saved', { name: r.stem + '.3mf' });
       showSlicer(r.sections, r.stem);
     } catch (e) { msg.textContent = exportFail(e, true); }
