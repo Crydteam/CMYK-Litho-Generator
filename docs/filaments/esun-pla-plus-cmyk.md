@@ -25,7 +25,16 @@ Read on 2026-12-18 from measuring card 1, measuring card 2 and a white plate, ph
   11 % at most.
 - 78 of the 360 values came out below 0.002 and are set to 0.002, 6 above the white and are set to 1.
 - White lets 58 / 55 / 50 % of the light through per mm (red / green / blue), read from the white steps of the cards.
-- No test plate has been printed with this table yet.
+
+## The test plate
+
+Printed with version 1.1.18 (7 color layers, 1.5 mm relief, 0.4 mm nozzle): lake, family, macaws and pets on one
+plate, photographed on the LED panel at 2900 K, 4100 K and 7100 K (raw, 50 mm, f/8, ISO 100, 1/100 s).
+
+- Colors are strong and the black background of the macaws is dark.
+- Light skin and the light fur of the dog come out white with orange edges and patches; the gray cat stays gray.
+- Print and preview were compared by eye only, not field by field.
+- On the site the four pictures of the plate photos are put in the order of the other sets (lake, family, pets, macaws); the plate itself was printed in another order.
 
 ## Earlier calculation from single filament values
 

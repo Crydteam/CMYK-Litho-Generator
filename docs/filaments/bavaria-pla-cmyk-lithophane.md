@@ -66,6 +66,7 @@ The test plate (family, macaws, lake, pets) is printed; its photos under three l
   (`CL.showLin` in `js/solver.js`); compared field by field, preview and photo then differ by 3 of 100 in lightness.
 - The lightest parts of the faces are white with a visible edge.
 - The lower right corner of the family picture came off the print bed and is rough there.
+- On the site the four pictures of the plate photos are put in the order of the other sets (lake, family, pets, macaws); the plate itself was printed in another order.
 
 ## Open
 
