@@ -238,8 +238,9 @@
   // "?sets=all" in the page's address offers every set of the list and custom values again, with the calculation
   // from single filament values: for working on a set whose measuring cards are not read yet, and for the tests.
   const ALL_SETS = /[?&]sets=all(&|$)/.test(String(location.search || ''));
-  // In the order of CL.KIT_STACKS: the first one is the set a first visit starts with.
-  const READY = Object.keys(CL.KIT_STACKS || {}).filter(function (k) { return KITS[k] && (CL.FILAMENTS || []).some(function (e) { return e.kit === k; }); });
+  // Sets are listed by name, A to Z; the first one with a table is the set a first visit starts with.
+  const kitSort = function (a, b) { return String(KITS[a]).localeCompare(String(KITS[b]), 'en', { sensitivity: 'base' }); };
+  const READY = Object.keys(CL.KIT_STACKS || {}).filter(function (k) { return KITS[k] && (CL.FILAMENTS || []).some(function (e) { return e.kit === k; }); }).sort(kitSort);
   // "Generic" is offered in pro mode only: color and TD of every filament are the user's own entries and the stacks
   // are calculated from them. The choice is a setting of its own (own_fil), because the starting values are the
   // generic ones as well and lead to the first offered set.
@@ -308,7 +309,7 @@
       .map(function (k) { return [k, k === 'generic' ? t('kit.generic') : KITS[k]]; })) : READY.map(function (k) { return [k, KITS[k]]; })
       .concat(document.querySelector('[data-p="pro"]').checked ? [['generic', t('kit.own')]] : [])
       // the sets that are not offered yet: listed and grayed out, they cannot be chosen
-      .concat(Object.keys(KITS).filter(function (k) { return k !== 'generic' && !kitReady(k) && DB.some(function (e) { return e.kit === k; }); }).map(function (k) { return [k, KITS[k] + ' – ' + t('res.soon'), true]; })));
+      .concat(Object.keys(KITS).filter(function (k) { return k !== 'generic' && !kitReady(k) && DB.some(function (e) { return e.kit === k; }); }).sort(kitSort).map(function (k) { return [k, KITS[k] + ' – ' + t('res.soon'), true]; })));
     document.querySelectorAll('#nozzle option').forEach(function (o) { o.textContent = dec(o.value); });
   }
   relabelLists();
@@ -3027,7 +3028,7 @@
   if ($('zoomDlg')) $('zoomDlg').addEventListener('click', function () { $('zoomDlg').close(); });
   function resDraw(lib) {
     // sets that can be used come first, the others follow folded up
-    const all = Object.keys(CL.FILAMENT_KITS).filter(function (k) { return k !== 'generic'; }), soon = all.filter(function (k) { return !kitReady(k); });
+    const all = Object.keys(CL.FILAMENT_KITS).filter(function (k) { return k !== 'generic'; }).sort(kitSort), soon = all.filter(function (k) { return !kitReady(k); });
     const kits = all.filter(kitReady).concat(soon);
     const url = function (k, f) { return 'img/results/' + encodeURIComponent(k) + '/' + encodeURIComponent(f); };
     const fig = function (k, p, cap) {
@@ -3126,7 +3127,6 @@
     'snapmaker-snapspeed-pla-cmyk': { warm: ['good', 0, 2], color: ['good', 1, 1], green: ['good', 2, 1], fur: ['good', 3, 1], contrast: ['good', 4, 1], fast: ['ok', 0, 1], face: ['bad', 0, 1], lamp: ['bad', 1, 2], soft: ['bad', 2, 1] },
     'sunlu-pla-plus-cmyk': { warm: ['good', 0, 1], fast: ['good', 1, 2], green: ['bad', 0, 2], face: ['bad', 1, 1], lamp: ['bad', 2, 2] },
     'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], green: ['good', 1, 1], fur: ['good', 2, 1], contrast: ['good', 3, 1], soft: ['good', 4, 1], face: ['ok', 0, 1], fast: ['bad', 0, 2], gray: ['bad', 1, 1] },
-    'extrudr-pla-litho': { face: ['good', 0, 2], soft: ['good', 1, 2], gray: ['good', 2, 2], lamp: ['good', 3, 1], fur: ['bad', 0, 1], warm: ['bad', 1, 1], contrast: ['bad', 2, 1], fast: ['bad', 3, 1] },
     'bambu-pla-basic-cmyk': { color: ['good', 0, 2], green: ['good', 1, 1], contrast: ['good', 2, 1], lamp: ['good', 3, 1], fast: ['ok', 0, 1], face: ['bad', 0, 2], fur: ['bad', 1, 1], soft: ['bad', 2, 1], gray: ['bad', 3, 1] }
   };
   /** Only sets with a color table and a photo of their test plate are suggested: their statements come from the cards and that plate. */

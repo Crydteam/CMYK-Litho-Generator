@@ -37,7 +37,9 @@ const S = {};
 S.offered = async function () {
   const e = page({ location: { search: '' } }), ready = Object.keys(e.CL.KIT_STACKS), kit = e.$('kit');
   const all = Array.prototype.slice.call(kit.options), opts = all.filter(function (o) { return !o.disabled; }).map(function (o) { return o.value; }), soon = all.filter(function (o) { return o.disabled; });
-  ok(opts.join() === ready.join() && kit.value === ready[0], 'Offered sets: the sets with a stack table of their own can be chosen (' + opts.join(', ') + '), the first one is');
+  const names = all.map(function (o) { return o.textContent.toLowerCase(); }), inOrder = function (v) { return v.every(function (x, i) { return !i || v[i - 1].localeCompare(x, 'en') <= 0; }); };
+  ok(inOrder(names.slice(0, opts.length)) && inOrder(names.slice(opts.length)), 'Offered sets: listed by name, A to Z, the coming ones after the usable ones');
+  ok(opts.slice().sort().join() === ready.slice().sort().join() && kit.value === opts[0] && opts[0] === 'bambu-pla-basic-cmyk', 'Offered sets: the sets with a stack table of their own can be chosen (' + opts.join(', ') + '), the first one is');
   ok(soon.length >= 3 && soon.every(function (o) { return !e.CL.KIT_STACKS[o.value] && o.value !== 'generic' && o.textContent.indexOf(e.CL.t('res.soon')) > 0; }), 'Offered sets: the other sets are listed grayed out as coming soon (' + soon.length + ')');
   ok(['white', 'cyan', 'magenta', 'yellow'].every(function (r) { return e.CL.FILAMENTS.some(function (f) { return f.kit === ready[0] && f.id === e.val(r + '_db'); }); }),
     'Offered sets: the four filaments are those of the chosen set');
