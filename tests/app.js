@@ -375,13 +375,15 @@ S.results = async function () {
   ok(!bl || (h2.indexOf('href="' + bl.replace(/&/g, '&amp;') + '"') >= 0 && h2.indexOf('rel="sponsored noopener"') >= 0 && h2.indexOf(e.CL.t('kit.ad')) >= 0), 'Set helper: a usable set with a shop link shows it, marked as an affiliate link');
   e.input('helpWhat', 'face'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   const h3 = e.$('helpOut').innerHTML;
-  ok(h3.indexOf(e.CL.t('help.ready')) >= 0 && h3.indexOf('class="bad"') >= 0 && h3.indexOf('href=') < 0 && h3.indexOf('data-kit="snapmaker') >= 0 && h3.indexOf('extrudr') < 0, 'Set helper: without a usable set that fits, the usable one is shown with what it is weak at and without a shop link');
+  ok(h3.indexOf(e.CL.t('help.okay')) >= 0 && h3.indexOf('class="ok"') >= 0 && h3.indexOf('data-kit="bavaria') >= 0 && h3.indexOf(e.CL.t('help.pick')) < 0 && h3.indexOf('extrudr') < 0, 'Set helper: a portrait shows the set that is suited, marked as suited and not as the suggestion');
+  const tested = Object.keys(fit).filter(function (k) { return (e.CL.RESULTS[k] || []).some(function (f) { return /^plate/.test(f); }); }), none = ['face', 'green', 'fur', 'color', 'warm', 'soft', 'gray', 'fast', 'contrast', 'lamp'].filter(function (c) { return !tested.some(function (k) { return fit[k][c] && fit[k][c][0] !== 'bad'; }); });
+  ok(tested.length >= 4 && none.length === 0, 'Set helper: every kind of picture and every wish has a set that is good or suited' + (none.length ? ' (' + none.join(', ') + ')' : ''));
   const ready = kits.filter(function (k) { return e.CL.KIT_STACKS[k]; }), fold = html.indexOf('id="resLater"');
   ok(fold > 0 && kits.every(function (k) { const at = html.indexOf('id="res_' + k + '"'); return ready.includes(k) ? at < fold : at > fold; }), 'Filament sets tab: usable sets first, the coming ones folded below');
   ok(html.indexOf('<figcaption>calibration-') < 0 && html.indexOf('<figcaption>' + e.CL.t('res.card', { n: 1 })) >= 0, 'Filament sets tab: the measuring cards have a caption instead of their file name');
   e.input('helpWish', 'lamp'); e.$('helpWish').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWish') });
   e.input('helpWhat', 'gray'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
-  ok(e.$('helpOut').innerHTML.indexOf('class="bad"') >= 0 && e.$('helpOut').innerHTML.indexOf('extrudr') < 0 && e.$('helpOut').innerHTML.indexOf('sunlu') < 0 && e.$('helpOut').innerHTML.indexOf(e.CL.t('help.pick')) < 0, 'Set helper: a wish that a set is weak at keeps that set out, the usable ones are shown with their weakness');
+  ok(e.$('helpOut').innerHTML.indexOf('class="ok"') >= 0 && e.$('helpOut').innerHTML.indexOf('data-kit="esun') >= 0 && e.$('helpOut').innerHTML.indexOf('extrudr') < 0 && e.$('helpOut').innerHTML.indexOf('sunlu') < 0 && e.$('helpOut').innerHTML.indexOf(e.CL.t('help.pick')) < 0, 'Set helper: black and white with a weak lamp shows the set that is suited, never one without a test plate');
   e.input('helpWhat', ''); e.input('helpWish', 'lamp'); e.$('helpWhat').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWhat') });
   ok(e.$('helpOut').innerHTML.indexOf('data-kit="bambu-pla-basic-cmyk"') >= 0 && e.$('helpOut').innerHTML.indexOf('sunlu') < 0, 'Set helper: a wish alone gives a suggestion too');
   e.input('helpWish', ''); e.$('helpWish').dispatchEvent({ type: 'change', bubbles: true, target: e.$('helpWish') });

@@ -3105,7 +3105,7 @@
       const list = function (key, cls, head) {
         return has(key) ? '<div class="resuse ' + cls + '"><h3>' + esc(t(head)) + '</h3><ul>' + t(key).split('|').map(function (x) { return '<li>' + esc(x.trim()) + '</li>'; }).join('') + '</ul></div>' : '';
       };
-      const use = list('res.good.' + k, 'good', 'res.good') + list('res.bad.' + k, 'bad', 'res.bad');
+      const use = list('res.good.' + k, 'good', 'res.good') + list('res.ok.' + k, 'ok', 'res.ok') + list('res.bad.' + k, 'bad', 'res.bad');
       return '<article id="res_' + esc(k) + '"><header><h2>' + esc(CL.FILAMENT_KITS[k]) + (kitReady(k) ? '' : ' <small class="soon">' + esc(t('res.soon')) + '</small>') + '</h2>' + ((CL.FILAMENT_LINKS || {})[k] ? '<p class="resbuy"><a href="' + esc(CL.FILAMENT_LINKS[k]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</header>' +
         '<div class="rescols"><div>' + (use || '<p class="resnone">' + esc(t('res.nouse')) + '</p>') + '</div><div>' + table + '</div></div>' +
         pair(k, s.ref) + block(k, t('res.photos'), s.photos, false, function (p) { return t('plate.img.' + p.id); }) + plates(k, s.plate) +
@@ -3118,16 +3118,16 @@
     $('resNav').innerHTML = kits.map(function (k) { return '<button type="button" data-kit="' + esc(k) + '">' + esc(CL.FILAMENT_KITS[k]) + ' <small>· ' + esc(kitReady(k) ? t('res.count', { n: (lib[k] || []).length }) : t('res.soon')) + '</small></button>'; }).join('');
   }
   /**
-   * What each set's statements (res.good.<set> / res.bad.<set>, split at |) say about a kind of picture or a wish:
+   * What each set's statements (res.good.<set> / res.ok.<set> / res.bad.<set>: good, suited, less suited; split at |) say about a kind of picture or a wish:
    * [list, number of the statement, weight]. The helper only ever quotes these statements; it has no texts of its own.
    */
   CL.RES_FIT = {
-    'esun-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], contrast: ['good', 2, 1], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1] },
-    'snapmaker-snapspeed-pla-cmyk': { warm: ['good', 0, 2], color: ['good', 1, 1], green: ['good', 2, 1], fur: ['good', 3, 1], contrast: ['good', 4, 1], face: ['bad', 0, 1], lamp: ['bad', 1, 2], soft: ['bad', 2, 1] },
+    'esun-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], contrast: ['good', 2, 1], gray: ['ok', 0, 1], fast: ['ok', 1, 1], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1] },
+    'snapmaker-snapspeed-pla-cmyk': { warm: ['good', 0, 2], color: ['good', 1, 1], green: ['good', 2, 1], fur: ['good', 3, 1], contrast: ['good', 4, 1], fast: ['ok', 0, 1], face: ['bad', 0, 1], lamp: ['bad', 1, 2], soft: ['bad', 2, 1] },
     'sunlu-pla-plus-cmyk': { warm: ['good', 0, 1], fast: ['good', 1, 2], green: ['bad', 0, 2], face: ['bad', 1, 1], lamp: ['bad', 2, 2] },
-    'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], green: ['good', 1, 1], fur: ['good', 2, 1], contrast: ['good', 3, 1], soft: ['good', 4, 1], face: ['bad', 0, 1], fast: ['bad', 1, 2], gray: ['bad', 2, 1] },
+    'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], green: ['good', 1, 1], fur: ['good', 2, 1], contrast: ['good', 3, 1], soft: ['good', 4, 1], face: ['ok', 0, 1], fast: ['bad', 0, 2], gray: ['bad', 1, 1] },
     'extrudr-pla-litho': { face: ['good', 0, 2], soft: ['good', 1, 2], gray: ['good', 2, 2], lamp: ['good', 3, 1], fur: ['bad', 0, 1], warm: ['bad', 1, 1], contrast: ['bad', 2, 1], fast: ['bad', 3, 1] },
-    'bambu-pla-basic-cmyk': { color: ['good', 0, 2], green: ['good', 1, 1], contrast: ['good', 2, 1], lamp: ['good', 3, 1], face: ['bad', 0, 2], fur: ['bad', 1, 1], soft: ['bad', 2, 1], gray: ['bad', 3, 1] }
+    'bambu-pla-basic-cmyk': { color: ['good', 0, 2], green: ['good', 1, 1], contrast: ['good', 2, 1], lamp: ['good', 3, 1], fast: ['ok', 0, 1], face: ['bad', 0, 2], fur: ['bad', 1, 1], soft: ['bad', 2, 1], gray: ['bad', 3, 1] }
   };
   /** Only sets with a color table and a photo of their test plate are suggested: their statements come from the cards and that plate. */
   const kitTested = function (k) { return kitReady(k) && ((CL.RESULTS || {})[k] || []).some(function (f) { return /^plate/i.test(f); }); };
@@ -3139,8 +3139,8 @@
         const f = c[0] && CL.RES_FIT[k][c[0]];
         if (!f) return;
         const text = (t('res.' + f[0] + '.' + k).split('|')[f[1]] || '').trim();
-        score += (f[0] === 'good' ? 1 : -1) * f[2] * c[1];
-        if (text && !lines.some(function (l) { return l.text === text; })) lines.push({ good: f[0] === 'good', text: text });
+        score += (f[0] === 'good' ? 1 : f[0] === 'ok' ? 0.5 : -1) * f[2] * c[1];
+        if (text && !lines.some(function (l) { return l.text === text; })) lines.push({ tier: f[0], text: text });
       });
       return { kit: k, score: score, lines: lines, at: i };
     }).sort(function (a, b) { return b.score - a.score || a.at - b.at; });
@@ -3154,9 +3154,9 @@
     const use = (now.length ? now : list.filter(function (f) { return kitReady(f.kit) && f.lines.length; })).slice(0, 2);
     const fit = use;
     out.innerHTML = fit.length ? fit.map(function (f, i) {
-      const head = !kitReady(f.kit) ? 'help.fits' : f.score <= 0 ? 'help.ready' : i ? 'help.also' : 'help.pick';
+      const head = !kitReady(f.kit) ? 'help.fits' : f.score <= 0 ? 'help.ready' : !f.lines.some(function (l) { return l.tier === 'good'; }) ? 'help.okay' : i ? 'help.also' : 'help.pick';
       return '<div class="helpkit' + (head === 'help.pick' ? ' first' : '') + '"><small>' + esc(t(head)) + '</small><b>' + esc(CL.FILAMENT_KITS[f.kit]) + '</b>' + (kitReady(f.kit) ? '' : ' <small class="soon">' + esc(t('res.soon')) + '</small>') + '<ul>' +
-        f.lines.map(function (l) { return '<li class="' + (l.good ? 'good' : 'bad') + '">' + esc(l.text) + '</li>'; }).join('') + '</ul>' +
+        f.lines.map(function (l) { return '<li class="' + l.tier + '">' + esc(l.text) + '</li>'; }).join('') + '</ul>' +
         '<button type="button" class="link" data-kit="' + esc(f.kit) + '">' + esc(t('help.show')) + '</button>' +
         // the shop link of the set, marked as what it is; it has no part in which set is suggested
         (kitReady(f.kit) && f.score > 0 && (CL.FILAMENT_LINKS || {})[f.kit] ? '<p class="helpbuy"><a href="' + esc(CL.FILAMENT_LINKS[f.kit]) + '" target="_blank" rel="sponsored noopener">' + esc(t('kit.buy')) + '</a> ' + esc(t('kit.ad')) + '</p>' : '') + '</div>';

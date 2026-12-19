@@ -402,6 +402,7 @@ body.tab-res #results { display: block; flex: 1; overflow-y: auto; padding: 20px
 #results .resuse li { position: relative; padding-left: 22px; margin-bottom: 4px; }
 #results .resuse li::before { position: absolute; left: 0; font-weight: 700; }
 #results .resuse.good li::before { content: "✓"; color: #8fcf8f; }
+#results .resuse.ok li::before { content: "○"; color: #d8c26a; }
 #results .resuse.bad li::before { content: "✕"; color: var(--warn); }
 #results table.restab { border-collapse: collapse; font-size: 13px; width: 100%; }
 #results table.restab th, #results table.restab td { padding: 5px 0 5px 12px; text-align: right; font-weight: normal; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -448,6 +449,7 @@ dialog.zoom img { display: block; max-width: calc(100vw - 30px); max-height: cal
 #helpOut li { position: relative; padding-left: 18px; }
 #helpOut li::before { position: absolute; left: 0; font-weight: 700; }
 #helpOut li.good::before { content: "✓"; color: #8fcf8f; }
+#helpOut li.ok::before { content: "○"; color: #d8c26a; }
 #helpOut li.bad::before { content: "✕"; color: var(--warn); }
 #resNav button { display: block; width: 100%; text-align: left; margin: 4px 0; }
 #resNav small { color: var(--dim); }
