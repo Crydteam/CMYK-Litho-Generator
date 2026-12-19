@@ -3125,7 +3125,7 @@
   CL.RES_FIT = {
     'esun-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], contrast: ['good', 2, 1], gray: ['ok', 0, 1], fast: ['ok', 1, 1], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1] },
     'snapmaker-snapspeed-pla-cmyk': { warm: ['good', 0, 2], color: ['good', 1, 1], green: ['good', 2, 1], fur: ['good', 3, 1], contrast: ['good', 4, 1], fast: ['ok', 0, 1], face: ['bad', 0, 1], lamp: ['bad', 1, 2], soft: ['bad', 2, 1] },
-    'sunlu-pla-plus-cmyk': { warm: ['good', 0, 1], fast: ['good', 1, 2], green: ['bad', 0, 2], face: ['bad', 1, 1], lamp: ['bad', 2, 2] },
+    'sunlu-pla-plus-cmyk': { green: ['good', 0, 2], color: ['good', 1, 1], contrast: ['good', 2, 1], face: ['bad', 0, 2], soft: ['bad', 1, 2], fur: ['bad', 2, 1], lamp: ['bad', 3, 2] },
     'bavaria-pla-cmyk-lithophane': { color: ['good', 0, 2], green: ['good', 1, 1], fur: ['good', 2, 1], contrast: ['good', 3, 1], soft: ['good', 4, 1], face: ['ok', 0, 1], fast: ['bad', 0, 2], gray: ['bad', 1, 1] },
     'bambu-pla-basic-cmyk': { color: ['good', 0, 2], green: ['good', 1, 1], contrast: ['good', 2, 1], lamp: ['good', 3, 1], fast: ['ok', 0, 1], face: ['bad', 0, 2], fur: ['bad', 1, 1], soft: ['bad', 2, 1], gray: ['bad', 3, 1] }
   };

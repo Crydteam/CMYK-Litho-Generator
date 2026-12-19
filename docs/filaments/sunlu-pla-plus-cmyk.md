@@ -1,16 +1,38 @@
 # SUNLU PLA+ CMYK Lithophane
 
-> **Coming soon in the generator.** Since version 1.1 a set needs a color table from its own measuring
-> cards; this set's cards are not read yet. Until then it is not in the list "Filament set". What follows
-> describes the earlier calculation from single filament values (address with `?sets=all`).
-
 | | |
 | --- | --- |
-| Status | Measured with the color card, not validated by a print |
+| Status | In the generator since version 1.1.22, with a color table from its own measuring cards |
 | Set id | `sunlu-pla-plus-cmyk` in `data/filaments.js` |
-| Solver tuning | `default` |
+| Color table | `CL.KIT_STACKS['sunlu-pla-plus-cmyk']`: 120 stacks of up to 7 layers of 0.1 mm |
+| Start values | 7 color layers, 2.6 mm thick at most |
 
-## Measured values
+## The color table
+
+Read on 2026-12-19 from measuring card 1, measuring card 2 and a white plate, photographed on an LED panel
+(4100 K, full brightness) with its edge covered: raw photos, 50 mm, f/8, ISO 100, each card at 1/200 s, 1/100 s and 1/15 s.
+
+- The set is dense: one layer each of cyan, magenta and yellow lets about 2 % of the light through. The photos
+  at 1/15 s are therefore used too, they carry the dark stacks. Of the 272 fields of a card, 252 and 257 were
+  bright enough at 1/100 s, 242 and 243 were not blown out at 1/15 s.
+- The lamp falls to about 81 % of its brightest value across the card; cards and white plate correct that. On
+  these photos only the left arc of the lamp shows, so its position under the cards is known to about 10 mm.
+- The cards are blotchy from adhesive spray. The two copies of a stack on one card differ by 11 %, card 1 and
+  card 2 by 14 % (eSUN: 5 % and 11 %). A field far off the others of its stack counts less; no second print
+  was there to help.
+- A value of the table is uncertain by 1.5 % in the middle, by less than 4 % for nine of ten values, by
+  19 % at most.
+- 47 of the 360 values came out below 0.002 and are set to 0.002, 21 above the white and are set to 1.
+- White lets 47 / 39 / 30 % of the light through per mm (red / green / blue), read from the white steps of the cards.
+
+No test plate has been printed with this table. The statements on the site come from the preview: strong
+greens, reds and blues and dark blacks; light skin and light fur turn white, with dark shadows in faces.
+
+## Earlier calculation from single filament values
+
+What follows describes the calculation used before the color table.
+
+### Measured values
 
 From a printed color card (0.1 mm layers, photographed backlit). The values were read off the tool as
 whole percent, so they are coarse.

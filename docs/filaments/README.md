@@ -9,7 +9,7 @@ calculation from single filament values.
 | --- | --- | --- | --- |
 | Bambu Lab PLA Basic CMYK | yes | 120 stacks from two measuring cards and the white plate, read on 2026-12-14 | [bambu-pla-basic-cmyk.md](bambu-pla-basic-cmyk.md) |
 | eSUN PLA+ CMYK | yes | 120 stacks from two measuring cards and a white plate, read on 2026-12-18 | [esun-pla-plus-cmyk.md](esun-pla-plus-cmyk.md) |
-| SUNLU PLA+ CMYK Lithophane | coming soon | none yet | [sunlu-pla-plus-cmyk.md](sunlu-pla-plus-cmyk.md) |
+| SUNLU PLA+ CMYK Lithophane | yes | 120 stacks from two measuring cards and a white plate, read on 2026-12-19 | [sunlu-pla-plus-cmyk.md](sunlu-pla-plus-cmyk.md) |
 | Snapmaker SnapSpeed PLA CMYK | yes | 120 stacks from two measuring cards and the white plate, read on 2026-12-15 | [snapmaker-snapspeed-pla-cmyk.md](snapmaker-snapspeed-pla-cmyk.md) |
 | Bavaria Filaments PLA CMYK Lithophane | yes | 120 stacks from two measuring cards and a white plate, read on 2026-12-18 | [bavaria-pla-cmyk-lithophane.md](bavaria-pla-cmyk-lithophane.md) |
 | Extrudr PLA Litho | coming soon | none yet | none yet |
