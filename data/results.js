@@ -4,7 +4,7 @@
   const CL = (root.CL = root.CL || {});
   CL.RESULTS = {
     'esun-pla-plus-cmyk': ["calibration-measuring-card-1.jpg","calibration-measuring-card-2.jpg","plate-lake-family-pets-macaws-2900k.jpg","plate-lake-family-pets-macaws-4100k.jpg","plate-lake-family-pets-macaws-7100k.jpg"],
-    'sunlu-pla-plus-cmyk': ["calibration-measuring-card-1.jpg","calibration-measuring-card-2.jpg"],
+    'sunlu-pla-plus-cmyk': ["calibration-measuring-card-1.jpg","calibration-measuring-card-2.jpg","plate-lake-family-pets-macaws-2900k.jpg","plate-lake-family-pets-macaws-4100k.jpg","plate-lake-family-pets-macaws-7100k.jpg"],
     'snapmaker-snapspeed-pla-cmyk': ["calibration-measuring-card-1.jpg","calibration-measuring-card-2.jpg","plate-lake-family-pets-macaws-2900k.jpg","plate-lake-family-pets-macaws-4100k.jpg","plate-lake-family-pets-macaws-7100k.jpg"],
     'bavaria-pla-cmyk-lithophane': ["calibration-measuring-card-1.jpg","calibration-measuring-card-2.jpg","plate-lake-family-pets-macaws-2900k.jpg","plate-lake-family-pets-macaws-4100k.jpg","plate-lake-family-pets-macaws-7100k.jpg"],
     'bambu-pla-basic-cmyk': ["calibration-measuring-card-1.jpg","calibration-measuring-card-2.jpg","plate-lake-family-pets-macaws-2900k.jpg","plate-lake-family-pets-macaws-4100k.jpg","plate-lake-family-pets-macaws-7100k.jpg"],
