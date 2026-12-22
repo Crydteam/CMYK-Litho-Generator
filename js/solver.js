@@ -383,9 +383,19 @@
   CL.solve = function (img, p) {
     // p.lamp (see CL.lampTint): the print is seen in tinted light. The image is aimed at with that tint taken
     // out, as far as the print can (nothing gets brighter than the bare carrier), and the result is shown with it.
+    // Only colors are aimed at that way, grays keep the stack they get in cool white light (LAMP_C: Oklab chroma
+    // of the image color at which half of the tint is taken out). A gray with a warm lamp's tint taken out is a
+    // pale blue gray, and a set with strong colors has no such stack: its nearest one is one or two layers of
+    // cyan alone, which the lamp's tint does not bring back to gray (calculated on a gray scale with the tables
+    // of Bambu Lab PLA Basic, eSUN PLA+ and Snapmaker SnapSpeed PLA; the preview showed those grays turquoise).
     if (p.lamp) {
-      const T = p.lamp, d = new Float32Array(img.data.length);
-      for (let q = 0; q < d.length; q++) d[q] = Math.min(1, img.data[q] / T[q % 3]);
+      const T = p.lamp, d = new Float32Array(img.data.length), src = img.data, LAMP_C = 0.1;
+      for (let q = 0; q < d.length; q += 3) {
+        const r = src[q], g = src[q + 1], b = src[q + 2];
+        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s, c2 = A * A + B * B, wt = c2 / (c2 + LAMP_C * LAMP_C);
+        d[q] = Math.min(1, r / Math.pow(T[0], wt)); d[q + 1] = Math.min(1, g / Math.pow(T[1], wt)); d[q + 2] = Math.min(1, b / Math.pow(T[2], wt));
+      }
       const sol = CL.solve({ w: img.w, h: img.h, data: d }, Object.assign({}, p, { lamp: null }));
       if (sol.sim) for (let q = 0; q < sol.sim.length; q++) sol.sim[q] = Math.min(1, sol.sim[q] * T[q % 3]);
       if (sol.show) for (let q = 0; q < sol.show.length; q++) sol.show[q] = Math.min(1, sol.show[q] * T[q % 3]);

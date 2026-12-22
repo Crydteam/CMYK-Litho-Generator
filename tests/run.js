@@ -58,6 +58,21 @@ ok(ma[1] > ma[0] && ma[1] > ma[2], 'Magenta target -> mostly magenta');
 ok(ye[2] > ye[0] && ye[2] > ye[1], 'Yellow target -> mostly yellow');
 ok(wh[0] + wh[1] + wh[2] === 0 && Math.abs(wh[3] - P.tmin) < 1e-6, 'White -> no color, thinnest relief');
 ok(Math.abs(bk[3] - P.tmax) < 1e-6, 'Black -> thickest relief');
+// Warm lamp: grays keep the stack and relief of cool white light and are only shown warmer; a color is still aimed at cooler
+{
+  const lampOne = (r, g, b, K) => CL.solve({ w: 1, h: 1, data: new Float32Array([r, g, b]) }, Object.assign({}, P, { m: 1, lamp: CL.lampTint(K) }));
+  const key = s => [s.counts[0][0], s.counts[1][0], s.counts[2][0], Math.round(s.relief[0] * 1000)].join(',');
+  let same = true, warmer = true;
+  [0.03, 0.12, 0.3, 0.55, 0.8].forEach(function (v) {
+    const cold = lampOne(v, v, v, 6500);
+    [4000, 3000].forEach(function (K) { const s = lampOne(v, v, v, K); if (key(s) !== key(cold)) same = false; if (!(s.sim[0] > cold.sim[0] && s.sim[2] < cold.sim[2])) warmer = false; });
+  });
+  ok(same, 'Lamp: a gray gets the same layers and relief under a warm lamp as in cool white light');
+  ok(warmer, 'Lamp: the preview shows that gray warmer');
+  const T = CL.lampTint(3000), c = [0.15, 0.3, 0.8], cold = lampOne(c[0], c[1], c[2], 6500), warm = lampOne(c[0], c[1], c[2], 3000);
+  ok(!!warm.lamp && warm.lamp[0] > 1 && warm.lamp[2] < 1 && !cold.lamp, 'Lamp: a warm lamp is noted in the result, cool white is not');
+  ok(warm.sim[0] / T[0] < cold.sim[0] - 1e-4 || warm.sim[2] / T[2] > cold.sim[2] + 1e-4 || key(warm) !== key(cold), 'Lamp: a strong color is aimed at cooler than in cool white light');
+}
 
 // Additional key filaments: white as carrier, black and gray as bands
 const PK = Object.assign({}, P, { bands: P.bands.concat([Object.assign(band(fil.grey, 2), { key: true }), Object.assign(band(fil.black, 3), { key: true })]), m: 1 });
