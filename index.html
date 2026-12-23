@@ -21,7 +21,7 @@
 <meta name="printables:app" content="https://www.printables.com/app/8ZJ5VR0">
 <!-- The icon is part of the page (an SVG as data URL): no extra file, no request -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161514'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%23ffdca8'/%3E%3Ccircle cx='16' cy='12.5' r='5.5' fill='%2300a3ff' fill-opacity='.8'/%3E%3Ccircle cx='12' cy='19' r='5.5' fill='%23ec008c' fill-opacity='.8'/%3E%3Ccircle cx='20' cy='19' r='5.5' fill='%23f4d000' fill-opacity='.8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=1.1.28">
+<link rel="stylesheet" href="css/style.css?v=1.1.29">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -210,7 +210,7 @@
         <p class="hint" id="stackRead" hidden data-i18n-html="stack.read"><strong>How to read it:</strong> one block per count of yellow layers. In a block the columns are the cyan layers (number above), the rows the magenta layers (number at the left). The large number in a block's corner is its yellow layers. In the picture below every field carries its stack as cyan / magenta / yellow.</p>
         <canvas id="stackView" class="stackview" data-i18n-aria="stack.view" aria-label="The stack card as the filament values predict it" role="img"></canvas>
         <button id="exportStack" class="wide" type="button" data-i18n="stack.download">Download print file (3MF)</button>
-        <p class="hint" data-i18n-html="stack.printline"><strong>Print:</strong> white, cyan, magenta and yellow, 100% infill. 0.4 mm nozzle: first layer 0.2 mm, layer height 0.1 mm. 0.2 mm nozzle: first layer 0.1 mm, layer height 0.05 mm. The file carries the layer height, the first layer is set in the slicer.</p>
+        <p class="hint" data-i18n-html="stack.printline"><strong>Print:</strong> white, cyan, magenta and yellow, first layer 0.2 mm, 100% infill. Layer height 0.1 mm for the 0.4 mm nozzle, 0.05 mm for the 0.2 mm nozzle; the file carries the layer height, the first layer is set in the slicer.</p>
         <p id="stackMsg" class="hint" role="status"></p>
       </details>
       <div hidden>
@@ -403,15 +403,15 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=1.1.28"></script>
-<script src="data/palettes.js?v=1.1.28"></script>
-<script src="js/i18n.js?v=1.1.28"></script>
-<script src="js/color.js?v=1.1.28"></script>
-<script src="js/solver.js?v=1.1.28"></script>
-<script src="js/mesh.js?v=1.1.28"></script>
-<script src="js/zip.js?v=1.1.28"></script>
-<script src="js/threemf.js?v=1.1.28"></script>
-<script src="js/calib.js?v=1.1.28"></script>
-<script src="js/app.js?v=1.1.28"></script>
+<script src="data/filaments.js?v=1.1.29"></script>
+<script src="data/palettes.js?v=1.1.29"></script>
+<script src="js/i18n.js?v=1.1.29"></script>
+<script src="js/color.js?v=1.1.29"></script>
+<script src="js/solver.js?v=1.1.29"></script>
+<script src="js/mesh.js?v=1.1.29"></script>
+<script src="js/zip.js?v=1.1.29"></script>
+<script src="js/threemf.js?v=1.1.29"></script>
+<script src="js/calib.js?v=1.1.29"></script>
+<script src="js/app.js?v=1.1.29"></script>
 </body>
 </html>

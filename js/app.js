@@ -2022,7 +2022,7 @@
           msg.textContent = t('exp.done', { slots: list.map(function (p) { return p.fil.slot + ' = ' + p.fil.name; }).join(', '), tris: tris.toLocaleString(CL.locale()) }) +
             (g.hz < g.h ? t('exp.fine', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) }) : '') + (relief2On(state.v, g) ? t('exp.relief2', { a: com(state.zFlat) }) : '') + (skipped.length ? t('exp.skipped', { names: skipped.join(', ') }) : '');
         }
-        showSlicer(cal ? slicerSections({ first: stack && stackKind() === 'msetf' ? 0.1 : 0.2, layer: stack && stackKind() === 'msetf' ? MIN_LAYER_02 : 0.1, slots: mix ? stairs.list.filter(function (p, i, a) { return a.findIndex(function (q) { return q.fil.slot === p.fil.slot; }) === i; }) : null, range: '', is3mf: true }) : printRows(list, kind === '3mf'), stem, !cal && !skinTest);
+        showSlicer(cal ? slicerSections({ first: 0.2, layer: stack && stackKind() === 'msetf' ? MIN_LAYER_02 : 0.1, slots: mix ? stairs.list.filter(function (p, i, a) { return a.findIndex(function (q) { return q.fil.slot === p.fil.slot; }) === i; }) : null, range: '', is3mf: true }) : printRows(list, kind === '3mf'), stem, !cal && !skinTest);
       } catch (e) {
         msg.textContent = exportFail(e);
       }
