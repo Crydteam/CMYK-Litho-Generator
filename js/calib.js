@@ -225,28 +225,44 @@
    * white plate 3) in the bottom margin.
    * h: layer height of the color layers in mm (default CL.CARD_H); a thinner one leaves more white on top, so the
    * card is as thick as ever and the stacks are the thin ones a fine color zone prints.
+   * fine = 1, 2 or 3: a card of the set for the 0.2 mm nozzle. Its color zone has CL.MEASURE_ZONE_FINE layers of
+   * CL.CARD_H_FINE mm, as thick as the normal one, and its fields are 7 mm wide. The three cards hold every stack
+   * of up to that many layers (680) twice in all: once in sorted order on one card, once scattered and mirrored on
+   * the next, so a blotch or uneven light hits the two copies differently. plain with fine: their white plate.
    * Fields in reading order: { n: [c, m, y], white: mm in all, kind: 'stack' | 'white' | 'check' | 'ref',
    * copy: 1 | 2, col, row, x, y, w, h } (mm). Rows and columns carry their number in the margin.
    */
   CL.MEASURE_ZONE = 7;
-  CL.measureCard = function (twice, variant, plain, h) {
+  CL.MEASURE_ZONE_FINE = 14; CL.CARD_H_FINE = 0.05;
+  CL.measureCard = function (twice, variant, plain, h, fine) {
+    fine = fine >= 1 && fine <= 3 ? Math.round(fine) : 0;
+    if (fine) { twice = true; variant = 0; h = CL.CARD_H_FINE; }
     variant = variant === 1 ? 1 : 0;
-    const HZ = h > 0 ? h : CL.CARD_H, res = 0.25, M = 4, P = 44, MARG = 24, EMBOSS = 0.4, Z = CL.MEASURE_ZONE, flat = Math.round((0.3 + Z * (CL.CARD_H - HZ)) * 1000) / 1000; // cell 1 mm, field 11 mm, margin 6 mm: the large card fits a lamp 21 cm wide
+    const HZ = h > 0 ? h : CL.CARD_H, res = 0.25, M = 4, P = fine ? 32 : 44, MARG = 24, EMBOSS = 0.4, Z = fine ? CL.MEASURE_ZONE_FINE : CL.MEASURE_ZONE, flat = Math.round((0.3 + CL.MEASURE_ZONE * CL.CARD_H - Z * HZ) * 1000) / 1000; // cell 1 mm, field 11 mm, margin 6 mm: the large card fits a lamp 21 cm wide
     const zoneTop = CL.CARD_BASE + Z * HZ, thin = Math.round((zoneTop + flat) * 1000) / 1000;
     const list = [];
     for (let y = 0; y <= Z; y++) for (let m = 0; m + y <= Z; m++) for (let c = 0; c + m + y <= Z; c++) list.push({ n: [c, m, y], white: thin, kind: 'stack' });
     for (let i = 1; i <= 8; i++) list.push({ n: [0, 0, 0], white: Math.round((thin + 0.2 * i) * 1000) / 1000, kind: 'white' });
-    [[1, 1, 1], [2, 2, 1], [0, 3, 2], [3, 2, 0]].forEach(function (n) { list.push({ n: n, white: 2, kind: 'check' }); });
-    const cols = twice ? 17 : 12, rows = twice ? 16 : 11, slots = new Array(cols * rows).fill(null), base = list.slice();
+    [[1, 1, 1], [2, 2, 1], [0, 3, 2], [3, 2, 0]].forEach(function (n) { list.push({ n: fine ? n.map(function (x) { return 2 * x; }) : n, white: 2, kind: 'check' }); }); // the same stacks in thin layers
+    const cols = fine ? 23 : twice ? 17 : 12, rows = fine ? 22 : twice ? 16 : 11, slots = new Array(cols * rows).fill(null), base = list.slice();
+    if (fine) {
+      // card k: its third of the stacks in order, then the white steps and check fields; from the end backwards the
+      // third of the card before it, scattered
+      const all = base.filter(function (f) { return f.kind === 'stack'; }), rest = base.filter(function (f) { return f.kind !== 'stack'; }), n3 = Math.ceil(all.length / 3);
+      const third = function (k) { return all.slice(k * n3, (k + 1) * n3); }, own = third(fine - 1), other = third((fine + 1) % 3);
+      list.length = 0;
+      own.concat(rest).forEach(function (f) { list.push(f); });
+      if (!plain) other.forEach(function (f, j) { const g = other[(j * 29 + 7) % other.length]; slots[cols * rows - 1 - j] = { n: g.n, white: g.white, kind: g.kind, copy: 2 }; });
+    }
     if (variant) for (let j = 0; j < base.length; j++) list[j] = base[(j * 29 + 7) % base.length]; // 29 and 132 share no factor: every field once
     if (plain) list.length = 0;
     list.forEach(function (f, i) {
       slots[i] = { n: f.n, white: f.white, kind: f.kind, copy: 1 };
-      if (twice) slots[cols * rows - 1 - i] = { n: f.n, white: f.white, kind: f.kind, copy: 2 };
+      if (twice && !fine) slots[cols * rows - 1 - i] = { n: f.n, white: f.white, kind: f.kind, copy: 2 };
     });
     for (let i = 0; i < slots.length; i++) if (!slots[i]) slots[i] = { n: [0, 0, 0], white: thin, kind: 'ref', copy: 1 };
     const X = 2 * MARG + cols * P, Y = 2 * MARG + rows * P, bx = X / M, by = Y / M;
-    const relief = new Float32Array(X * Y).fill(flat), counts = [], lo = [], hi = [], fields = [], marks = [], ids = [], id = plain ? 3 : variant + 1;
+    const relief = new Float32Array(X * Y).fill(flat), counts = [], lo = [], hi = [], fields = [], marks = [], ids = [], id = plain ? (fine ? 4 : 3) : fine || variant + 1;
     for (let f = 0; f < 3; f++) { counts.push(new Uint8Array(bx * by)); lo.push(new Uint8Array(bx * by)); hi.push(new Uint8Array(bx * by)); }
     const fill = function (cx, cy, cw, ch, n, top) { // cells, colored with the stack n below `top` mm of white above the zone
       for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
@@ -280,7 +296,7 @@
       fields.push({ n: f.n, white: f.white, kind: f.kind, copy: f.copy, col: col + 1, row: row + 1, x: fx * res, y: fy * res, w: (P - M) * res, h: (P - M) * res });
     });
     // corner marks 4 x 4 mm, as dark as the card gets: where the card lies in a photo and which way up
-    const dark = plain ? [0, 0, 0] : [3, 2, 2];
+    const dark = plain ? [0, 0, 0] : fine ? [6, 4, 4] : [3, 2, 2];
     [[1, 1], [bx - 5, 1], [1, by - 5]].forEach(function (p) {
       fill(p[0], p[1], 4, 4, dark, flat + 1.2);
       marks.push({ x: p[0] * M * res, y: p[1] * M * res, w: 4 * M * res, h: 4 * M * res });
@@ -295,13 +311,16 @@
     for (let q = 0; q < relief.length; q++) { volume += (zoneTop + relief[q]) * res * res; if (relief[q] > top) top = relief[q]; }
     return {
       sol: { w: X, h: Y, bx: bx, by: by, m: M, counts: counts, lo: lo, hi: hi, zoneLayers: Z, relief: relief },
-      X: X, Y: Y, F: 0, res: res, h: HZ, base: CL.CARD_BASE, fields: fields, marks: marks, ids: ids, id: id, variant: variant, plain: !!plain, cols: cols, rows: rows, twice: !!twice, max: Z, order: 'cmy', flat: flat, white: thin,
+      X: X, Y: Y, F: 0, res: res, h: HZ, base: CL.CARD_BASE, fields: fields, marks: marks, ids: ids, id: id, variant: variant, fine: fine, dark: dark, plain: !!plain, cols: cols, rows: rows, twice: !!twice, max: Z, order: 'cmy', flat: flat, white: thin,
       volume: volume, maxHeight: Math.round((zoneTop + top) * 100) / 100,
     };
   };
 
-  /** The measuring set: card 1, card 2 (the same fields in another order) and the white plate, all the same size. h: layer height of the color layers (see CL.measureCard). */
-  CL.measureSet = function (h) { return [CL.measureCard(true, 0, false, h), CL.measureCard(true, 1, false, h), CL.measureCard(true, 0, true, h)]; };
+  /** The measuring set: card 1, card 2 (the same fields in another order) and the white plate, all the same size. fine: the set for the 0.2 mm nozzle instead, three cards and their white plate (see CL.measureCard). */
+  CL.measureSet = function (fine) {
+    if (fine) return [1, 2, 3].map(function (k) { return CL.measureCard(true, 0, false, 0, k); }).concat([CL.measureCard(true, 0, true, 0, 1)]);
+    return [CL.measureCard(true, 0), CL.measureCard(true, 1), CL.measureCard(true, 0, true)];
+  };
 
   /**
    * Returns: { sol, X, Y, F, res, h, base, fields, cols, rows, volume, maxHeight }

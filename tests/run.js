@@ -1089,11 +1089,15 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
     ok(set.length === 3 && sorted(b) === sorted(m2) && moved > 200 && b.fields.every((x, i) => x.kind === 'ref' || key(b.fields[n2 - 1 - i]) === key(x)) && set.map(k => k.id + ':' + k.ids.length).join() === '1:1,2:2,3:3' &&
       set.every(k => k.X === m2.X && k.Y === m2.Y) && noColor && wm.bands.every(x => x.length === 0) && wm.carrier.length > 0 && /199 × 188 mm/.test(CL.I18N_TABLE['stack.set'][0]),
       'Measuring set: card 2 holds the same fields as card 1 at other places, still mirrored; the white plate is the same size without any color; every object carries its number as marks');
-    // the set for the 0.2 mm nozzle: the same fields and thicknesses, color layers of 0.05 mm
-    const fset = CL.measureSet(0.05), fc = fset[0], fm = CL.buildMeshes({ X: fc.X, Y: fc.Y, res: fc.res, F: 0, sol: fc.sol, h: fc.h, base: fc.base, tmax: 0 });
+    // the set for the 0.2 mm nozzle: three cards with every stack of up to 14 layers of 0.05 mm, each on two cards
+    const fset = CL.measureSet(true), fc = fset[0], fm = CL.buildMeshes({ X: fc.X, Y: fc.Y, res: fc.res, F: 0, sol: fc.sol, h: fc.h, base: fc.base, tmax: 0 }), seen = {};
     let fzTop = 0; fm.bands.forEach(function (tr) { for (let z = 2; z < tr.length; z += 3) if (tr[z] > fzTop) fzTop = tr[z]; });
-    ok(fset.length === 3 && fc.h === 0.05 && fc.fields.map(key).join() === m2.fields.map(key).join() && fc.maxHeight === m2.maxHeight && fc.white === 1.2 && Math.abs(fzTop - 0.55) < 1e-6 && CL.measureSet()[0].h === 0.1,
-      'Measuring set for the 0.2 mm nozzle: the same fields and thicknesses as the normal set, its color zone 7 layers of 0.05 mm');
+    fset.forEach(function (c, ci) { c.fields.forEach(function (x) { if (x.kind === 'stack') (seen[x.n.join('/')] = seen[x.n.join('/')] || []).push(ci); }); });
+    const fk = Object.keys(seen), fw = fset[3];
+    ok(fset.length === 4 && fk.length === 680 && fk.every(k => seen[k].length === 2 && seen[k][0] !== seen[k][1]) && fset.every(c => c.h === 0.05 && c.white === 1.2 && c.X === fc.X && c.Y === fc.Y && Math.max(c.X, c.Y) * c.res <= 210) &&
+      fset.map(c => c.id + ':' + c.ids.length).join() === '1:1,2:2,3:3,4:4' && fw.plain && fw.sol.counts.every(cn => cn.every(x => x === 0)) && fset.slice(0, 3).every(c => c.fields.filter(x => x.kind === 'white').length === 8 && c.fields.filter(x => x.kind === 'check').length === 4 && c.fields.every(x => x.w === 7)) &&
+      Math.abs(fzTop - 0.9) < 1e-6 && fc.maxHeight === m2.maxHeight && sizeIn('stack.setf') === sizeOf(fc) && CL.measureSet().length === 3,
+      'Measuring set for the 0.2 mm nozzle: three cards hold all 680 stacks of up to 14 layers of 0.05 mm, each on two cards, with white steps and check fields on every card; the white plate is the fourth object');
     {
       const T = CL.KIT_STACKS['snapmaker-snapspeed-pla-cmyk'], F = CL.stackAt(T, 0.05), own = { h: 0.05, sum: 7, t: [] }, T2 = Object.assign({}, T, { fine: own });
       let same = F.sum === 14 && F.t.length === 680 && CL.stackAt(T, 0.1) === T && CL.stackAt(T2, 0.05) === own;

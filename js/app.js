@@ -1377,7 +1377,7 @@
   /** Color card: white, cyan, magenta and yellow as chosen, independent of the image. */
   /** The measuring set as parts: three objects side by side, 10 mm apart, each to be moved to a plate of its own. */
   function measureParts(fine) {
-    const v = read(), cards = CL.measureSet(fine ? MIN_LAYER_02 : 0), names = [t('measure.card', { n: 1 }), t('measure.card', { n: 2 }), t('measure.white')];
+    const v = read(), cards = CL.measureSet(fine), names = cards.map(function (c, i) { return c.plain ? t('measure.white') : t('measure.card', { n: i + 1 }); });
     syncSlots(v);
     const fils = CARD_ROLES.map(function (n) { return fil(v, n); }), taken = fils.slice(1).map(function (f) { return f.slot; });
     if (!v.white_on && (v.grey_on || v.black_on)) { let s = 1; while (taken.indexOf(s) >= 0) s++; fils[0].slot = s; }
@@ -3312,7 +3312,7 @@
   function stackKind() { const mv = String($('stackMax').value || ''); return mv.charAt(0) === 'm' ? mv : ''; }
   /** The card chosen in the box: measuring card, or stack card in the chosen order (the preview always shows one order). */
   function stackCardNow(preview) {
-    const kind = stackKind(); if (kind) return CL.measureCard(true, 0, false, kind === 'msetf' ? MIN_LAYER_02 : 0);
+    const kind = stackKind(); if (kind) return CL.measureCard(true, 0, false, 0, kind === 'msetf' ? 1 : 0);
     const n = parseInt($('stackMax').value, 10);
     return !preview && $('stackOrder').value === 'all' ? CL.stackCardAll(n) : preview ? CL.stackCard(n) : CL.stackCard(n, $('stackOrder').value);
   }
@@ -3343,14 +3343,14 @@
       // a white field carries its thickness in mm, every other field its stack
       ctx.fillText(plain ? f.white.toLocaleString(CL.locale()) : f.n.join('/'), (f.x + f.w / 2) * k, (f.y + f.h / 2) * k);
     });
-    (card.marks || []).concat(card.ids || []).forEach(function (m) { ctx.fillStyle = css(px([3, 2, 2], card.white + 1.2)); ctx.fillRect(m.x * k, m.y * k, m.w * k, m.h * k); });
+    (card.marks || []).concat(card.ids || []).forEach(function (m) { ctx.fillStyle = css(px(card.dark || [3, 2, 2], card.white + 1.2)); ctx.fillRect(m.x * k, m.y * k, m.w * k, m.h * k); });
   }
   $('cal_stack').addEventListener('toggle', stackDraw);
   /** The list "Fields" names the size of the card that will be printed: with all six orders the six-fold card. */
   function stackSizes() {
     const all = $('stackOrder').value === 'all', kind = stackKind();
     // the measuring card has one order only: cyan, magenta, yellow
-    $('stackOrderRow').hidden = !!kind; $('stackRead').hidden = !!kind; $('stackReadM').hidden = !kind; $('stackReadSet').hidden = !kind;
+    $('stackOrderRow').hidden = !!kind; $('stackRead').hidden = !!kind; $('stackReadM').hidden = kind !== 'mset'; $('stackReadSet').hidden = !kind;
     Array.prototype.forEach.call($('stackMax').options, function (o) {
       if (String(o.value).charAt(0) === 'm') return;
       const big = parseInt(o.value, 10) > 3, key = 'stack.' + (all && !big ? 'all' : 'max') + o.value;
