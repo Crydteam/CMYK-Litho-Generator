@@ -33,6 +33,7 @@ tested in OrcaSlicer and Creality Print.
 | Bambu Lab PLA Basic CMYK | ready |
 | Snapmaker SnapSpeed PLA CMYK | ready |
 | Bavaria Filaments PLA CMYK Lithophane | ready |
+| Bavaria Filaments PLA CMYK Lithophane V2 | ready |
 | eSUN PLA+ CMYK | ready |
 | SUNLU PLA+ CMYK Lithophane | ready |
 | Bambu Lab PLA Palette, Extrudr PLA Litho | coming soon |

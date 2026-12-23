@@ -34,6 +34,7 @@
     'sunlu-pla-plus-cmyk': 'SUNLU PLA+ CMYK Lithophane',
     'snapmaker-snapspeed-pla-cmyk': 'Snapmaker SnapSpeed PLA CMYK',
     'bavaria-pla-cmyk-lithophane': 'Bavaria Filaments PLA CMYK Lithophane',
+    'bavaria-pla-cmyk-lithophane-v2': 'Bavaria Filaments PLA CMYK Lithophane V2',
     'bambu-pla-basic-cmyk': 'Bambu Lab PLA Basic CMYK',
     'bambu-pla-palette': 'Bambu Lab PLA Palette (CMYKW)',
     'extrudr-pla-litho': 'Extrudr PLA Litho',
@@ -194,6 +195,54 @@
       [0.991, 0.174, 0.002],
       // yellow 7
       [1, 0.941, 0.002],
+    ] },
+    // the maker's second blend (received 2026-12): two measuring cards and a white plate printed with a 0.4 mm nozzle, seven raw
+    // photos on the lamp with its edge covered (1/15, 1/100 and 1/200 s; the long ones for the dark stacks), read 2026-12-23
+    'bavaria-pla-cmyk-lithophane-v2': { h: 0.1, max: 7, sum: 7, t: [
+      // yellow 0
+      [1, 1, 1], [0.0575, 0.415, 0.936], [0.002, 0.213, 0.802], [0.002, 0.121, 0.706], [0.002, 0.0749, 0.562], [0.002, 0.041, 0.518], [0.002, 0.0199, 0.431], [0.002, 0.0214, 0.382],
+      [0.864, 0.106, 0.501], [0.158, 0.0475, 0.45], [0.0226, 0.0219, 0.376], [0.002, 0.0081, 0.334], [0.002, 0.002, 0.29], [0.002, 0.002, 0.251], [0.002, 0.002, 0.224],
+      [0.729, 0.012, 0.279], [0.16, 0.0053, 0.242], [0.05, 0.0037, 0.226], [0.0047, 0.002, 0.203], [0.002, 0.002, 0.168], [0.002, 0.002, 0.156],
+      [0.62, 0.002, 0.171], [0.143, 0.002, 0.152], [0.0462, 0.002, 0.133], [0.0141, 0.002, 0.127], [0.0027, 0.002, 0.109],
+      [0.576, 0.002, 0.0991], [0.138, 0.002, 0.094], [0.0446, 0.002, 0.0868], [0.0186, 0.002, 0.0763],
+      [0.509, 0.002, 0.0662], [0.11, 0.002, 0.0593], [0.0466, 0.002, 0.0556],
+      [0.485, 0.002, 0.0411], [0.111, 0.002, 0.0399],
+      [0.425, 0.002, 0.0241],
+      // yellow 1
+      [1, 1, 0.305], [0.146, 0.453, 0.3], [0.002, 0.257, 0.284], [0.002, 0.158, 0.244], [0.002, 0.108, 0.22], [0.002, 0.0696, 0.183], [0.002, 0.0483, 0.167],
+      [0.899, 0.144, 0.178], [0.202, 0.0808, 0.18], [0.0512, 0.0477, 0.152], [0.0114, 0.0343, 0.144], [0.002, 0.0239, 0.122], [0.002, 0.0145, 0.114],
+      [0.774, 0.0398, 0.117], [0.193, 0.0244, 0.1], [0.0569, 0.0149, 0.0931], [0.0184, 0.0103, 0.0809], [0.0075, 0.0082, 0.0771],
+      [0.631, 0.0067, 0.0617], [0.158, 0.0067, 0.0601], [0.0553, 0.0057, 0.0545], [0.0217, 0.0037, 0.0532],
+      [0.55, 0.002, 0.0365], [0.142, 0.0025, 0.0384], [0.05, 0.0024, 0.0361],
+      [0.506, 0.002, 0.0204], [0.128, 0.002, 0.0244],
+      [0.452, 0.002, 0.0137],
+      // yellow 2
+      [1, 0.958, 0.112], [0.188, 0.456, 0.175], [0.026, 0.26, 0.158], [0.002, 0.163, 0.144], [0.002, 0.108, 0.123], [0.002, 0.0758, 0.107],
+      [0.893, 0.143, 0.0847], [0.208, 0.0884, 0.0938], [0.069, 0.0537, 0.0824], [0.0193, 0.0362, 0.0765], [0.0051, 0.0263, 0.068],
+      [0.755, 0.046, 0.0488], [0.178, 0.0269, 0.0532], [0.0613, 0.0185, 0.051], [0.0299, 0.014, 0.0454],
+      [0.645, 0.0096, 0.0264], [0.162, 0.0098, 0.0303], [0.0595, 0.0089, 0.0294],
+      [0.572, 0.002, 0.0141], [0.142, 0.005, 0.019],
+      [0.541, 0.002, 0.0087],
+      // yellow 3
+      [1, 0.967, 0.0375], [0.177, 0.439, 0.104], [0.0364, 0.244, 0.101], [0.002, 0.159, 0.0905], [0.002, 0.102, 0.0816],
+      [0.94, 0.143, 0.0397], [0.216, 0.0878, 0.0553], [0.0755, 0.0572, 0.0544], [0.0273, 0.0382, 0.0482],
+      [0.775, 0.0466, 0.0249], [0.185, 0.0283, 0.031], [0.0711, 0.0202, 0.0311],
+      [0.654, 0.0113, 0.01], [0.169, 0.0124, 0.0193],
+      [0.606, 0.002, 0.0047],
+      // yellow 4
+      [1, 0.937, 0.002], [0.205, 0.419, 0.0649], [0.0436, 0.246, 0.0762], [0.002, 0.151, 0.068],
+      [0.931, 0.154, 0.0232], [0.221, 0.0859, 0.0359], [0.0743, 0.0539, 0.0371],
+      [0.793, 0.0478, 0.0102], [0.198, 0.0301, 0.0214],
+      [0.617, 0.0096, 0.005],
+      // yellow 5
+      [1, 0.953, 0.002], [0.2, 0.404, 0.0438], [0.0483, 0.227, 0.0529],
+      [0.918, 0.135, 0.0065], [0.222, 0.081, 0.0244],
+      [0.771, 0.0405, 0.0022],
+      // yellow 6
+      [1, 0.909, 0.002], [0.212, 0.406, 0.0312],
+      [0.937, 0.132, 0.002],
+      // yellow 7
+      [1, 0.86, 0.002],
     ] },
     // two measuring cards and a white plate, seven raw photos on the lamp with its edge covered (1/100 and 1/200 s)
     // start: the colors are mild, so the relief is thicker than that of the other sets and carries more of the dark tones
@@ -417,6 +466,13 @@
     { id: 'bavaria-pla-cmyk-lithophane-cyan', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Cyan', role: 'cyan', hex: '#0086d6', td: 2.5, abs: [10.71, 3.66, 0.88], note: 'PLA; abs from the full calibration card', kit: 'bavaria-pla-cmyk-lithophane' },
     { id: 'bavaria-pla-cmyk-lithophane-magenta', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Magenta', role: 'magenta', hex: '#ec008c', td: 4.2, abs: [0.47, 10.88, 3.24], note: 'PLA; abs from the full calibration card', kit: 'bavaria-pla-cmyk-lithophane' },
     { id: 'bavaria-pla-cmyk-lithophane-yellow', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane Yellow', role: 'yellow', hex: '#f4ee2a', td: 6.2, abs: [0.33, 0.08, 13.75], note: 'PLA; abs from the full calibration card (blue: from one and two layers, three were too dark to read)', kit: 'bavaria-pla-cmyk-lithophane' },
+
+    // Bavaria Filaments PLA CMYK Lithophane, second blend (2026-12). abs: white from the white steps of its measuring cards
+    // (1.4 to 2.8 mm), the colors from their single layers of 0.1 mm on white. TD values not measured: those of the first blend.
+    { id: 'bavaria-pla-cmyk-lithophane-v2-white', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane V2 White', role: 'white', hex: '#ffffff', td: 7.2, abs: [0.38, 0.45, 0.56], note: 'PLA; abs from the white steps of the measuring cards, raw photos on the lamp', kit: 'bavaria-pla-cmyk-lithophane-v2' },
+    { id: 'bavaria-pla-cmyk-lithophane-v2-cyan', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane V2 Cyan', role: 'cyan', hex: '#0086d6', td: 2.5, abs: [28.94, 9.24, 1.22], note: 'PLA; abs from one layer on the measuring cards', kit: 'bavaria-pla-cmyk-lithophane-v2' },
+    { id: 'bavaria-pla-cmyk-lithophane-v2-magenta', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane V2 Magenta', role: 'magenta', hex: '#ec008c', td: 4.2, abs: [1.84, 22.89, 7.47], note: 'PLA; abs from one layer on the measuring cards', kit: 'bavaria-pla-cmyk-lithophane-v2' },
+    { id: 'bavaria-pla-cmyk-lithophane-v2-yellow', brand: 'Bavaria Filaments', name: 'PLA CMYK Lithophane V2 Yellow', role: 'yellow', hex: '#f4ee2a', td: 6.2, abs: [0.38, 0.45, 12.43], note: 'PLA; abs from one layer on the measuring cards', kit: 'bavaria-pla-cmyk-lithophane-v2' },
 
     // Bambu Lab PLA Basic, the four filaments of the CMYK lithophane set. TD values provided by the project owner.
     // The colors are the hex codes from Bambu Lab's description of the set.
