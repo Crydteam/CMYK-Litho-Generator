@@ -21,7 +21,7 @@
 <meta name="printables:app" content="https://www.printables.com/app/8ZJ5VR0">
 <!-- The icon is part of the page (an SVG as data URL): no extra file, no request -->
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161514'/%3E%3Crect x='5' y='5' width='22' height='22' rx='3' fill='%23ffdca8'/%3E%3Ccircle cx='16' cy='12.5' r='5.5' fill='%2300a3ff' fill-opacity='.8'/%3E%3Ccircle cx='12' cy='19' r='5.5' fill='%23ec008c' fill-opacity='.8'/%3E%3Ccircle cx='20' cy='19' r='5.5' fill='%23f4d000' fill-opacity='.8'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=1.1.25">
+<link rel="stylesheet" href="css/style.css?v=1.1.26">
 </head>
 <body>
 <!-- Every visible text carries a data-i18n key; js/i18n.js holds the English and German wording. -->
@@ -168,7 +168,7 @@
       <div class="row"><span class="lab"><label for="swap" data-i18n="lab.swap">Filament change</label><button type="button" class="q" aria-expanded="false" aria-controls="h_swapTime" data-i18n-aria="explain:lab.swap" aria-label="Explanation: Filament change">?</button></span><input type="number" id="swap" autocomplete="off" data-p="swap" min="1" max="600" step="1"><span class="unit">s</span></div>
       <p class="hint tip" id="h_swapTime" data-i18n="h.swapTime" hidden></p>
       <div class="checkrow"><label class="check"><input type="checkbox" id="fine" autocomplete="off" data-p="fine"> <span data-i18n="lab.fine">Fine color zone</span></label><button type="button" class="q" aria-expanded="false" aria-controls="h_fine" data-i18n-aria="explain:lab.fine" aria-label="Explanation: Fine color zone">?</button></div>
-      <p class="hint tip" id="h_fine" data-i18n="h.fine" hidden>Prints the color zone at half the layer height; the relief keeps the normal one. Every color step is half as large, gradients get smoother. The number of color zone layers doubles in return, and so do the filament changes. In the slicer the color zone needs a height range with half the layer height: the 3MF carries it for OrcaSlicer and Bambu Studio, and the values are shown below the preview so you can check. The color zone never goes below 0.08 mm, the thinnest layer a 0.4 mm nozzle prints: set the layer height to 0.16 mm to get the full effect (0.08 mm color zone).</p>
+      <p class="hint tip" id="h_fine" data-i18n="h.fine" hidden>Prints the color zone at half the layer height; the relief keeps the normal one. Every color step is half as large, gradients get smoother. The number of color zone layers doubles in return, and so do the filament changes. In the slicer the color zone needs a height range with half the layer height: the 3MF carries it for OrcaSlicer and Bambu Studio, and the values are shown below the preview so you can check. With a 0.2 mm nozzle the color zone goes down to 0.05 mm (layer height 0.1 mm). With larger nozzles it never goes below 0.08 mm: set the layer height to 0.16 mm to get the full effect there.</p>
       </div>
       <h3 class="pro-only" data-i18n="opt.head">Optimize automatically</h3>
       <div class="row pick"><span class="lab"><label for="goal" data-i18n="lab.goal">Goal</label><button type="button" class="q" aria-expanded="false" aria-controls="h_opt" data-i18n-aria="explain:lab.goal" aria-label="Explanation: Goal">?</button></span><select id="goal" autocomplete="off" data-p="goal"><option value="0" data-i18n="goal.0">Balanced</option><option value="1" data-i18n="goal.1">As thin and fast as possible</option><option value="2" data-i18n="goal.2">As color-accurate as possible</option></select></div>
@@ -192,13 +192,8 @@
       <summary><h2 data-i18n="cal.stack">1 · Measure the colors</h2><span class="sub" data-i18n="cal.stack.sub">Measuring cards. The print the color table of a filament set is made from.</span></summary>
         <p class="hint" data-i18n="stack.intro">Print the measuring cards with your four filaments and photograph them lit from behind on your lamp. Every stack of color layers is a field of its own, so the color table of the set comes straight from the photo.</p>
         <div class="row pick"><span class="lab"><label for="stackMax" data-i18n="stack.max">Print</label></span><select id="stackMax" autocomplete="off">
-          <option value="mset" data-i18n="stack.set" selected>Complete set · 2 measuring cards and a white plate · 3 objects of 199 × 188 mm</option>
-          <option value="m2" data-i18n="stack.m2">Measuring card · 120 stacks twice, white steps · 199 × 188 mm</option>
-          <option value="m1" data-i18n="stack.m1">Measuring card · 120 stacks, white steps · 144 × 133 mm</option>
-          <option value="5" data-i18n="stack.max5">216 fields · 0 to 5 layers per color · 166 × 110 mm</option>
-          <option value="4" data-i18n="stack.max4">125 fields · 0 to 4 layers per color · 142 × 94 mm</option>
-          <option value="3" data-i18n="stack.max3">64 fields · 0 to 3 layers per color · 94 × 94 mm</option>
-          <option value="2" data-i18n="stack.max2">27 fields · 0 to 2 layers per color · 74 × 74 mm</option>
+          <option value="mset" data-i18n="stack.set" selected>Complete set for the 0.4 mm nozzle · color layers 0.1 mm · 3 objects of 199 × 188 mm</option>
+          <option value="msetf" data-i18n="stack.setf">Complete set for the 0.2 mm nozzle · color layers 0.05 mm · 3 objects of 199 × 188 mm</option>
         </select></div>
         <div class="row pick" id="stackOrderRow" hidden><span class="lab"><label for="stackOrder" data-i18n="stack.order">Order</label><button type="button" class="q" aria-expanded="false" aria-controls="h_stackOrder" data-i18n-aria="explain:stack.order" aria-label="Explanation: Order">?</button></span><select id="stackOrder" autocomplete="off">
           <option value="cmy" data-i18n="stack.o.cmy" selected>Cyan · Magenta · Yellow</option>
@@ -210,12 +205,12 @@
           <option value="all" data-i18n="stack.o.all">All six on one card</option>
         </select></div>
         <p class="hint tip" id="h_stackOrder" data-i18n="h.stackOrder" hidden></p>
-        <p class="hint" id="stackReadSet" data-i18n-html="stack.read.set"><strong>The set:</strong> three objects side by side in one file; move each to a plate of its own. Card 1 and card 2 hold the same fields at different places, the white plate shows how evenly lamp and camera see the area. <strong>Photos:</strong> camera on a tripod, the same exposure for all. Lay each object at the same place on the lamp, take a photo, turn it by half a turn and take a second one.</p>
+        <p class="hint" id="stackReadSet" data-i18n-html="stack.read.set"><strong>The set:</strong> two measuring cards and a white plate side by side in one file; move each to a plate of its own. The set for the 0.2 mm nozzle prints both cards with 0.05 mm layers, for the fine color zone. Card 1 and card 2 hold the same fields at different places, the white plate shows how evenly lamp and camera see the area. <strong>Photos:</strong> camera on a tripod, the same exposure for all. Lay each object at the same place on the lamp, take a photo, turn it by half a turn and take a second one.</p>
         <p class="hint" id="stackReadM" data-i18n-html="stack.read.m"><strong>Measuring card:</strong> every stack of up to 7 color layers in all, cyan lowest, yellow on top, then eight white steps from 1.4 to 2.8 mm and four stacks below 2 mm of white. On the large card every field is there a second time, mirrored through the middle, so uneven light averages out. Rows and columns carry their number at the edge; the three dark corners show which way up the card lies. Photograph it flat on the lamp in a dark room, with the lamp around the card covered.</p>
         <p class="hint" id="stackRead" hidden data-i18n-html="stack.read"><strong>How to read it:</strong> one block per count of yellow layers. In a block the columns are the cyan layers (number above), the rows the magenta layers (number at the left). The large number in a block's corner is its yellow layers. In the picture below every field carries its stack as cyan / magenta / yellow.</p>
         <canvas id="stackView" class="stackview" data-i18n-aria="stack.view" aria-label="The stack card as the filament values predict it" role="img"></canvas>
         <button id="exportStack" class="wide" type="button" data-i18n="stack.download">Download print file (3MF)</button>
-        <p class="hint" data-i18n-html="mix.printline"><strong>Print:</strong> white, cyan, magenta and yellow, layer height 0.1 mm, first layer 0.2 mm, 100% infill.</p>
+        <p class="hint" data-i18n-html="stack.printline"><strong>Print:</strong> white, cyan, magenta and yellow, first layer 0.2 mm, 100% infill. Layer height 0.1 mm for the 0.4 mm nozzle, 0.05 mm for the 0.2 mm nozzle; the file carries it.</p>
         <p id="stackMsg" class="hint" role="status"></p>
       </details>
       <div hidden>
@@ -408,15 +403,15 @@
 
 <!-- The ?v= stamp makes browsers fetch the files again after an update instead of mixing a new page
      with old cached scripts. Change it in all ten places whenever a file changes (tests/run.js checks they agree). -->
-<script src="data/filaments.js?v=1.1.25"></script>
-<script src="data/palettes.js?v=1.1.25"></script>
-<script src="js/i18n.js?v=1.1.25"></script>
-<script src="js/color.js?v=1.1.25"></script>
-<script src="js/solver.js?v=1.1.25"></script>
-<script src="js/mesh.js?v=1.1.25"></script>
-<script src="js/zip.js?v=1.1.25"></script>
-<script src="js/threemf.js?v=1.1.25"></script>
-<script src="js/calib.js?v=1.1.25"></script>
-<script src="js/app.js?v=1.1.25"></script>
+<script src="data/filaments.js?v=1.1.26"></script>
+<script src="data/palettes.js?v=1.1.26"></script>
+<script src="js/i18n.js?v=1.1.26"></script>
+<script src="js/color.js?v=1.1.26"></script>
+<script src="js/solver.js?v=1.1.26"></script>
+<script src="js/mesh.js?v=1.1.26"></script>
+<script src="js/zip.js?v=1.1.26"></script>
+<script src="js/threemf.js?v=1.1.26"></script>
+<script src="js/calib.js?v=1.1.26"></script>
+<script src="js/app.js?v=1.1.26"></script>
 </body>
 </html>

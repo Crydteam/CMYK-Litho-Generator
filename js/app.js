@@ -41,7 +41,16 @@
   // Fine color zone: half the layer height, more layers allowed in return
   const ZONE_MAX = 10, ZONE_MAX_FINE = 14;
   // Thinnest layer a common 0.4 mm nozzle profile prints. The fine color zone never goes below it.
-  const MIN_LAYER = 0.08;
+  const MIN_LAYER = 0.08, MIN_LAYER_02 = 0.05; // a 0.2 mm nozzle prints thinner layers
+  /** Layer height of the color zone: the layer height, or half of it with the fine color zone, never below what the nozzle prints. */
+  function zoneH(h, fine, nozzle) { return fine ? Math.min(h, Math.max(h / 2, nozzle <= 0.25 ? MIN_LAYER_02 : MIN_LAYER)) : h; }
+  /** The set's measured table for the color layers as they are set now (CL.stackAt); null without one. */
+  const tableAt = {};
+  function kitTable(kit) {
+    const T = (CL.KIT_STACKS || {})[kit]; if (!T) return null;
+    const h = zoneH(parseFloat($('layer').value) || T.h, $('fine').checked, parseFloat($('nozzle').value) || 0.4), k = kit + '@' + Math.round(h * 1000);
+    return tableAt[k] || (tableAt[k] = CL.stackAt(T, Math.round(h * 1000) / 1000));
+  }
   // Preview only: how far the relief spreads light sideways, as a share of its thickness (estimate, not measured).
   // Not applied when the smooth side faces the viewer (mirrored), because the color zone is then in front.
   // 0.2: a test print still showed single 0.75 mm cells under 2 mm of relief, so the blur is well below one cell there.
@@ -261,10 +270,11 @@
    */
   const tableOf = {};
   function stackTable() {
-    const kit = kitSel.value, maker = (CL.KIT_PALETTES || {})[kit], T = (CL.KIT_STACKS || {})[kit];
+    const kit = kitSel.value, maker = (CL.KIT_PALETTES || {})[kit], T = kitTable(kit);
     if (maker && ($('stack_src').value === 'maker' || (CL.KIT_PALETTE_ONLY || {})[kit] || !T)) return $('stack_src').value === 'maker' || (CL.KIT_PALETTE_ONLY || {})[kit] ? { palette: maker, lin: null } : null;
     if (!T) return null;
-    return tableOf[kit] || (tableOf[kit] = CL.stackPalette(T));
+    const key = kit + '@' + T.h;
+    return tableOf[key] || (tableOf[key] = CL.stackPalette(T));
   }
   function tuning() {
     const lvl = skinLevel(), o = { skinScreen: skinTest || lvl > 0, skinScreenGain: SKIN_GAIN[lvl] || 1, lamp: CL.lampTint(parseFloat($('lamp').value)) };
@@ -638,7 +648,7 @@
       .concat(keys.slice(1).map(function (k) { return Object.assign(k, { n: zone, key: true }); }));
     // a set with a measured stack table: its stacks get the table's colors while white is the carrier and all four
     // filaments are the set's own entries with the list's values (a color card of your own comes first)
-    const e0 = dbEntry(v.white_db), T = e0 && (CL.KIT_STACKS || {})[e0.kit];
+    const e0 = dbEntry(v.white_db), T = e0 && kitTable(e0.kit);
     if (T && keys[0].id === 'white' && CARD_ROLES.every(function (n) { const e = dbEntry(v[n + '_db']); return e && e.kit === e0.kit && fil(v, n).src === 'list'; })) keys[0] = Object.assign({}, keys[0], { stacks: T });
     return { carrier: keys[0], bands: bands, keys: keys };
   }
@@ -750,7 +760,7 @@
     return {
       X: X, Y: ih + 2 * F, F: F, iw: iw, ih: ih, res: res, warn: warn,
       // a color cell is as wide as the nozzle; with a stack table the preview stays as fine as the photo (viewFine)
-      m: CL.cellPixels(v.cell, res), h: h, hz: v.fine ? Math.min(h, Math.max(h / 2, MIN_LAYER)) : h, zone: Math.max(1, Math.round(v.zone)),
+      m: CL.cellPixels(v.cell, res), h: h, hz: zoneH(h, v.fine, v.nozzle), zone: Math.max(1, Math.round(v.zone)),
       base: v.first + (Math.round(v.baseLayers) - 1) * h + coverBase, baseLayers: Math.round(v.baseLayers) + Math.round(coverBase / h),
       cover: cover, coverRelief: coverRelief,
       tmin: tmin, tmax: tmax,
@@ -1366,8 +1376,8 @@
   }
   /** Color card: white, cyan, magenta and yellow as chosen, independent of the image. */
   /** The measuring set as parts: three objects side by side, 10 mm apart, each to be moved to a plate of its own. */
-  function measureParts() {
-    const v = read(), cards = CL.measureSet(), names = [t('measure.card', { n: 1 }), t('measure.card', { n: 2 }), t('measure.white')];
+  function measureParts(fine) {
+    const v = read(), cards = CL.measureSet(fine ? MIN_LAYER_02 : 0), names = [t('measure.card', { n: 1 }), t('measure.card', { n: 2 }), t('measure.white')];
     syncSlots(v);
     const fils = CARD_ROLES.map(function (n) { return fil(v, n); }), taken = fils.slice(1).map(function (f) { return f.slot; });
     if (!v.white_on && (v.grey_on || v.black_on)) { let s = 1; while (taken.indexOf(s) >= 0) s++; fils[0].slot = s; }
@@ -1378,7 +1388,7 @@
       fils.forEach(function (f, i) {
         const tris = i ? m.bands[i - 1] : m.carrier;
         if (dx) for (let q = 0; q < tris.length; q += 3) tris[q] += dx;
-        list.push({ fil: f, tris: tris, group: ci, groupName: names[ci], groupSet: card.plain ? { layer_height: 0.2 } : null }); // the white plate holds no colour layers: twice the layer height, half the time
+        list.push({ fil: f, tris: tris, group: ci, groupName: names[ci], groupSet: card.plain ? { layer_height: 0.2 } : fine ? { layer_height: MIN_LAYER_02 } : null }); // the white plate holds no colour layers: twice the layer height, half the time
       });
       volume += card.volume; top = Math.max(top, card.maxHeight);
     });
@@ -1386,7 +1396,7 @@
     return { list: list, card: { summary: t('measure.summary', { n: cards.length, w: c.X * c.res, h: c.Y * c.res, t: de(top), g: Math.max(1, Math.round(volume / 1000 * PLA)) }) } };
   }
   function mixParts(x, stack) {
-    if (stack && stackKind() === 'mset') return measureParts();
+    if (stack && stackKind()) return measureParts(stackKind() === 'msetf');
     const v = read(), card = stack ? stackCardNow(false) : x ? CL.expertCard({ cell: Math.round(v.nozzle * 10) / 10 }) : CL.colorCard();
     const m = CL.buildMeshes({ X: card.X, Y: card.Y, res: card.res, F: 0, sol: card.sol, h: card.h, base: card.base, tmax: 0 });
     syncSlots(v);
@@ -1980,7 +1990,7 @@
         const g = cal ? null : state.g, stairs = mix ? mixParts(x, stack) : cal ? stairsParts() : null, all = cal ? stairs.list : parts();
         const list = all.filter(function (p) { return p.tris.length; });
         const skipped = all.filter(function (p) { return !p.tris.length; }).map(function (p) { return p.fil.name; });
-        const stem = o && o.stem ? o.stem : stack ? (stackKind() === 'mset' ? t('stack.stem.set') : stackKind() ? t('stack.stem.m') + (stackKind() === 'm2' ? '_2x' : '') : t('stack.stem') + '_' + $('stackOrder').value) : mix ? t('mix.stem') : cal ? t('td.stem') : 'lithochroma_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
+        const stem = o && o.stem ? o.stem : stack ? (stackKind() ? t('stack.stem.set') + (stackKind() === 'msetf' ? '_005' : '') : t('stack.stem') + '_' + $('stackOrder').value) : mix ? t('mix.stem') : cal ? t('td.stem') : 'lithochroma_' + Math.round(g.X * g.res) + 'x' + Math.round(g.Y * g.res) + 'mm';
         let tris = 0;
         list.forEach(function (p) { tris += p.tris.length / 9; });
         if (kind === '3mf' || cal) {
@@ -2012,7 +2022,7 @@
           msg.textContent = t('exp.done', { slots: list.map(function (p) { return p.fil.slot + ' = ' + p.fil.name; }).join(', '), tris: tris.toLocaleString(CL.locale()) }) +
             (g.hz < g.h ? t('exp.fine', { a: com(g.base), b: com(state.zFlat), h: com(g.hz) }) : '') + (relief2On(state.v, g) ? t('exp.relief2', { a: com(state.zFlat) }) : '') + (skipped.length ? t('exp.skipped', { names: skipped.join(', ') }) : '');
         }
-        showSlicer(cal ? slicerSections({ first: 0.2, layer: 0.1, slots: mix ? stairs.list.filter(function (p, i, a) { return a.findIndex(function (q) { return q.fil.slot === p.fil.slot; }) === i; }) : null, range: '', is3mf: true }) : printRows(list, kind === '3mf'), stem, !cal && !skinTest);
+        showSlicer(cal ? slicerSections({ first: 0.2, layer: stack && stackKind() === 'msetf' ? MIN_LAYER_02 : 0.1, slots: mix ? stairs.list.filter(function (p, i, a) { return a.findIndex(function (q) { return q.fil.slot === p.fil.slot; }) === i; }) : null, range: '', is3mf: true }) : printRows(list, kind === '3mf'), stem, !cal && !skinTest);
       } catch (e) {
         msg.textContent = exportFail(e);
       }
@@ -3298,11 +3308,11 @@
    * Stack card as the filament values predict it: the 64 fields in the colors the current set should give
    * them, lit from behind. Drawn when the box is opened and whenever the set changes while it is open.
    */
-  /** 'mset', 'm1' or 'm2' while the measuring set or a measuring card is chosen in the list, else ''. */
+  /** 'mset' (0.1 mm color layers) or 'msetf' (0.05 mm, for the 0.2 mm nozzle) while a measuring set is chosen in the list, else ''. */
   function stackKind() { const mv = String($('stackMax').value || ''); return mv.charAt(0) === 'm' ? mv : ''; }
   /** The card chosen in the box: measuring card, or stack card in the chosen order (the preview always shows one order). */
   function stackCardNow(preview) {
-    const kind = stackKind(); if (kind) return CL.measureCard(kind !== 'm1');
+    const kind = stackKind(); if (kind) return CL.measureCard(true, 0, false, kind === 'msetf' ? MIN_LAYER_02 : 0);
     const n = parseInt($('stackMax').value, 10);
     return !preview && $('stackOrder').value === 'all' ? CL.stackCardAll(n) : preview ? CL.stackCard(n) : CL.stackCard(n, $('stackOrder').value);
   }
@@ -3314,11 +3324,11 @@
     const T = filaments(v, 3).carrier.stacks; // a set with measured stacks: the card as it was measured
     const px = function (n, white) {
       white = white || card.white;
-      const look = T ? CL.stackLook(T, n[0], n[1], n[2], CL.CARD_H) : null;
+      const look = T ? CL.stackLook(T, n[0], n[1], n[2], card.h) : null;
       const c = [0, 1, 2].map(function (ch) {
         if (look) return Math.round(CL.linToSrgb(Math.exp(-ab[0][ch] * white) * look[ch]) * 255);
-        let d = ab[0][ch] * (white - CL.CARD_H * (n[0] + n[1] + n[2]));
-        for (let f = 0; f < 3; f++) d += CL.CARD_H * n[f] * ab[f + 1][ch];
+        let d = ab[0][ch] * (white - card.h * (n[0] + n[1] + n[2]));
+        for (let f = 0; f < 3; f++) d += card.h * n[f] * ab[f + 1][ch];
         return Math.round(CL.linToSrgb(Math.exp(-d)) * 255);
       });
       return c;
@@ -3340,7 +3350,7 @@
   function stackSizes() {
     const all = $('stackOrder').value === 'all', kind = stackKind();
     // the measuring card has one order only: cyan, magenta, yellow
-    $('stackOrderRow').hidden = !!kind; $('stackRead').hidden = !!kind; $('stackReadM').hidden = !kind; $('stackReadSet').hidden = kind !== 'mset';
+    $('stackOrderRow').hidden = !!kind; $('stackRead').hidden = !!kind; $('stackReadM').hidden = !kind; $('stackReadSet').hidden = !kind;
     Array.prototype.forEach.call($('stackMax').options, function (o) {
       if (String(o.value).charAt(0) === 'm') return;
       const big = parseInt(o.value, 10) > 3, key = 'stack.' + (all && !big ? 'all' : 'max') + o.value;

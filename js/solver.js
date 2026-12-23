@@ -244,6 +244,30 @@
    * card: yellow, then magenta, then cyan counting up. A taller stack: its tallest color loses layers until it fits,
    * each darkening like that color's last layer does alone.
    */
+  /**
+   * The table of a set for color layers of h mm, from its measured table T (a card table, T.sum): T itself at the
+   * card's layer height, T.fine when the set was measured at h, else a table estimated from T. The estimate reads
+   * every stack at its place between the measured ones (c, m, y layers of h mm are c * h / T.h layers of the card;
+   * between whole layers the darkening is spread evenly). It holds as many layers as fit the card's color zone.
+   */
+  CL.stackAt = function (T, h) {
+    if (!T || !T.sum || !(h > 0) || Math.abs(h - T.h) < 1e-6) return T;
+    if (T.fine && Math.abs(h - T.fine.h) < 1e-6) return T.fine;
+    const F = T.h / h, Z = Math.floor(T.sum * F + 1e-6), t = [];
+    for (let y = 0; y <= Z; y++) for (let m = 0; m <= Z - y; m++) for (let c = 0; c <= Z - y - m; c++) {
+      const g = [c / F, m / F, y / F], lo = g.map(Math.floor), fr = g.map(function (x, i) { return x - lo[i]; }), v = [0, 0, 0];
+      for (let k = 0; k < 8; k++) {
+        const d = [k & 1, (k >> 1) & 1, (k >> 2) & 1];
+        let w = 1;
+        for (let i = 0; i < 3; i++) w *= d[i] ? fr[i] : 1 - fr[i];
+        if (w < 1e-9) continue;
+        const e = CL.stackLook(T, lo[0] + d[0], lo[1] + d[1], lo[2] + d[2], T.h);
+        for (let ch = 0; ch < 3; ch++) v[ch] += w * Math.log(Math.max(1e-4, e[ch]));
+      }
+      t.push(v.map(function (x) { return Math.min(1, Math.exp(x)); }));
+    }
+    return { h: h, max: Z, sum: Z, t: t };
+  };
   CL.stackLook = function (T, c, m, y, h) {
     if (T.sum) {
       const Z = T.sum, at = function (c, m, y) {

@@ -223,14 +223,16 @@
    * plain = true: the white plate, the same card without any color, to see how evenly lamp and camera
    * show the area (its corner marks are thicker white). ids: one mark per number of the card (variant + 1,
    * white plate 3) in the bottom margin.
+   * h: layer height of the color layers in mm (default CL.CARD_H); a thinner one leaves more white on top, so the
+   * card is as thick as ever and the stacks are the thin ones a fine color zone prints.
    * Fields in reading order: { n: [c, m, y], white: mm in all, kind: 'stack' | 'white' | 'check' | 'ref',
    * copy: 1 | 2, col, row, x, y, w, h } (mm). Rows and columns carry their number in the margin.
    */
   CL.MEASURE_ZONE = 7;
-  CL.measureCard = function (twice, variant, plain) {
+  CL.measureCard = function (twice, variant, plain, h) {
     variant = variant === 1 ? 1 : 0;
-    const res = 0.25, M = 4, P = 44, MARG = 24, EMBOSS = 0.4, Z = CL.MEASURE_ZONE, flat = 0.3; // cell 1 mm, field 11 mm, margin 6 mm: the large card fits a lamp 21 cm wide
-    const zoneTop = CL.CARD_BASE + Z * CL.CARD_H, thin = Math.round((zoneTop + flat) * 1000) / 1000;
+    const HZ = h > 0 ? h : CL.CARD_H, res = 0.25, M = 4, P = 44, MARG = 24, EMBOSS = 0.4, Z = CL.MEASURE_ZONE, flat = Math.round((0.3 + Z * (CL.CARD_H - HZ)) * 1000) / 1000; // cell 1 mm, field 11 mm, margin 6 mm: the large card fits a lamp 21 cm wide
+    const zoneTop = CL.CARD_BASE + Z * HZ, thin = Math.round((zoneTop + flat) * 1000) / 1000;
     const list = [];
     for (let y = 0; y <= Z; y++) for (let m = 0; m + y <= Z; m++) for (let c = 0; c + m + y <= Z; c++) list.push({ n: [c, m, y], white: thin, kind: 'stack' });
     for (let i = 1; i <= 8; i++) list.push({ n: [0, 0, 0], white: Math.round((thin + 0.2 * i) * 1000) / 1000, kind: 'white' });
@@ -293,13 +295,13 @@
     for (let q = 0; q < relief.length; q++) { volume += (zoneTop + relief[q]) * res * res; if (relief[q] > top) top = relief[q]; }
     return {
       sol: { w: X, h: Y, bx: bx, by: by, m: M, counts: counts, lo: lo, hi: hi, zoneLayers: Z, relief: relief },
-      X: X, Y: Y, F: 0, res: res, h: CL.CARD_H, base: CL.CARD_BASE, fields: fields, marks: marks, ids: ids, id: id, variant: variant, plain: !!plain, cols: cols, rows: rows, twice: !!twice, max: Z, order: 'cmy', flat: flat, white: thin,
+      X: X, Y: Y, F: 0, res: res, h: HZ, base: CL.CARD_BASE, fields: fields, marks: marks, ids: ids, id: id, variant: variant, plain: !!plain, cols: cols, rows: rows, twice: !!twice, max: Z, order: 'cmy', flat: flat, white: thin,
       volume: volume, maxHeight: Math.round((zoneTop + top) * 100) / 100,
     };
   };
 
-  /** The measuring set: card 1, card 2 (the same fields in another order) and the white plate, all the same size. */
-  CL.measureSet = function () { return [CL.measureCard(true, 0), CL.measureCard(true, 1), CL.measureCard(true, 0, true)]; };
+  /** The measuring set: card 1, card 2 (the same fields in another order) and the white plate, all the same size. h: layer height of the color layers (see CL.measureCard). */
+  CL.measureSet = function (h) { return [CL.measureCard(true, 0, false, h), CL.measureCard(true, 1, false, h), CL.measureCard(true, 0, true, h)]; };
 
   /**
    * Returns: { sol, X, Y, F, res, h, base, fields, cols, rows, volume, maxHeight }

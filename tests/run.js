@@ -1051,7 +1051,7 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
     for (let q = 0; q < withT.sim.length; q++) diff = Math.max(diff, Math.abs(withT.sim[q] - without.sim[q]));
     ok(diff > 0.01 && withT.sim.every(isFinite), 'Measured stacks: a set with a table solves and previews with the table\'s colors, not the calculated ones (largest difference in the preview ' + diff.toFixed(3) + ')');
     const app = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'app.js'), 'utf8');
-    ok(/e0 && \(CL\.KIT_STACKS \|\| \{\}\)\[e0\.kit\]/.test(app) && /e\.kit === e0\.kit && fil\(v, n\)\.src === 'list'/.test(app) && /\{ stacks: null \}/.test(app),
+    ok(/e0 && kitTable\(e0\.kit\)/.test(app) && /e\.kit === e0\.kit && fil\(v, n\)\.src === 'list'/.test(app) && /\{ stacks: null \}/.test(app),
       'Measured stacks: the app uses the table only while all four filaments are the set\'s own list entries, and not when another filament is tried');
   }
   // all six orders on one card
@@ -1089,6 +1089,19 @@ ok(CL.files3mf(xml, cfg, rng).some(f => f.name === 'Metadata/layer_config_ranges
     ok(set.length === 3 && sorted(b) === sorted(m2) && moved > 200 && b.fields.every((x, i) => x.kind === 'ref' || key(b.fields[n2 - 1 - i]) === key(x)) && set.map(k => k.id + ':' + k.ids.length).join() === '1:1,2:2,3:3' &&
       set.every(k => k.X === m2.X && k.Y === m2.Y) && noColor && wm.bands.every(x => x.length === 0) && wm.carrier.length > 0 && /199 × 188 mm/.test(CL.I18N_TABLE['stack.set'][0]),
       'Measuring set: card 2 holds the same fields as card 1 at other places, still mirrored; the white plate is the same size without any color; every object carries its number as marks');
+    // the set for the 0.2 mm nozzle: the same fields and thicknesses, color layers of 0.05 mm
+    const fset = CL.measureSet(0.05), fc = fset[0], fm = CL.buildMeshes({ X: fc.X, Y: fc.Y, res: fc.res, F: 0, sol: fc.sol, h: fc.h, base: fc.base, tmax: 0 });
+    let fzTop = 0; fm.bands.forEach(function (tr) { for (let z = 2; z < tr.length; z += 3) if (tr[z] > fzTop) fzTop = tr[z]; });
+    ok(fset.length === 3 && fc.h === 0.05 && fc.fields.map(key).join() === m2.fields.map(key).join() && fc.maxHeight === m2.maxHeight && fc.white === 1.2 && Math.abs(fzTop - 0.55) < 1e-6 && CL.measureSet()[0].h === 0.1,
+      'Measuring set for the 0.2 mm nozzle: the same fields and thicknesses as the normal set, its color zone 7 layers of 0.05 mm');
+    {
+      const T = CL.KIT_STACKS['snapmaker-snapspeed-pla-cmyk'], F = CL.stackAt(T, 0.05), own = { h: 0.05, sum: 7, t: [] }, T2 = Object.assign({}, T, { fine: own });
+      let same = F.sum === 14 && F.t.length === 680 && CL.stackAt(T, 0.1) === T && CL.stackAt(T2, 0.05) === own;
+      [[2, 2, 2], [4, 2, 0], [0, 6, 8], [14, 0, 0]].forEach(function (n) { const a = CL.stackLook(F, n[0], n[1], n[2], 0.05), b = CL.stackLook(T, n[0] / 2, n[1] / 2, n[2] / 2, 0.1); for (let ch = 0; ch < 3; ch++) if (Math.abs(a[ch] - b[ch]) > 1e-9) same = false; });
+      const one = CL.stackLook(F, 1, 0, 0, 0.05), full = CL.stackLook(T, 1, 0, 0, 0.1);
+      ok(same && [0, 1, 2].every(ch => Math.abs(one[ch] * one[ch] - full[ch]) < 1e-9) && CL.stackPalette(F).palette.length === 680 * 6,
+        'Stack table for 0.05 mm layers: twice the layers, every second stack is the measured one, one thin layer darkens half as much; a table measured at 0.05 mm comes first');
+    }
     const tri = new Float32Array(9), cfg = CL.config3mf([{ name: 'w', hex: '#fff', tris: tri, group: 0, groupName: 'A' }, { name: 'w', hex: '#fff', tris: tri, group: 1, groupName: 'B', groupSet: { layer_height: 0.2 } }], 't', { layer_height: 0.1, wall_loops: 1 });
     const objs = cfg.split('<object ').slice(1), flatH = [...new Set(Array.from(wpl.sol.relief, x => Math.round((wpl.base + wpl.max * wpl.h + x) * 1000)))];
     ok(/"layer_height" value="0.1"/.test(objs[0]) && /"layer_height" value="0.2"/.test(objs[1]) && !/"layer_height" value="0.1"/.test(objs[1]) && /wall_loops/.test(objs[1]) && flatH.every(x => x % 200 === 0),
